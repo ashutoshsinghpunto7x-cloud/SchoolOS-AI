@@ -5,6 +5,7 @@ import { usePrincipalPlanOverview, usePlanAlerts } from '../hooks/useAcademicPla
 import { sumPeriods } from '../components/PeriodCounts';
 import { PlanAlertList } from '../components/PlanAlertList';
 import { SyllabusDeadlinesCard } from '../components/SyllabusDeadlinesCard';
+import { WeakCutoffCard } from '@/features/weak-students/components/WeakCutoffCard';
 
 const classLabel = (e: { class: string; section?: string }) => (e.section ? `${e.class}-${e.section}` : e.class);
 
@@ -126,6 +127,7 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
         </div>
 
         <SyllabusDeadlinesCard canEdit={basePath.startsWith('/principal')} classes={classOptions} subjects={subjects} />
+        <WeakCutoffCard canEdit={basePath.startsWith('/principal')} />
 
         {(alerts?.length ?? 0) > 0 && (
           <div className="mt-5">

@@ -29,6 +29,20 @@ export interface WeakView {
 }
 
 export const weakStudentsApi = {
+  getCutoff: async (): Promise<{ cutoffPercent: number }> => {
+    try {
+      const res = await apiClient.get<{ data: { cutoffPercent: number } }>(`${BASE}/cutoff`);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  setCutoff: async (cutoffPercent: number): Promise<{ cutoffPercent: number }> => {
+    try {
+      const res = await apiClient.put<{ data: { cutoffPercent: number } }>(`${BASE}/cutoff`, { cutoffPercent });
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
   get: async (t: WeakTarget): Promise<WeakView> => {
     try {
       const res = await apiClient.get<{ data: WeakView }>(BASE, { params: t });
