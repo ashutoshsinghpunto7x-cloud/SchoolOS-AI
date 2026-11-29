@@ -14,6 +14,7 @@ import {
   type CompanionConfig,
 } from './companionConfigs';
 import { TeacherAssistantWidget } from './TeacherAssistantWidget';
+import { AccountantAssistantWidget } from './AccountantAssistantWidget';
 
 function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
   const [open, setOpen] = useState(false);
@@ -187,5 +188,6 @@ export const RoleCompanion = () => {
     );
   }
   if (role === 'teacher') return <TeacherAssistantWidget />;
+  if (role === 'accountant') return <AccountantAssistantWidget />;
   return <QuickGuideAssistant config={config} />;
 };
