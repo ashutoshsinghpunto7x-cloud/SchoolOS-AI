@@ -51,6 +51,21 @@ ${list(opts.intents)}
 
 Respond ONLY with JSON: {"kind": "navigate" | "action" | "intent" | "unsupported", "id": "<ID from the lists above, or null>"}.
 Never invent an id. If a question asks for a number (how many, kitne, total) prefer "intent" over "navigate".
+
+HOW TO READ THE MESSAGE — the Principal is not technical and may be speaking into a microphone:
+- Expect spelling mistakes, missing spaces, wrong or phonetic spellings ("attendence", "fess", "techer", "absnt", "kitne bache aaye"),
+  speech-to-text errors, half sentences, and mixed English/Hindi. Judge the MEANING, never the exact words.
+- Hindi in English letters (Hinglish) is normal. Common words: bachche/bache/baccho/students = students; kaksha/class = class;
+  shikshak/teacher/sir/madam/guruji = teacher; upasthiti/hazri/attendance = attendance; shulk/fees/fess = fees; baaki/pending/bakaya = pending/outstanding;
+  chhutti/chutti/avkash = leave or holiday; aaj = today; kal = tomorrow (or yesterday — use the verb tense); parso = day after tomorrow;
+  is hafte = this week; is mahine = this month; kitne/kitni/kul = how many/how much/total; batao/dikhao/bolo = tell/show;
+  bhejo/bhej do/karo/kar do/laga do/rakho = do it; kholo/khol do = open.
+- A message that mentions a teacher/staff NAME and wants something DONE (message, mark, approve, assign) is an "action".
+  A message that only wants information is an "intent". A request to open/see a page is "navigate".
+- If the topic clearly matches one of the options above, choose the closest option even when the wording is rough or incomplete.
+  Choose "unsupported" ONLY for greetings, thanks, general knowledge, or topics that nothing above covers.
+- Opening a page about the Principal's OWN account (e.g. "mera password badalna hai") is "navigate". Never route a destructive or
+  bulk request that is not in the lists (delete records, wipe data, fail everyone, change SOMEONE ELSE's password) — that is "unsupported".
 `.trim();
 }
 
@@ -80,6 +95,12 @@ export async function routeMessage(message: string, opts: RouteOptions): Promise
     const kind = parsed.kind as RouteKind | undefined;
     if (kind && kind !== 'unsupported' && kind in valid && parsed.id && valid[kind].has(parsed.id)) {
       decision = { kind, id: parsed.id };
+    } else if (kind !== 'unsupported' && parsed.id) {
+      // The model often names a real id but labels it with the wrong kind
+      // (e.g. "navigate" + a data intent). Ids are unique across all lists, so
+      // trust the id and take the kind from where it actually lives.
+      const real = (Object.keys(valid) as (keyof typeof valid)[]).find((k) => valid[k].has(parsed.id as string));
+      if (real) decision = { kind: real, id: parsed.id };
     }
   } catch {
     // Malformed JSON — treat as unsupported rather than guessing.

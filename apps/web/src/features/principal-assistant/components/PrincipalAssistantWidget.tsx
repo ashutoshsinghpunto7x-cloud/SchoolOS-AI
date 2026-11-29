@@ -76,7 +76,7 @@ export const PrincipalAssistantWidget = () => {
   );
 
   const {
-    messages, sendMessage, onEditField, onApprove, onCancel, isLoading, stop, error,
+    messages, sendMessage, regenerate, onEditField, onApprove, onCancel, isLoading, stop, error,
     planActive, planControls, addPlanReply,
   } = usePrincipalAssistant({ onAssistantText });
 
@@ -165,7 +165,7 @@ export const PrincipalAssistantWidget = () => {
           className={cn(
             // Phone: compact sheet (short while empty, capped at ~55% of the screen once chatting) so an
             // accidental tap on the orb never covers the dashboard. Tablet/desktop keep the full panel.
-            'fixed right-3 sm:right-6 z-50 w-[374px] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-32px)] sm:h-[502px] max-h-[calc(100dvh-120px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
+            'fixed right-3 sm:right-6 z-50 w-[400px] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-32px)] sm:h-[560px] max-h-[calc(100dvh-120px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
             messages.length === 0 ? 'h-auto' : 'h-[min(55dvh,420px)]',
           )}
         >
@@ -174,9 +174,12 @@ export const PrincipalAssistantWidget = () => {
           <div className="px-4 py-3 bg-white border-b border-[#EFEAE0] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               <SiriMiniOrb />
-              <h2 id={titleId} className="text-[14px] font-semibold text-[#1B2A4E] tracking-tight m-0">
-                Assistant
-              </h2>
+              <div className="min-w-0">
+                <h2 id={titleId} className="text-[14px] font-semibold text-[#1B2A4E] tracking-tight m-0 leading-tight">
+                  Assistant
+                </h2>
+                <p className="m-0 text-[11px] text-[#8A93A8] leading-tight">School Operations Assistant</p>
+              </div>
             </div>
             <div className="flex items-center gap-1">
               {voice.supported && (
@@ -239,10 +242,20 @@ export const PrincipalAssistantWidget = () => {
                 </div>
               </div>
             )}
-            {messages.map((m) => (
+            {messages.map((m, idx) => (
               <ChatMessage
                 key={m.id}
                 message={m}
+                query={(() => {
+                  const prev = messages[idx - 1];
+                  return prev?.type === 'text' && prev.role === 'user' ? prev.content : undefined;
+                })()}
+                onSpeak={voice.ttsSupported && m.type === 'text' && m.role === 'assistant' ? voice.speak : undefined}
+                onRegenerate={
+                  !isLoading && idx === messages.length - 1 && m.type === 'text' && m.role === 'assistant' && idx > 0
+                    ? regenerate
+                    : undefined
+                }
                 onEditField={onEditField}
                 onApprove={onApprove}
                 onCancel={onCancel}
@@ -256,9 +269,21 @@ export const PrincipalAssistantWidget = () => {
               />
             ))}
             {isLoading && (
-              <div className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2 text-[12px] text-[#55607A]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#1B2A4E]/60 animate-pulse" />
-                Thinking…
+              <div
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-2 rounded-2xl rounded-bl-[5px] bg-white border border-[#E8E2D6] px-3.5 py-2.5 text-[12px] text-[#55607A] shadow-[0_1px_3px_rgba(27,42,78,0.06)] animate-fade-in"
+              >
+                <span className="flex items-center gap-1" aria-hidden="true">
+                  {[0, 150, 300].map((d) => (
+                    <span
+                      key={d}
+                      className="w-1.5 h-1.5 rounded-full bg-[#254A9A]/70 animate-bounce"
+                      style={{ animationDelay: `${d}ms`, animationDuration: '0.9s' }}
+                    />
+                  ))}
+                </span>
+                Looking through school records…
               </div>
             )}
             {error && <p className="text-[12px] text-red-600 m-0">{extractErrorMessage(error)}</p>}
@@ -271,9 +296,9 @@ export const PrincipalAssistantWidget = () => {
               e.preventDefault();
               send();
             }}
-            className="p-2.5 bg-white border-t border-[#EFEAE0] shrink-0"
+            className="p-3 bg-white border-t border-[#EFEAE0] shrink-0"
           >
-            <div className="flex items-center gap-1 bg-[#FBF8F3] border border-[#E8E2D6] focus-within:border-[#1B2A4E]/40 focus-within:bg-white rounded-full pl-3.5 pr-1.5 py-1 transition-colors">
+            <div className="flex items-center gap-1 bg-[#FBF8F3] border border-[#E8E2D6] focus-within:border-[#1B2A4E]/40 focus-within:bg-white rounded-full pl-4 pr-1.5 py-1 transition-colors shadow-[inset_0_1px_2px_rgba(27,42,78,0.04)]">
               <input
                 type="text"
                 autoFocus

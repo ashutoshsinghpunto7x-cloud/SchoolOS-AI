@@ -31,7 +31,8 @@ function plannerTarget(pathname: string, role: string | undefined): PlanAssistan
   if (role === 'teacher') {
     const plan = match('/teacher/academic-plan/:cls/:section/:subject');
     if (plan) return { class: clean(plan.cls), section: clean(plan.section), subject: clean(plan.subject) };
-    return match('/teacher/academic-plan') ? {} : null;
+    // The dashboard (with My checklist) can also change plans; the server asks which one if unclear.
+    return match('/teacher/academic-plan') || match('/teacher') ? {} : null;
   }
   if (role === 'principal') {
     const plan = match('/principal/academic-plan/:teacherId/:cls/:section/:subject');

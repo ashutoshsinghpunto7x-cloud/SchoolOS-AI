@@ -47,7 +47,7 @@ export const NAVIGATION_TARGETS: NavigationTarget[] = [
   { id: 'NAV_FRONT_OFFICE_REPORTS', label: 'Front Office Reports', path: '/reception/reports', description: 'Front office / reception reports' },
   { id: 'NAV_CANDIDATES', label: 'Job Candidates', path: '/reception/candidates', description: 'Job candidates, CVs, resumes' },
   { id: 'NAV_MESSAGES', label: 'Messages', path: '/messages', description: 'Staff messages inbox; Hindi: संदेश' },
-  { id: 'NAV_CHANGE_PASSWORD', label: 'Change Password', path: '/principal/change-password', description: 'Change my password' },
+  { id: 'NAV_CHANGE_PASSWORD', label: 'Change Password', path: '/principal/change-password', description: 'Change MY OWN password / PIN; Hindi: पासवर्ड बदलना, "mera password badalna hai", "password change karna hai"' },
 ];
 
 export function findNavigationTarget(id: string): NavigationTarget | undefined {

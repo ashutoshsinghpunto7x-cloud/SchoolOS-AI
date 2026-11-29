@@ -272,7 +272,7 @@ export const TeacherAssistantWidget = () => {
                   <div className="space-y-3 pt-1">
                     <p className="text-[13px] text-[#55607A] dark:text-white/70 m-0 leading-relaxed">
                       {plan.active
-                        ? "Tell me what to change in your plan, by voice or text. I'll ask before saving."
+                        ? "Tap the mic and tell me what to change in your plan or tasks. I'll read it back and save only after you say yes."
                         : 'How can I help you with your classes today?'}
                     </p>
                     <div className="flex gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 [scrollbar-width:none]">
@@ -394,7 +394,7 @@ export const TeacherAssistantWidget = () => {
                 value={voice.listening ? voice.interim : input}
                 onChange={(e) => setInput(e.target.value)}
                 readOnly={voice.listening}
-                placeholder={voice.listening ? 'Listening…' : plan.active ? 'Change your plan…' : 'Ask a question…'}
+                placeholder={voice.listening ? 'Listening…' : plan.active ? 'Speak or type a plan change…' : 'Ask a question…'}
                 aria-label="Ask the assistant"
                 className="flex-1 min-w-0 bg-transparent py-1 text-[13px] text-[#1B2A4E] dark:text-white placeholder:text-[#8A93A8] outline-none"
               />

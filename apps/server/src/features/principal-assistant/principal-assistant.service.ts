@@ -68,6 +68,10 @@ const UNSUPPORTED_REPLY =
 
 const HAS_DEVANAGARI = /[ऀ-ॿ]/;
 
+/** Tap-to-ask chips on a dead-end, so a non-technical Principal is never left at a blank wall. */
+const UNSUPPORTED_CHIPS = ["Today's attendance", 'Fee defaulters', 'Pending leave requests', 'Daily briefing'];
+const UNSUPPORTED_CHIPS_HI = ['आज की उपस्थिति', 'फीस बाकी वाले', 'छुट्टी के अनुरोध', 'आज का सारांश'];
+
 const UNSUPPORTED_REPLY_HI =
   'मैं इसे समझ नहीं पाया। कक्षा, छात्र या स्क्रीन का नाम बताइए — जैसे "कक्षा 6A की पिछले महीने की उपस्थिति" या "छुट्टी के अनुरोध खोलो"।';
 
@@ -357,11 +361,11 @@ export const principalAssistantService = {
 
     if (intentId === UNSUPPORTED_INTENT) {
       logger.info('[PrincipalAssistant] Unsupported intent', { schoolId: ctx.schoolId });
-      return { type: 'text', reply: unsupported };
+      return { type: 'text', reply: unsupported, quickReplies: HAS_DEVANAGARI.test(message) ? UNSUPPORTED_CHIPS_HI : UNSUPPORTED_CHIPS };
     }
 
     const intent = allIntents.find((i) => i.id === intentId);
-    if (!intent) return { type: 'text', reply: unsupported };
+    if (!intent) return { type: 'text', reply: unsupported, quickReplies: HAS_DEVANAGARI.test(message) ? UNSUPPORTED_CHIPS_HI : UNSUPPORTED_CHIPS };
 
     // Backend permission gate — independent of the route guard and of the prompt.
     if (!isIntentAllowed(intentId, ctx.role)) {

@@ -7,7 +7,7 @@ import { usePlanAssistant, spokenPlanReply, type PlanReply } from '@/features/ac
 export type ActionPreviewStatus = 'pending' | 'editing' | 'executing' | 'error';
 
 export type AssistantMessage =
-  | { id: string; role: 'user' | 'assistant'; type: 'text'; content: string; quickReplies?: string[] }
+  | { id: string; role: 'user' | 'assistant'; type: 'text'; content: string; quickReplies?: string[]; ts?: number }
   | { id: string; role: 'assistant'; type: 'substitution_plan'; content: string; date: string }
   | { id: string; role: 'assistant'; type: 'plan'; reply: PlanReply }
   | {
@@ -56,16 +56,25 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   );
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, opts?: { replaceId?: string }) => {
       const trimmed = text.trim();
       if (!trimmed || mutation.isPending || planBusy) return;
 
-      const userMessage: AssistantMessage = { id: crypto.randomUUID(), role: 'user', type: 'text', content: trimmed };
-      setMessages((prev) => [...prev, userMessage]);
+      // Regenerating: drop the old answer, keep the user's question, and ask again.
+      let priorTurns = messages;
+      if (opts?.replaceId) {
+        const at = messages.findIndex((m) => m.id === opts.replaceId);
+        priorTurns = at >= 0 ? messages.slice(0, at) : messages;
+        setMessages(priorTurns);
+        priorTurns = priorTurns.slice(0, -1); // the question itself is sent as `message`, not history
+      } else {
+        const userMessage: AssistantMessage = { id: crypto.randomUUID(), role: 'user', type: 'text', content: trimmed, ts: Date.now() };
+        setMessages((prev) => [...prev, userMessage]);
+      }
 
       // On the Academic Plan screens, planner requests are handled first; anything
       // else (null) goes to the normal assistant below.
-      if (planActive) {
+      if (planActive && !opts?.replaceId) {
         const reply = await handlePlan(trimmed);
         if (reply) {
           addPlanReply(reply);
@@ -74,7 +83,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
       }
 
       // Last few plain-text turns, so a short follow-up ("and for class 7?") keeps its context.
-      const history: ChatHistoryTurn[] = messages
+      const history: ChatHistoryTurn[] = priorTurns
         .filter((m): m is Extract<AssistantMessage, { type: 'text' }> => m.type === 'text')
         .slice(-4)
         .map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
@@ -89,7 +98,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
           if (result.type === 'navigate') {
             setMessages((prev) => [
               ...prev,
-              { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: result.reply },
+              { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: result.reply, ts: Date.now() },
             ]);
             onAssistantText?.(result.reply);
             // Brief pause so the confirmation is visible/audible before the page changes.
@@ -110,7 +119,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
             onAssistantText?.(reply);
             setMessages((prev) => [
               ...prev,
-              { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: reply, quickReplies: result.quickReplies },
+              { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: reply, quickReplies: result.quickReplies, ts: Date.now() },
             ]);
             return;
           }
@@ -200,6 +209,16 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
     }
   }, []);
 
+  /** Asks the same question again in place of the given answer. */
+  const regenerate = useCallback(
+    (answerId: string) => {
+      const at = messages.findIndex((m) => m.id === answerId);
+      const question = at > 0 ? messages[at - 1] : undefined;
+      if (question?.type === 'text' && question.role === 'user') void sendMessage(question.content, { replaceId: answerId });
+    },
+    [messages, sendMessage],
+  );
+
   const onCancel = useCallback((messageId: string) => {
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
   }, []);
@@ -207,6 +226,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   return {
     messages,
     sendMessage,
+    regenerate,
     onEditField,
     onApprove,
     onCancel,

@@ -111,7 +111,7 @@ async function findAssignees(ctx: AuthContext, name: string): Promise<UserHit[]>
 
 export const assignReceptionTaskAction: ActionDefinition<TaskParams, { matches: UserHit[] }, { summary: string }> = {
   id: 'ASSIGN_RECEPTION_TASK',
-  description: 'Give a task to a front-office / reception staff member — "ask Pooja to call the pending follow-ups today", "reception ko task do: collect admission forms by Friday".',
+  description: 'Give a task to a front-office / reception staff member — "ask Pooja to call the pending follow-ups today", "reception ko task do: collect admission forms by Friday". (A plain chat message to reception → SEND_STAFF_MESSAGE.)',
   requiredPermission: PERMISSIONS.ADMINISTRATION_MANAGE,
   paramsSchema: taskSchema,
   paramsShapeDescription: `

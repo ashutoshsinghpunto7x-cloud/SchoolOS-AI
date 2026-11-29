@@ -47,7 +47,7 @@ async function findPendingLeaves(ctx: AuthContext, teacherName: string) {
 
 export const reviewLeaveAction: ActionDefinition<LeaveParams, { matches: Awaited<ReturnType<typeof findPendingLeaves>> }, { summary: string }> = {
   id: 'REVIEW_LEAVE_REQUEST',
-  description: 'Approve or reject a teacher\'s pending leave request — "approve Mrs Sharma\'s leave", "reject Rahul\'s leave, we have exams".',
+  description: 'Approve or reject a teacher\'s pending leave request — "approve Mrs Sharma\'s leave", "reject Rahul\'s leave, we have exams", "sharma madam ko chhutti de do", "rahul ki leave manzoor karo", "rahul ki leave mat do".',
   requiredPermission: PERMISSIONS.ADMINISTRATION_MANAGE,
   paramsSchema: leaveSchema,
   paramsShapeDescription: `
@@ -154,7 +154,7 @@ async function findTeachers(ctx: AuthContext, name: string) {
 
 export const markTeacherAbsentAction: ActionDefinition<MarkAbsentParams, { matches: { fullName: string; employeeId: string }[] }, { name: string }> = {
   id: 'MARK_TEACHER_ABSENT',
-  description: 'Mark a teacher ABSENT for today in staff attendance — "mark Rahul sir absent today", "Mrs Gupta aaj nahi aayi, absent mark karo".',
+  description: 'Mark a teacher ABSENT for today in staff attendance — "mark Rahul sir absent today", "Mrs Gupta aaj nahi aayi, absent mark karo". (Granting / refusing LEAVE → REVIEW_LEAVE_REQUEST.)',
   requiredPermission: PERMISSIONS.ADMINISTRATION_MANAGE,
   paramsSchema: markAbsentSchema,
   paramsShapeDescription: `Fields:\n- teacherName (string): the teacher's name only, no titles.`,

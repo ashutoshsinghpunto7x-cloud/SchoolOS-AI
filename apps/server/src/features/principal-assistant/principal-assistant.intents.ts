@@ -36,7 +36,7 @@ export const attendanceIntents: IntentDefinition<AuthContext, unknown>[] = [
   },
   {
     id: 'TEACHER_ABSENT_COUNT',
-    description: 'How many teachers are absent today.',
+    description: 'ONLY the COUNT of teachers absent today — "how many teachers absent", "kitne teacher nahi aaye". If they ask WHICH / WHO / names → ABSENT_TEACHERS_LIST instead.',
     fetchData: principalAssistantData.getTeacherCounts,
   },
   {
