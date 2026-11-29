@@ -31,16 +31,26 @@ async function waitForElement(selector: string, timeoutMs = 9000): Promise<HTMLE
   return null;
 }
 
-/** Puts the draft card beside the target (right, else left, else below), kept inside the viewport. */
+/** Puts the draft card beside the target - right, left, below, then above - in the first spot that fits the
+ *  viewport and doesn't cover the assistant chat (so Confirm stays visible). */
 function placePanel(r: Rect, rowCount: number): { left: number; top: number } {
   const vw = window.innerWidth, vh = window.innerHeight;
-  const h = 96 + rowCount * 34;
-  let left = r.left + r.width + 14;
-  let top = r.top;
-  if (left + PANEL_W > vw - 8) left = r.left - PANEL_W - 14;
-  if (left < 8) { left = Math.min(Math.max(r.left, 8), vw - PANEL_W - 8); top = r.top + r.height + 14; }
-  top = Math.min(Math.max(top, 8), Math.max(8, vh - h - 8));
-  return { left, top };
+  const h = 100 + rowCount * 36;
+  const chat = document.querySelector<HTMLElement>('[role="dialog"]')?.getBoundingClientRect();
+  const clampX = (x: number) => Math.min(Math.max(x, 8), vw - PANEL_W - 8);
+  const candidates = [
+    { left: r.left + r.width + 14, top: r.top },
+    { left: r.left - PANEL_W - 14, top: r.top },
+    { left: clampX(r.left), top: r.top + r.height + 14 },
+    { left: clampX(r.left), top: r.top - h - 14 },
+  ];
+  const fits = (c: { left: number; top: number }) => {
+    if (c.left < 8 || c.left + PANEL_W > vw - 8 || c.top < 8 || c.top + h > vh - 8) return false;
+    if (chat && c.left < chat.right && c.left + PANEL_W > chat.left && c.top < chat.bottom && c.top + h > chat.top) return false;
+    return true;
+  };
+  const pick = candidates.find(fits) ?? candidates[3];
+  return { left: clampX(pick.left), top: Math.min(Math.max(pick.top, 8), Math.max(8, vh - h - 8)) };
 }
 
 /**
