@@ -61,7 +61,7 @@ function anchorSelector(actionId: string, fields: Field[]): string {
   }
   const textKey = TEXT_ANCHOR_KEY[actionId];
   const text = textKey ? get(textKey) : '';
-  return text ? `text:${text} ||| main h1, h1` : 'main h1, h1';
+  return text ? `text:${text} ||| main h1` : 'main h1';
 }
 
 /** Builds the "start" demo event from an action's preview card. */
