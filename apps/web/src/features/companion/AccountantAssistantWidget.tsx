@@ -273,6 +273,29 @@ export const AccountantAssistantWidget = () => {
     voice.stopListening();
   };
 
+  // The panel can be dragged by its header (so it never sits on top of the fee form) and folded
+  // down to just the header. In fee mode it is also narrower.
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [folded, setFolded] = useState(false);
+  const dragRef = useRef<{ dx: number; dy: number } | null>(null);
+  const onDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest('button')) return;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    dragRef.current = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!d || !rect) return;
+    setPos({
+      x: Math.min(Math.max(0, e.clientX - d.dx), window.innerWidth - rect.width),
+      y: Math.min(Math.max(0, e.clientY - d.dy), window.innerHeight - 48),
+    });
+  };
+  const onDragEnd = () => { dragRef.current = null; };
+
   const canApprove = !!draft && draft.payee.trim().length > 0 && draft.amount > 0;
   const mini = 'h-7 min-w-7 px-2 rounded-full text-[#55607A] hover:text-[#1B2A4E] hover:bg-[#F5F1E8] flex items-center justify-center cursor-pointer text-[11px] font-semibold transition-colors';
   const fieldCls = 'block w-full mt-1 h-9 bg-transparent border-0 border-b border-[#E3DCCF] text-[14.5px] font-semibold text-[#1B2A4E] outline-none focus:border-[#1B2A4E] placeholder:font-normal placeholder:text-[#9AA2B5]';
@@ -285,12 +308,26 @@ export const AccountantAssistantWidget = () => {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
-          style={{ bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }}
-          className="fixed right-3 sm:right-6 z-50 w-[390px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-120px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"
+          style={
+            pos
+              ? { left: pos.x, top: pos.y }
+              : { bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }
+          }
+          className={cn(
+            'fixed z-50 max-w-[calc(100vw-24px)] max-h-[calc(100dvh-120px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
+            !pos && 'right-3 sm:right-6',
+            stage === 'fee' ? 'w-[300px]' : 'w-[390px]',
+          )}
         >
           <div className="flex-1 min-h-0 bg-white rounded-[20px] flex flex-col overflow-hidden">
-            {/* Header */}
-            <div className="px-4 py-3 border-b border-[#EFEAE0] flex items-center justify-between gap-2 shrink-0">
+            {/* Header — drag it to move the assistant */}
+            <div
+              onPointerDown={onDragStart}
+              onPointerMove={onDragMove}
+              onPointerUp={onDragEnd}
+              onPointerCancel={onDragEnd}
+              className="px-4 py-3 border-b border-[#EFEAE0] flex items-center justify-between gap-2 shrink-0 cursor-move touch-none select-none"
+            >
               <div className="flex items-center gap-2.5 min-w-0">
                 <SiriMiniOrb />
                 <h2 id={titleId} className="text-[14px] font-semibold text-[#1B2A4E] tracking-tight m-0 truncate">
@@ -303,6 +340,9 @@ export const AccountantAssistantWidget = () => {
                     {lang === 'en-IN' ? 'EN' : 'हिं'}
                   </button>
                 )}
+                <button type="button" onClick={() => setFolded((v) => !v)} aria-label={folded ? 'Expand assistant' : 'Minimise assistant'} className={mini}>
+                  {folded ? '▢' : '—'}
+                </button>
                 <button type="button" onClick={close} aria-label="Close assistant" className="h-7 w-7 rounded-full text-[#55607A] hover:text-[#1B2A4E] hover:bg-[#F5F1E8] flex items-center justify-center cursor-pointer">
                   <X className="w-4 h-4" />
                 </button>
@@ -310,7 +350,7 @@ export const AccountantAssistantWidget = () => {
             </div>
 
             {/* Body */}
-            <div className="p-4 flex-1 overflow-y-auto min-h-0 bg-[#FBF8F3]/60 space-y-3">
+            <div className={cn('p-4 flex-1 overflow-y-auto min-h-0 bg-[#FBF8F3]/60 space-y-3', folded && 'hidden')}>
               {stage === 'listening' && (
                 <div className="space-y-3">
                   <p className="m-0 text-[13px] leading-relaxed text-[#55607A]">
@@ -344,13 +384,13 @@ export const AccountantAssistantWidget = () => {
                     )}
                   </p>
                   {feeLog.length > 0 && (
-                    <ul className="m-0 p-0 list-none rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 space-y-1 max-h-[150px] overflow-y-auto">
+                    <ul className="m-0 p-0 list-none rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 space-y-1 max-h-[90px] overflow-y-auto">
                       {feeLog.map((l, i) => (
                         <li key={i} className={cn('text-[12px]', l.startsWith('→') ? 'text-[#254A9A] font-medium' : 'text-[#7B859D]')}>{l}</li>
                       ))}
                     </ul>
                   )}
-                  <p className="m-0 text-[11.5px] text-[#7B859D]">Try: “also June” · “remove April” · “discount 200” · “mode cheque number 123456” · “another student”</p>
+                  <p className="m-0 text-[11.5px] text-[#7B859D]">Try: “also June” · “remove April” · “discount 200” · “mode cheque number 123456” · “3200 ko 2000 karo” · “another student”</p>
                   <button type="button" onClick={close} className="w-full h-10 rounded-xl border border-[#E8E2D6] bg-white text-[#55607A] text-[13px] font-semibold hover:bg-[#FBF8F3] cursor-pointer">
                     Done — close assistant
                   </button>
@@ -434,7 +474,7 @@ export const AccountantAssistantWidget = () => {
             </div>
 
             {/* Listening bar */}
-            {(stage === 'listening' || stage === 'draft' || stage === 'fee') && (
+            {(stage === 'listening' || stage === 'draft' || stage === 'fee') && !folded && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

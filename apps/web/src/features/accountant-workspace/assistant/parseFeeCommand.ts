@@ -130,7 +130,7 @@ function amountAfter(text: string, words: RegExp): number | null {
 
 const DISCOUNT_W = /discount|concession|chhoot|chhut|off|छूट|डिस्काउंट/;
 const FINE_W = /fine|late\s*fee|penalty|jurmana|जुर्माना|फाइन/;
-const PAID_W = /paid|paying|pay|received|receive|amount|jama|part\s*payment|partial|भुगतान|जमा/;
+const PAID_W = /paid|paying|pay|received|receive|amount|jama|part\s*payment|partial|de\s*raha|de\s*rahe|dega|degi|dene|diya|bhar\s*raha|भुगतान|जमा/;
 
 export function parseFeeCommand(raw: string, ctx: FeeParseContext): FeeCmd[] {
   const text = raw.trim();
@@ -228,7 +228,14 @@ export function parseFeeCommand(raw: string, ctx: FeeParseContext): FeeCmd[] {
   if (hasFine !== null) cmds.push({ type: 'fine', value: hasFine, month: targetMonth });
   if (ctx.studentOpen || cmds.length) {
     const stripped = mText.replace(/(?:discount|concession|chhoot|off|fine|penalty|late\s*fee)\D{0,16}?\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:discount|concession|chhoot|off|fine|penalty)/g, ' ');
-    const paid = amountAfter(stripped, PAID_W) ?? (/^\s*(?:rs\.?\s*)?(\d+(?:\.\d+)?)\s*$/.test(stripped) ? parseFloat(stripped) : null);
+    // "3200 ko 2000 karo" / "2000 hi lo": no "paid" word, so the amount actually being paid is the LAST number said.
+    // With a month named and only one number ("June 2026") the number is ambiguous, so it is left alone.
+    const nums = stripped.match(/\d+(?:\.\d+)?/g) ?? [];
+    const lastNum = ctx.studentOpen && nums.length > 0 && (nums.length > 1 || !months.length) ? parseFloat(nums[nums.length - 1]) : null;
+    const paid =
+      amountAfter(stripped, PAID_W) ??
+      (/^\s*(?:rs\.?\s*)?(\d+(?:\.\d+)?)\s*$/.test(stripped) ? parseFloat(stripped) : null) ??
+      lastNum;
     if (paid !== null && paid > 0) cmds.push({ type: 'paid', value: paid, month: targetMonth });
   }
 

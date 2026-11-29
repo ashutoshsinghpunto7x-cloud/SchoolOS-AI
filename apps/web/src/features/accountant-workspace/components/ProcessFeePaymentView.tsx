@@ -433,6 +433,25 @@ export function ProcessFeePaymentView({ student, feeRecords, lastPaymentDate, in
           say(c.month ? `No pending fee for ${c.month}.` : 'Tick a fee line first (say a month), then give the amount.');
           return;
         }
+        if (targets.length > 1 && c.type === 'paid') {
+          // Several fee heads (tuition + transport…) share one amount: fill them in order, each up to
+          // its own balance, so "pay only 2000" part-pays the month instead of being refused.
+          let left = c.value;
+          targets.forEach((l, i) => {
+            const cur = values[l.key];
+            const cap = Math.max(0, lineBalance(l.key) + (cur?.fine ?? 0) - (cur?.discount ?? 0));
+            const take = i === targets.length - 1 ? left : Math.min(left, cap);
+            left = Math.max(0, Math.round((left - take) * 100) / 100);
+            if (take <= 0) {
+              setValues((prev) => ({ ...prev, [l.key]: EMPTY_VALUES }));
+              return;
+            }
+            if (!isActive(l)) toggleLine(l.key, true, cap);
+            updatePaid(l.key, take);
+          });
+          flashAssistTarget(`[data-assist-line="${targets[0].key}"]`);
+          return;
+        }
         if (targets.length > 1) {
           say(c.month ? `${c.month} has ${targets.length} fees — please set this amount by hand.` : 'Several fees are ticked — say the month, e.g. “discount 200 for April”.');
           return;
