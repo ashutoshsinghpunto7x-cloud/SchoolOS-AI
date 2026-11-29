@@ -49,6 +49,17 @@ export const NotificationBell = () => {
       setIsOpen(false);
       return;
     }
+    // Staff chat messages jump straight to the Chat tab; the weekly-task reminder to the checklist.
+    if (n.type === 'message' && n.payload?.roomKey) {
+      navigate(user?.role === 'teacher' ? '/teacher/messages?tab=chat' : '/messages?tab=chat');
+      setIsOpen(false);
+      return;
+    }
+    if (n.type === 'planner_reminder' && n.payload?.kind === 'weekly_tasks') {
+      navigate('/teacher');
+      setIsOpen(false);
+      return;
+    }
     // Every other type (defaulters_list, substitution, message, change_request)
     // opens the shared full-page notification detail view.
     navigate(`/notifications/${n._id}`);

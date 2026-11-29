@@ -1,6 +1,7 @@
 import { useMemo, useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Mail, Send, Loader2, BookmarkPlus, Trash2, Inbox, PenSquare, CheckCircle2, Search, X } from 'lucide-react';
+import { StaffChatPanel, useChatUnread } from '../components/StaffChatPanel';
+import { MessagesSquare, ArrowLeft, Mail, Send, Loader2, BookmarkPlus, Trash2, Inbox, PenSquare, CheckCircle2, Search, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
 import type { InternalMessagePriority, StaffDirectoryEntry, UserRole } from '@schoolos/types';
@@ -43,7 +44,11 @@ export const MessagesPage = () => {
   const { user } = useAuth();
   const canCompose = isPrincipalRole(user?.role) || user?.role === 'admin';
   const isTeacher = user?.role === 'teacher';
-  const [tab, setTab] = useState<'inbox' | 'compose'>('inbox');
+  const canChat = canCompose || isTeacher || user?.role === 'academic_coordinator';
+  const chatUnread = useChatUnread(canChat).data ?? 0;
+  const [tab, setTab] = useState<'inbox' | 'compose' | 'chat'>(
+    () => (new URLSearchParams(window.location.search).get('tab') === 'chat' ? 'chat' : 'inbox'),
+  );
 
   return (
     <div className="p-6 max-w-4xl mx-auto pb-24 lg:pb-6">
@@ -65,7 +70,7 @@ export const MessagesPage = () => {
         {canCompose ? 'Send messages to staff and view your inbox.' : 'Messages from your school administration.'}
       </p>
 
-      {canCompose && (
+      {(canCompose || canChat) && (
         <div className="flex items-center gap-2 mb-5">
           <button
             onClick={() => setTab('inbox')}
@@ -75,18 +80,31 @@ export const MessagesPage = () => {
           >
             <Inbox className="w-3.5 h-3.5" /> Inbox
           </button>
-          <button
-            onClick={() => setTab('compose')}
-            className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
-              tab === 'compose' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-            }`}
-          >
-            <PenSquare className="w-3.5 h-3.5" /> Compose
-          </button>
+          {canCompose && (
+            <button
+              onClick={() => setTab('compose')}
+              className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
+                tab === 'compose' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <PenSquare className="w-3.5 h-3.5" /> Compose
+            </button>
+          )}
+          {canChat && (
+            <button
+              onClick={() => setTab('chat')}
+              className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
+                tab === 'chat' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <MessagesSquare className="w-3.5 h-3.5" /> Chat
+              {chatUnread > 0 && <span className="text-[11px] font-bold bg-red-500 text-white rounded-full px-1.5">{chatUnread}</span>}
+            </button>
+          )}
         </div>
       )}
 
-      {tab === 'inbox' || !canCompose ? <InboxPanel /> : <ComposePanel />}
+      {tab === 'chat' && canChat ? <StaffChatPanel /> : tab === 'compose' && canCompose ? <ComposePanel /> : <InboxPanel />}
     </div>
   );
 };

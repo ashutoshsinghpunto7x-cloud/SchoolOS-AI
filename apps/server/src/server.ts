@@ -6,6 +6,7 @@ import { startMockTestScheduler } from './features/mock-tests/mock-test-schedule
 import { startReceptionTaskAutoScheduler } from './features/reception-tasks/reception-task-auto.job';
 import { startFollowUpAutoScheduler } from './features/follow-ups/follow-up-auto.job';
 import { startPlanAlertScheduler } from './features/academic-plan/plan-alert.job';
+import { startWeeklyTaskReminderScheduler } from './features/academic-plan/weekly-task-reminder.job';
 import { resumeStuckBulkJobs } from './features/communication/queue/bulk-processor';
 import { ensureDefaultFeatures } from './features/feature-flags/feature-flag.defaults';
 
@@ -17,6 +18,7 @@ const start = async (): Promise<void> => {
   startReceptionTaskAutoScheduler();
   startFollowUpAutoScheduler();
   startPlanAlertScheduler();
+  startWeeklyTaskReminderScheduler();
   // Picks back up any bulk send left mid-run by a crash/restart on this or
   // another instance — see bulk-processor.ts#resumeStuckBulkJobs.
   resumeStuckBulkJobs().catch((err) => logger.error('[BulkProcessor] Startup resume scan failed', { err }));
