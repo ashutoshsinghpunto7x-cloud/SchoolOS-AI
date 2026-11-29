@@ -1,34 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, ArrowLeft, Sparkles, Search, ChevronDown, AlertCircle, CalendarDays, BookOpen, Clock } from 'lucide-react';
+import { Users, ArrowLeft, Sparkles, Search, ChevronDown, AlertCircle, CalendarDays } from 'lucide-react';
 import { usePrincipalPlanOverview, usePlanAlerts } from '../hooks/useAcademicPlan';
-import { sumPeriods } from '../components/PeriodCounts';
+import { TeacherRingAvatar } from '../components/TeacherRingAvatar';
 import { PlanAlertList } from '../components/PlanAlertList';
 import { SyllabusDeadlinesCard } from '../components/SyllabusDeadlinesCard';
 import { WeakCutoffCard } from '@/features/weak-students/components/WeakCutoffCard';
 
 const classLabel = (e: { class: string; section?: string }) => (e.section ? `${e.class}-${e.section}` : e.class);
-
-/** Big circular completion ring — grey track, orange progress arc. */
-function CompletionRing({ percent }: { percent: number | null }) {
-  const size = 150;
-  const stroke = 14;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const pct = percent ?? 0;
-  return (
-    <div className="relative" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-[#EDE8E3] dark:text-white/10" />
-        {pct > 0 && (
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F97316" strokeWidth={stroke} strokeLinecap="round"
-            strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} className="transition-[stroke-dashoffset] duration-700" />
-        )}
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[34px] font-bold text-gray-900 dark:text-white tracking-tight">{pct}%</span>
-    </div>
-  );
-}
 
 function FilterSelect({ value, onChange, children }: { value: string; onChange: (v: string) => void; children: React.ReactNode }) {
   return (
@@ -42,15 +21,6 @@ function FilterSelect({ value, onChange, children }: { value: string; onChange: 
   );
 }
 
-function PeriodStat({ label, p }: { label: string; p?: { done: number; total: number } }) {
-  return (
-    <div className="flex-1 text-center px-3 first:pl-0 last:pr-0">
-      <p className="text-[11px] text-gray-500 dark:text-white/50">{label}</p>
-      <p className="text-sm font-bold text-gray-900 dark:text-white mt-0.5">{!p || p.total === 0 ? '—' : `${p.done}/${p.total}`}</p>
-    </div>
-  );
-}
-
 interface PrincipalAcademicPlanPageProps {
   /** Where the "teacher" drill-down and back button live — lets the
    *  Coordinator workspace reuse this exact screen at /coordinator/academic-plan
@@ -59,7 +29,7 @@ interface PrincipalAcademicPlanPageProps {
   homePath?: string;
 }
 
-/** Level 1 — one ring card per teacher, with an overall completion % averaged
+/** Level 1 — one ring avatar per teacher (hover morphs into a name card), with an overall completion % averaged
  *  across every class+subject Academic Plan they have. Reads AcademicPlan's
  *  day-granular data (completion + today/week/month ticked-lesson counts). */
 export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan', homePath = '/principal' }: PrincipalAcademicPlanPageProps = {}) {
@@ -104,7 +74,7 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
         const totalDays = withPlan.reduce((sum, e) => sum + e.totalDays, 0);
         const completedDays = withPlan.reduce((sum, e) => sum + e.completedDays, 0);
         const overallPercent = totalDays === 0 ? null : Math.round((completedDays / totalDays) * 100);
-        return { teacherId, teacherName: entries[0].teacherName, subjectCount: new Set(withPlan.map((e) => e.subject)).size, overallPercent, periods: sumPeriods(withPlan) };
+        return { teacherId, teacherName: entries[0].teacherName, photoUrl: entries[0].photoUrl, classTeacherOf: entries[0].classTeacherOf ?? [], subjectCount: new Set(withPlan.map((e) => e.subject)).size, overallPercent };
       })
       .sort((a, b) => a.teacherName.localeCompare(b.teacherName));
   }, [data, search, subject, cls]);
@@ -174,33 +144,16 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
             <p className="text-sm font-semibold text-gray-700">No teachers found</p>
           </div>
         ) : (
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
+          <div className="mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-8 justify-items-center">
             {teachers.map((t) => (
-              <button
+              <TeacherRingAvatar
                 key={t.teacherId}
-                type="button"
+                name={t.teacherName}
+                photoUrl={t.photoUrl}
+                percent={t.overallPercent}
+                classTeacherOf={t.classTeacherOf}
                 onClick={() => navigate(`${basePath}/teacher/${t.teacherId}`)}
-                className="flex flex-col items-center text-center rounded-3xl p-2 transition-transform hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-              >
-                <CompletionRing percent={t.overallPercent} />
-                <p className="mt-5 text-xl font-bold text-gray-900 dark:text-white">{t.teacherName}</p>
-                {t.overallPercent === null ? (
-                  <span className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-600 bg-[#F1EBE4] rounded-full px-4 py-1.5">
-                    <Clock className="w-3.5 h-3.5" /> No plan generated yet
-                  </span>
-                ) : (
-                  <>
-                    <span className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-700 bg-[#F1EBE4] rounded-full px-4 py-1.5">
-                      <BookOpen className="w-3.5 h-3.5" /> {t.subjectCount} Subject{t.subjectCount === 1 ? '' : 's'}
-                    </span>
-                    <div className="mt-5 flex items-stretch divide-x divide-gray-300/70 dark:divide-white/10">
-                      <PeriodStat label="Today" p={t.periods.today} />
-                      <PeriodStat label="This Week" p={t.periods.week} />
-                      <PeriodStat label="This Month" p={t.periods.month} />
-                    </div>
-                  </>
-                )}
-              </button>
+              />
             ))}
           </div>
         )}

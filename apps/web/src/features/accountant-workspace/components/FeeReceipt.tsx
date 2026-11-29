@@ -10,13 +10,38 @@ import { useUpdateStudent } from '@/features/students/hooks/useStudents';
 import { useSendReceiptEmail } from '../hooks/useAccountantWorkspace';
 import { useWhatsappReceiptStatus, useRetryWhatsappReceipt } from '@/features/fees/hooks/useFees';
 import { feesApi } from '@/features/fees/api/fees.api';
+import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import fnicLogo from '@/assets/illustrations/fnic-logo.jpg';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
 
+// FNIC's legacy identity — only used when School Settings still has the default
+// name ("FNIC"). Every other school's receipts use its own name/logo/address.
 export const SCHOOL_NAME = 'Florence Nightingale Inter College';
 export const SCHOOL_ADDRESS = 'Tulsi Puram, Triveni Nagar - 2, Triveni Nagar, Lucknow, Uttar Pradesh 226020';
+
+/** The school identity printed on receipts, resolved from School Settings (mirrors the server's PDF branding). */
+export function useReceiptBrand(): { name: string; address?: string; logo?: string; legacyStamp: boolean } {
+  const { data: settings } = useSchoolSettings();
+  const rawName = (settings?.schoolName ?? '').trim();
+  const isFnic = !rawName || rawName.toUpperCase() === 'FNIC' || /florence nightingale/i.test(rawName);
+  return {
+    name: isFnic ? SCHOOL_NAME : rawName,
+    address: settings?.reportCardBranding?.address?.trim() || (isFnic ? SCHOOL_ADDRESS : undefined),
+    logo: settings?.logoUrl || (isFnic ? fnicLogo : undefined),
+    legacyStamp: isFnic,
+  };
+}
+
+function BrandLogo({ className, brandName, logo }: { className: string; brandName: string; logo?: string }) {
+  if (logo) return <img src={logo} alt={brandName} className={className} />;
+  return (
+    <div className={`${className} bg-[#1B2A4E] text-white flex items-center justify-center font-bold`}>
+      {brandName.charAt(0).toUpperCase()}
+    </div>
+  );
+}
 
 export interface CollectContext {
   studentId?: string;
@@ -55,6 +80,7 @@ export function ReceiptCopy({
   paymentMode: string; receiptNumber?: string; copyLabel: string;
 }) {
   const dateLabel = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const brand = useReceiptBrand();
 
   return (
     <div className="receipt-copy relative bg-white rounded-[24px] border border-gray-200 shadow-sm p-6 text-left w-full">
@@ -65,11 +91,13 @@ export function ReceiptCopy({
 
       {/* Centered brand header — logo, school name, full address, "Fee Receipt" banner */}
       <div className="flex flex-col items-center text-center pb-3 border-b border-gray-200">
-        <img src={fnicLogo} alt={SCHOOL_NAME} className="w-14 h-14 rounded-full object-cover shrink-0 mb-2" />
-        <p className="font-serif text-2xl font-bold text-gray-900 leading-tight">{SCHOOL_NAME}</p>
-        <p className="text-sm text-gray-400 mt-1 flex items-center justify-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-gray-300 shrink-0" />{SCHOOL_ADDRESS}
-        </p>
+        <BrandLogo logo={brand.logo} brandName={brand.name} className="w-14 h-14 rounded-full object-cover shrink-0 mb-2" />
+        <p className="font-serif text-2xl font-bold text-gray-900 leading-tight">{brand.name}</p>
+        {brand.address && (
+          <p className="text-sm text-gray-400 mt-1 flex items-center justify-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-gray-300 shrink-0" />{brand.address}
+          </p>
+        )}
         <p className="text-lg font-bold text-emerald-600 mt-2">Fee Receipt</p>
       </div>
 
@@ -119,7 +147,7 @@ export function ReceiptCopy({
           <div className="border-t-2 border-gray-800 mb-2" />
           <p className="text-[11px] text-gray-400">Student/Guardian Signature</p>
         </div>
-        <StampSeal className="w-14 h-14 shrink-0" />
+        <StampSeal className="w-14 h-14 shrink-0" name={brand.name} legacy={brand.legacyStamp} />
         <div className="w-44 text-right">
           <div className="border-t-2 border-gray-800 mb-2" />
           <p className="text-[11px] text-gray-400">Accountant Stamp/Signature</p>
@@ -154,6 +182,7 @@ export function PrintReceiptCopy({
   paymentMode: string; receiptNumber?: string; copyLabel: string;
 }) {
   const dateLabel = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const brand = useReceiptBrand();
 
   return (
     <div className="print-receipt-copy relative bg-white rounded-[3mm] border border-gray-200 p-[6mm] text-left w-full h-full flex flex-col">
@@ -164,11 +193,13 @@ export function PrintReceiptCopy({
 
       {/* Centered brand header — logo, school name, full address, "Fee Receipt" banner */}
       <div className="flex flex-col items-center text-center pb-[2mm] border-b border-gray-200">
-        <img src={fnicLogo} alt={SCHOOL_NAME} className="w-[16mm] h-[16mm] rounded-full object-cover shrink-0 mb-[1.5mm]" />
-        <p className="font-serif text-[13px] font-bold text-gray-900 leading-tight">{SCHOOL_NAME}</p>
-        <p className="text-[7.5px] text-gray-400 mt-[0.5mm] flex items-center justify-center gap-[1mm]">
-          <MapPin className="w-[2.5mm] h-[2.5mm] text-gray-300 shrink-0" />{SCHOOL_ADDRESS}
-        </p>
+        <BrandLogo logo={brand.logo} brandName={brand.name} className="w-[16mm] h-[16mm] rounded-full object-cover shrink-0 mb-[1.5mm]" />
+        <p className="font-serif text-[13px] font-bold text-gray-900 leading-tight">{brand.name}</p>
+        {brand.address && (
+          <p className="text-[7.5px] text-gray-400 mt-[0.5mm] flex items-center justify-center gap-[1mm]">
+            <MapPin className="w-[2.5mm] h-[2.5mm] text-gray-300 shrink-0" />{brand.address}
+          </p>
+        )}
         <p className="text-[11px] font-bold text-emerald-600 mt-[1.5mm]">Fee Receipt</p>
       </div>
 
@@ -218,7 +249,7 @@ export function PrintReceiptCopy({
           <div className="border-t-2 border-gray-800 mb-[1.5mm]" />
           <p className="text-[7px] text-gray-400">Student/Guardian Signature</p>
         </div>
-        <StampSeal className="w-[16mm] h-[16mm] shrink-0" />
+        <StampSeal className="w-[16mm] h-[16mm] shrink-0" name={brand.name} legacy={brand.legacyStamp} />
         <div className="w-[40mm] text-right">
           <div className="border-t-2 border-gray-800 mb-[1.5mm]" />
           <p className="text-[7px] text-gray-400">Accountant Stamp/Signature</p>
@@ -228,7 +259,7 @@ export function PrintReceiptCopy({
   );
 }
 
-function StampSeal({ className = '' }: { className?: string }) {
+function StampSeal({ className = '', name, legacy }: { className?: string; name: string; legacy: boolean }) {
   const uid = useId().replace(/[:]/g, '');
   return (
     <svg viewBox="0 0 100 100" className={className}>
@@ -239,11 +270,11 @@ function StampSeal({ className = '' }: { className?: string }) {
       <circle cx="50" cy="50" r="36" fill="none" stroke="#0F5132" strokeWidth="1" opacity="0.7" />
       <text fontSize="6.2" fill="#0F5132" letterSpacing="1.5" opacity="0.85">
         <textPath href={`#stampPath-${uid}`} startOffset="1%">
-          ★ FLORENCE NIGHTINGALE INTER COLLEGE ★ TRIVENI NAGAR
+          ★ {name.toUpperCase()} ★{legacy ? ' TRIVENI NAGAR' : ''}
         </textPath>
       </text>
-      <text x="50" y="47" textAnchor="middle" fontSize="8" fontWeight="700" fill="#0F5132" opacity="0.85">TRIVENI</text>
-      <text x="50" y="58" textAnchor="middle" fontSize="8" fontWeight="700" fill="#0F5132" opacity="0.85">NAGAR</text>
+      <text x="50" y="47" textAnchor="middle" fontSize="8" fontWeight="700" fill="#0F5132" opacity="0.85">{legacy ? 'TRIVENI' : 'OFFICIAL'}</text>
+      <text x="50" y="58" textAnchor="middle" fontSize="8" fontWeight="700" fill="#0F5132" opacity="0.85">{legacy ? 'NAGAR' : 'SEAL'}</text>
     </svg>
   );
 }

@@ -21,13 +21,23 @@ import {
   type InvoiceDraft,
   type SimpleMode,
 } from '@/features/accountant-workspace/assistant/parseInvoiceCommand';
+import {
+  describeFeeCmd,
+  isFeeIntent,
+  parseFeeCommand,
+  WANTS_CLOSE,
+  WANTS_SAVE,
+} from '@/features/accountant-workspace/assistant/parseFeeCommand';
+import { feeAssistBus } from '@/features/accountant-workspace/assistant/feeAssistBus';
 
 const BUDDY_CONFIG = companionConfigFor('accountant')!;
 const STORAGE_LANG = 'accountantAssistant.voiceLang';
 const MODES: SimpleMode[] = ['Cash', 'UPI', 'Cheque', 'Online'];
 const EXAMPLE = 'Rakesh ko 25000 ka invoice bana do, electricity bill ka';
+const FEE_EXAMPLE = 'Priya Sharma ki April aur May ki fee collect karo, UPI se';
+const FEE_ROUTE = '/accountant/collect-fee';
 
-type Stage = 'listening' | 'draft' | 'saving' | 'done';
+type Stage = 'listening' | 'draft' | 'saving' | 'done' | 'fee';
 
 const fmt = (n: number) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -63,6 +73,9 @@ export const AccountantAssistantWidget = () => {
   const [notice, setNotice] = useState('');
   const [saveError, setSaveError] = useState('');
   const [voucher, setVoucher] = useState('');
+  // Fee-collection mode: the assistant drives the real Collect Fee screen and keeps listening for edits.
+  const [feeLog, setFeeLog] = useState<string[]>([]);
+  const [feeState, setFeeState] = useState<{ student: string | null; results: number }>({ student: null, results: 0 });
 
   const handleRef = useRef<(text: string) => void>(() => {});
   const approveRef = useRef<() => void>(() => {});
@@ -83,6 +96,7 @@ export const AccountantAssistantWidget = () => {
     setSaveError('');
     setTyping(false);
     setTyped('');
+    setFeeLog([]);
   }, []);
 
   const close = useCallback(() => {
@@ -97,9 +111,55 @@ export const AccountantAssistantWidget = () => {
     setAmountText(n ? n.toLocaleString('en-IN') : '');
   };
 
+  const logFee = (line: string) => setFeeLog((l) => [...l.slice(-5), line]);
+
+  useEffect(
+    () =>
+      feeAssistBus.onReport((r) => {
+        if (r.kind === 'state') setFeeState({ student: r.student, results: r.results });
+        else {
+          setFeeLog((l) => [...l.slice(-5), r.text]);
+          setNotice(r.text);
+          window.setTimeout(() => setNotice((n) => (n === r.text ? '' : n)), 3000);
+        }
+      }),
+    [],
+  );
+
+  const handleFee = (text: string) => {
+    if (WANTS_SAVE.test(text) && !isFeeIntent(text)) {
+      logFee('I never print or save — tap Print yourself.');
+      flash('Please tap Print / Save yourself');
+      return;
+    }
+    const cmds = parseFeeCommand(text, { studentOpen: !!feeState.student, results: feeState.results });
+    if (!cmds.length) {
+      if (WANTS_CLOSE.test(text)) { close(); return; }
+      flash('Didn’t catch that. Try “also June”, “mode cheque”, “discount 200”');
+      return;
+    }
+    logFee('“' + text + '”');
+    cmds.forEach((c) => logFee('→ ' + describeFeeCmd(c)));
+    if (pathname !== FEE_ROUTE) navigate(FEE_ROUTE);
+    feeAssistBus.dispatch(cmds);
+  };
+
   handleRef.current = (raw: string) => {
     const text = raw.trim();
     if (!text) return;
+
+    if (stage === 'fee') { handleFee(text); return; }
+    if (stage === 'listening' && isFeeIntent(text)) {
+      const cmds = parseFeeCommand(text, { studentOpen: false, results: 0 });
+      if (!cmds.some((c) => c.type === 'find')) { flash('Which student’s fee? Say the name or class'); return; }
+      setFeeLog(['“' + text + '”', ...cmds.map((c) => '→ ' + describeFeeCmd(c))]);
+      setFeeState({ student: null, results: 0 });
+      setTyping(false);
+      setStage('fee');
+      if (pathname !== FEE_ROUTE) navigate(FEE_ROUTE);
+      feeAssistBus.dispatch(cmds);
+      return;
+    }
 
     if (stage === 'draft' && draft) {
       const cmd = parseCardCommand(text);
@@ -160,7 +220,7 @@ export const AccountantAssistantWidget = () => {
   // (it stops after a silence / error, then the mic button restarts it).
   useEffect(() => {
     if (!open || typing || !voice.supported) return;
-    if (stage !== 'listening' && stage !== 'draft') return;
+    if (stage !== 'listening' && stage !== 'draft' && stage !== 'fee') return;
     if (voice.listening || voice.voiceError) return;
     const t = window.setTimeout(() => voice.startListening(), 350);
     return () => window.clearTimeout(t);
@@ -234,7 +294,7 @@ export const AccountantAssistantWidget = () => {
               <div className="flex items-center gap-2.5 min-w-0">
                 <SiriMiniOrb />
                 <h2 id={titleId} className="text-[14px] font-semibold text-[#1B2A4E] tracking-tight m-0 truncate">
-                  {stage === 'draft' || stage === 'saving' ? 'Review invoice' : stage === 'done' ? 'Invoice saved' : 'Assistant'}
+                  {stage === 'fee' ? 'Fee collection' : stage === 'draft' || stage === 'saving' ? 'Review invoice' : stage === 'done' ? 'Invoice saved' : 'Assistant'}
                 </h2>
               </div>
               <div className="flex items-center gap-1">
@@ -261,11 +321,39 @@ export const AccountantAssistantWidget = () => {
                   <p className="m-0 rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 text-[12.5px] text-[#1B2A4E]">
                     “{EXAMPLE}”
                   </p>
+                  <p className="m-0 rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 text-[12.5px] text-[#1B2A4E]">
+                    “{FEE_EXAMPLE}”
+                  </p>
                   {currentRoute && (
                     <p className="m-0 text-[11.5px] text-[#7B859D]">
                       You’re on <b className="font-semibold text-[#55607A]">{currentRoute.label}</b>. Your entry on this screen won’t be touched.
                     </p>
                   )}
+                </div>
+              )}
+
+              {stage === 'fee' && (
+                <div className="space-y-2.5">
+                  <p className="m-0 text-[13px] leading-relaxed text-[#55607A]">
+                    {feeState.student ? (
+                      <>Filling <b className="text-[#1B2A4E]">{feeState.student}</b>’s fee on your screen. Keep talking to change anything — <b>you</b> tap Print.</>
+                    ) : feeState.results > 1 ? (
+                      <>{feeState.results} students match — say “first”, “second” or the roll number.</>
+                    ) : (
+                      'Finding the student on your screen…'
+                    )}
+                  </p>
+                  {feeLog.length > 0 && (
+                    <ul className="m-0 p-0 list-none rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 space-y-1 max-h-[150px] overflow-y-auto">
+                      {feeLog.map((l, i) => (
+                        <li key={i} className={cn('text-[12px]', l.startsWith('→') ? 'text-[#254A9A] font-medium' : 'text-[#7B859D]')}>{l}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="m-0 text-[11.5px] text-[#7B859D]">Try: “also June” · “remove April” · “discount 200” · “mode cheque number 123456” · “another student”</p>
+                  <button type="button" onClick={close} className="w-full h-10 rounded-xl border border-[#E8E2D6] bg-white text-[#55607A] text-[13px] font-semibold hover:bg-[#FBF8F3] cursor-pointer">
+                    Done — close assistant
+                  </button>
                 </div>
               )}
 
@@ -346,7 +434,7 @@ export const AccountantAssistantWidget = () => {
             </div>
 
             {/* Listening bar */}
-            {(stage === 'listening' || stage === 'draft') && (
+            {(stage === 'listening' || stage === 'draft' || stage === 'fee') && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -363,7 +451,7 @@ export const AccountantAssistantWidget = () => {
                       autoFocus
                       value={typed}
                       onChange={(e) => setTyped(e.target.value)}
-                      placeholder={stage === 'draft' ? 'Say or type: approve / mode UPI…' : 'Type: ' + EXAMPLE}
+                      placeholder={stage === 'fee' ? 'Say or type: also June / mode UPI…' : stage === 'draft' ? 'Say or type: approve / mode UPI…' : 'Type: ' + EXAMPLE}
                       aria-label="Type a request"
                       className="flex-1 min-w-0 bg-transparent text-[13px] text-[#1B2A4E] placeholder:text-[#8A93A8] outline-none"
                     />

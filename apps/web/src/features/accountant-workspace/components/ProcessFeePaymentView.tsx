@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, Loader2, AlertCircle, Printer, Save,
   GraduationCap, User as UserIcon, Hash,
@@ -7,6 +7,10 @@ import { useUpdateAnyFeeRecord, useCreateFeeRecord, useRecordPayment } from '@/f
 import { FeeReceiptSuccessScreen, type CollectContext, type ReceiptLineItem } from './FeeReceipt';
 import type { AdmissionStatus, FeeHead, FeeRecord, PaymentMode, Student } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { feeAssistBus, flashAssistTarget } from '../assistant/feeAssistBus';
+import type { FeeCmd } from '../assistant/parseFeeCommand';
+
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -210,7 +214,7 @@ function InstallmentRow({
   const badge = STATUS_BADGES[status];
 
   return (
-    <tr className={cn('border-b border-gray-100 hover:bg-gray-50/60 transition-colors', selected && 'bg-[#EEF1F8]/40')}>
+    <tr data-assist-line={line.key} className={cn('border-b border-gray-100 hover:bg-gray-50/60 transition-colors', selected && 'bg-[#EEF1F8]/40')}>
       <td className="py-2 pl-3 pr-1 align-top">
         <input
           type="checkbox"
@@ -375,6 +379,114 @@ export function ProcessFeePaymentView({ student, feeRecords, lastPaymentDate, in
   const totalRemainingDue = Math.round(
     activeLines.reduce((s, l) => s + Math.max(0, computed.get(l.key)?.due ?? 0), 0) * 100,
   ) / 100;
+
+  // ── Voice-assistant bridge ─────────────────────────────────────────────────────────────────
+  // The accountant's assistant ticks fee lines and fills the receipt panel, one visible step at a
+  // time. It never saves or prints: Print / Save below stay a manual click.
+  const headOf = (l: PayableLine) => l.existing?.feeHead ?? 'tuition';
+  const say = (text: string) => feeAssistBus.report({ kind: 'say', text });
+
+  const applyAssist = (c: FeeCmd) => {
+    const isActive = (l: PayableLine) => {
+      const v = values[l.key];
+      return !!v && (v.paid > 0 || v.discount > 0 || v.fine > 0);
+    };
+    switch (c.type) {
+      case 'select': {
+        const pool = c.all ? lines.filter((l) => l.existing) : lines;
+        const targets = pool.filter(
+          (l) =>
+            (!c.months || (l.month && c.months.includes(l.month))) &&
+            (!c.heads || c.heads.includes(headOf(l) as never)),
+        );
+        if (!targets.length) {
+          say(c.all ? 'This student has no pending fees.' : `No pending ${[...(c.months ?? []), ...(c.heads ?? [])].join(' / ')} fee for this student.`);
+          return;
+        }
+        for (const l of targets) {
+          if (c.remove) setValues((prev) => ({ ...prev, [l.key]: EMPTY_VALUES }));
+          else if (!isActive(l)) toggleLine(l.key, true, computed.get(l.key)?.due ?? 0);
+        }
+        flashAssistTarget(`[data-assist-line="${targets[0].key}"]`);
+        return;
+      }
+      case 'clear':
+        setValues({});
+        return;
+      case 'mode':
+        setMode(c.mode);
+        flashAssistTarget('[data-assist="mode"]');
+        return;
+      case 'ref':
+        setRefNumber(c.value);
+        flashAssistTarget('[data-assist="ref"]');
+        return;
+      case 'remarks':
+        setRemarks(c.value);
+        flashAssistTarget('[data-assist="remarks"]');
+        return;
+      case 'paid':
+      case 'discount':
+      case 'fine': {
+        const targets = c.month ? lines.filter((l) => l.month === c.month) : lines.filter(isActive);
+        if (!targets.length) {
+          say(c.month ? `No pending fee for ${c.month}.` : 'Tick a fee line first (say a month), then give the amount.');
+          return;
+        }
+        if (targets.length > 1) {
+          say(c.month ? `${c.month} has ${targets.length} fees — please set this amount by hand.` : 'Several fees are ticked — say the month, e.g. “discount 200 for April”.');
+          return;
+        }
+        const l = targets[0];
+        if (!isActive(l)) toggleLine(l.key, true, computed.get(l.key)?.due ?? 0);
+        if (c.type === 'paid') updatePaid(l.key, c.value);
+        else if (c.type === 'discount') updateDiscount(l.key, c.value);
+        else updateFine(l.key, c.value);
+        flashAssistTarget(`[data-assist-line="${l.key}"]`);
+        return;
+      }
+      default:
+        return;
+    }
+  };
+  const applyAssistRef = useRef(applyAssist);
+  applyAssistRef.current = applyAssist;
+
+  useEffect(() => {
+    let alive = true;
+    let busy = false;
+    const drain = async () => {
+      if (busy || !alive) return;
+      busy = true;
+      try {
+        let cmds = feeAssistBus.takeForm();
+        let did = false;
+        while (alive && cmds.length) {
+          for (const c of cmds) {
+            if (!alive) break;
+            applyAssistRef.current(c);
+            did = true;
+            await sleep(650);
+          }
+          cmds = feeAssistBus.takeForm();
+        }
+        if (alive && did) {
+          await sleep(300);
+          flashAssistTarget('[data-assist="print"]');
+          feeAssistBus.report({ kind: 'say', text: 'Filled in — check it, then tap Print yourself.' });
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    const first = window.setTimeout(() => void drain(), 600);
+    const off = feeAssistBus.onCommands(() => void drain());
+    return () => {
+      alive = false;
+      window.clearTimeout(first);
+      off();
+    };
+  }, []);
 
   const status = STATUS_LABELS[student.admissionStatus] ?? { label: student.admissionStatus, classes: 'bg-gray-100 text-gray-600' };
   const guardian = student.fatherName || student.motherName || '—';
@@ -593,6 +705,7 @@ export function ProcessFeePaymentView({ student, feeRecords, lastPaymentDate, in
             <div className="mt-2.5">
               <label className="block text-[11px] font-semibold text-gray-500 mb-1">Payment Mode</label>
               <select
+                data-assist="mode"
                 value={mode} onChange={(e) => setMode(e.target.value as PaymentMode)}
                 className="w-full h-9 px-2.5 rounded-md border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20 focus:border-[#1B2A4E]"
               >
@@ -608,6 +721,7 @@ export function ProcessFeePaymentView({ student, feeRecords, lastPaymentDate, in
                   Cheque/DD/Card/Txn No.{MODE_NEEDS_REF.has(mode) && <span className="text-red-500"> *</span>}
                 </label>
                 <input
+                  data-assist="ref"
                   type="text" value={refNumber} onChange={(e) => setRefNumber(e.target.value)}
                   placeholder="e.g. 123456789012" maxLength={30}
                   className="w-full h-9 px-2.5 rounded-md border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20 focus:border-[#1B2A4E]"
@@ -626,6 +740,7 @@ export function ProcessFeePaymentView({ student, feeRecords, lastPaymentDate, in
             <div className="mt-2.5">
               <label className="block text-[11px] font-semibold text-gray-500 mb-1">Remarks / Notes</label>
               <textarea
+                data-assist="remarks"
                 rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Enter transaction details or notes…"
                 className="w-full px-2.5 py-2 rounded-md border border-gray-200 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20 focus:border-[#1B2A4E]"
@@ -676,6 +791,7 @@ export function ProcessFeePaymentView({ student, feeRecords, lastPaymentDate, in
             <div className="flex gap-2 mt-3">
               <button
                 type="button"
+                data-assist="print"
                 onClick={handleSubmit}
                 disabled={isPending || !activeLines.length}
                 title="Save & print receipt"

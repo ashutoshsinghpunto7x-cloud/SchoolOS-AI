@@ -16,6 +16,8 @@ export type AuditAction =
   | 'maintenance.schedule_cancelled'
   | 'maintenance.enabled'
   | 'maintenance.disabled'
+  | 'desk_entry.voucher_created'
+  | 'desk_entry.other_receipt_created'
   | 'school_settings.logo_updated'
   | 'school_settings.name_updated'
   | 'school_settings.attendance_rules_updated'

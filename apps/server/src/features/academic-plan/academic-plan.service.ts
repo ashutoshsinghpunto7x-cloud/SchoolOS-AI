@@ -8,6 +8,7 @@ import { examRepository } from '../exams/exam.repository';
 import { timetableRepository } from '../timetable/timetable.repository';
 import { academicYearService } from '../academic-year/academic-year.service';
 import { academicPlanRepository } from './academic-plan.repository';
+import { classTeacherRepository } from '../classes/class-teacher.repository';
 import { StaffAttendanceRecord } from '../staff-attendance/staff-attendance.model';
 import { planAlertRepository } from './plan-alert.repository';
 import { planDeadlineRepository } from './plan-deadline.repository';
@@ -493,11 +494,21 @@ export const academicPlanService = {
 
   async getPrincipalOverview(ctx: AuthContext) {
     const teachers = await Teacher.find({ schoolId: ctx.schoolId, isDeleted: false })
-      .select('fullName email')
-      .lean() as { _id: unknown; fullName: string; email?: string }[];
+      .select('fullName email photoUrl')
+      .lean() as { _id: unknown; fullName: string; email?: string; photoUrl?: string }[];
+
+    // Teacher._id → ["5-A", …] for the "CT Class 5-A" badge on the ring avatar.
+    const ctAssignments = await classTeacherRepository.findAll(ctx.schoolId);
+    const ctByTeacher = new Map<string, string[]>();
+    for (const a of ctAssignments) {
+      const list = ctByTeacher.get(String(a.teacherId)) ?? [];
+      list.push(a.section ? `${a.class}-${a.section}` : a.class);
+      ctByTeacher.set(String(a.teacherId), list);
+    }
 
     const entries: {
       teacherId: string; teacherName: string; class: string; section?: string; subject: string;
+      photoUrl?: string; classTeacherOf?: string[];
       planId: string | null; hasPlan: boolean; completedDays: number; totalDays: number;
       periods?: Record<'today' | 'week' | 'month', { done: number; total: number }>;
     }[] = [];
@@ -512,10 +523,11 @@ export const academicPlanService = {
       const user = await User.findOne({ schoolId: ctx.schoolId, email: teacher.email }).select('_id').lean() as { _id: unknown } | null;
       if (!user) continue;
       const teacherId = String(user._id);
+      const who = { photoUrl: teacher.photoUrl, classTeacherOf: ctByTeacher.get(String(teacher._id)) ?? [] };
 
       const plans = await academicPlanRepository.findByFilter({ schoolId: ctx.schoolId, teacherId });
       if (plans.length === 0) {
-        entries.push({ teacherId, teacherName: teacher.fullName, class: '', subject: '', planId: null, hasPlan: false, completedDays: 0, totalDays: 0 });
+        entries.push({ teacherId, teacherName: teacher.fullName, ...who, class: '', subject: '', planId: null, hasPlan: false, completedDays: 0, totalDays: 0 });
         continue;
       }
 
@@ -523,7 +535,7 @@ export const academicPlanService = {
         shownPlanIds.add(String(plan._id));
         const teachDays = plan.days.filter((d) => d.blockType === 'teach');
         entries.push({
-          teacherId, teacherName: teacher.fullName, class: plan.class, section: plan.section, subject: plan.subject,
+          teacherId, teacherName: teacher.fullName, ...who, class: plan.class, section: plan.section, subject: plan.subject,
           planId: String(plan._id), hasPlan: true,
           completedDays: teachDays.filter((d) => d.status === 'completed').length,
           totalDays: teachDays.length,

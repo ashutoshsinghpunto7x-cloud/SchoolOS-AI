@@ -5640,6 +5640,10 @@ export interface MovePlanDayPayload {
 export interface AcademicPlanPrincipalOverviewEntry {
   teacherId: string;
   teacherName: string;
+  /** Teacher profile photo (uploaded later by reception/admin) — initials shown until then. */
+  photoUrl?: string;
+  /** Classes this teacher is the class teacher of, e.g. ["5-A"]. */
+  classTeacherOf?: string[];
   class: string;
   section?: string;
   subject: string;

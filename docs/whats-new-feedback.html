@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What's new — Feedback</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;display:grid;place-items:center;background:#0b1437;font-family:'DM Sans','Segoe UI',system-ui,sans-serif;color:#fff;overflow:hidden}
+.stage{position:relative;width:min(92vw,860px);height:min(86vh,520px);display:flex;align-items:center;justify-content:center;gap:40px}
+.copy{flex:1;max-width:340px;min-height:150px;position:relative}
+.copy div{position:absolute;inset:0;opacity:0;transform:translateY(14px);transition:.5s}
+.copy div.on{opacity:1;transform:none}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:#ffffff1f;border-radius:99px;padding:5px 12px;margin-bottom:12px}
+.copy h2{font-size:30px;line-height:1.15;margin-bottom:10px}
+.copy p{font-size:15px;line-height:1.5;color:#c9d6f5}
+/* phone */
+.phone{width:230px;height:440px;border-radius:34px;background:#FBF8F3;border:6px solid #1B2A4E;position:relative;overflow:hidden;box-shadow:0 30px 60px -20px #000;flex:none}
+.hero{margin:12px;height:78px;border-radius:16px;background:linear-gradient(#0b1437,#3b5aa8);padding:12px;font-size:13px;font-weight:600}
+.hero small{display:block;font-weight:400;color:#d6e2fa;font-size:10px;margin-top:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px}
+.tiles i{height:40px;border-radius:12px;background:#e9edf7}
+.dock{position:absolute;left:10px;right:10px;bottom:10px;height:38px;border-radius:16px;background:#1B2A4E;display:flex;justify-content:space-around;align-items:center}
+.dock i{width:16px;height:16px;border-radius:5px;background:#F6F1E7aa}
+.fab{position:absolute;left:10px;bottom:62px;background:#fff;color:#1B2A4E;border-radius:99px;padding:7px 12px;font-size:11px;font-weight:700;box-shadow:0 6px 16px #1b2a4e44;display:flex;gap:5px;align-items:center;opacity:0;transform:scale(.6)}
+.s2 .fab,.s3 .fab{opacity:1;transform:none;transition:.5s}
+.s2 .fab{animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #3b82f688}100%{box-shadow:0 0 0 14px #3b82f600}}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:14px;transform:translateY(105%);transition:.6s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 30px #0003}
+.s3 .sheet{transform:none}
+.sheet h4{font-size:13px;color:#1B2A4E;margin-bottom:8px}
+.chips{display:flex;gap:5px;margin-bottom:8px}
+.chips span{flex:1;text-align:center;font-size:10px;font-weight:700;border-radius:99px;padding:5px 0;border:1px solid #ddd;color:#666}
+.chips span:first-child{background:#1B2A4E;color:#fff;border-color:#1B2A4E}
+.ta{height:84px;border-radius:12px;background:#FBF8F3;border:1px solid #e3e3e3;padding:8px;font-size:11px;color:#333;line-height:1.4}
+.row{display:flex;align-items:center;gap:6px;margin-top:10px}
+.mic{background:#EEF1F8;color:#254A9A;border-radius:99px;padding:6px 10px;font-size:11px;font-weight:700}
+.mic.rec{background:#ef4444;color:#fff;animation:blink .8s infinite}
+@keyframes blink{50%{opacity:.6}}
+.send{margin-left:auto;background:#1B2A4E;color:#fff;border-radius:99px;padding:6px 14px;font-size:11px;font-weight:700}
+.send.go{background:#10b981;transform:scale(1.08);transition:.3s}
+.wave{display:flex;gap:2px;align-items:center;height:14px;margin-left:4px}
+.wave b{width:3px;background:#ef4444;border-radius:2px;animation:w .6s infinite ease-in-out}
+.wave b:nth-child(2){animation-delay:.1s}.wave b:nth-child(3){animation-delay:.2s}.wave b:nth-child(4){animation-delay:.3s}
+@keyframes w{0%,100%{height:3px}50%{height:14px}}
+.thanks{position:absolute;inset:0;background:#fffffff2;display:grid;place-items:center;text-align:center;font-weight:700;color:#1B2A4E;font-size:15px;opacity:0;pointer-events:none;transition:.4s}
+.s4 .thanks{opacity:1}
+.thanks span{display:block;font-size:40px;color:#10b981}
+/* ops */
+.ops{position:absolute;right:0;top:50%;width:300px;transform:translate(120%,-50%);transition:.7s cubic-bezier(.2,.8,.2,1);background:#121922;border:1px solid #232D38;border-radius:16px;padding:14px;color:#F4F6F8}
+.s5 .ops,.s6 .ops{transform:translate(0,-50%)}
+.s5 .phone,.s6 .phone{transform:translateX(-150px) scale(.85);opacity:.5}
+.phone{transition:.7s}
+.ops h5{font-size:12px;color:#98A2B3;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em}
+.card{background:#0F141B;border:1px solid #232D38;border-radius:12px;padding:10px;font-size:12px;line-height:1.4;margin-bottom:8px}
+.card em{font-style:normal;font-size:10px;font-weight:700;border-radius:99px;padding:2px 8px;background:#3B82F626;color:#60A5FA;margin-right:6px}
+.card small{display:block;color:#98A2B3;margin-top:4px;font-size:10px}
+.card.new{animation:drop .7s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes drop{from{opacity:0;transform:translateY(-30px) scale(.9)}}
+.dim{opacity:.55}
+.ctl{position:fixed;bottom:16px;display:flex;gap:6px}
+.ctl i{width:34px;height:5px;border-radius:9px;background:#ffffff33;transition:.3s}
+.ctl i.on{background:#fff;width:54px}
+button.re{position:fixed;top:16px;right:16px;background:#ffffff22;border:0;color:#fff;border-radius:99px;padding:8px 16px;font-weight:700;cursor:pointer}
+@media(max-width:700px){.stage{flex-direction:column;gap:18px}.copy{max-width:92%;min-height:120px;flex:none}.ops{position:relative;transform:none;display:none}.s5 .ops,.s6 .ops{display:block;transform:none;position:absolute;width:260px;top:62%}.s5 .phone,.s6 .phone{transform:scale(.55);opacity:.3}}
+</style>
+</head>
+<body>
+<button class="re" onclick="play()">↻ Replay</button>
+<div class="stage" id="stage">
+  <div class="copy">
+    <div data-s="1"><span class="tag">What's new</span><h2>Tell us anything, right from the app</h2><p>A new Feedback button is now on every dashboard.</p></div>
+    <div data-s="2"><span class="tag">Step 1</span><h2>One tap, on every screen</h2><p>Teachers, principals, parents, accountants — everyone sees the Feedback button.</p></div>
+    <div data-s="3"><span class="tag">Step 2</span><h2>Type it — or just speak</h2><p>Tap Speak, say it in English or Hindi, and it is typed out for you. No typing needed.</p></div>
+    <div data-s="4"><span class="tag">Step 3</span><h2>Sent in a moment</h2><p>Pick Problem, Suggestion or Other, and press Send. Done.</p></div>
+    <div data-s="5"><span class="tag">For our team</span><h2>It lands in the Ops Centre</h2><p>Every message shows who sent it, their school, and the screen they were on.</p></div>
+    <div data-s="6"><span class="tag">Resolved</span><h2>We read it. We fix it.</h2><p>We mark each one New → In progress → Resolved, so your voice never gets lost.</p></div>
+  </div>
+  <div class="phone">
+    <div class="hero">Good evening, Anjali<small>Sunday, 29 November 2026</small></div>
+    <div class="tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="fab">💬 Feedback</div>
+    <div class="dock"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="sheet">
+      <h4>Send feedback</h4>
+      <div class="chips"><span>Problem</span><span>Suggestion</span><span>Other</span></div>
+      <div class="ta" id="ta"></div>
+      <div class="row"><span class="mic" id="mic">🎤 Speak</span><span class="wave" id="wave" style="display:none"><b></b><b></b><b></b><b></b></span><span class="send" id="send">Send</span></div>
+    </div>
+    <div class="thanks"><div><span>✓</span>Thank you!<br>Feedback sent</div></div>
+  </div>
+  <div class="ops">
+    <h5>Ops Centre · Feedback</h5>
+    <div class="card dim"><em>Suggestion</em>Add dark mode for parents<small>Parent · Demo School</small></div>
+    <div class="card new" id="newcard"><em>Problem</em><span id="oc">Planner is slow to load in the morning</span><small>Anjali · Teacher · 🎤 by voice · /teacher</small></div>
+  </div>
+</div>
+<div class="ctl" id="ctl"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<script>
+const stage=document.getElementById('stage'),ta=document.getElementById('ta'),mic=document.getElementById('mic'),
+wave=document.getElementById('wave'),send=document.getElementById('send'),nc=document.getElementById('newcard');
+const MSG='The planner is slow to load in the morning.';
+let timers=[],typer;
+function at(ms,f){timers.push(setTimeout(f,ms))}
+function scene(n){
+  stage.className='stage s'+n;
+  document.querySelectorAll('.copy div').forEach(d=>d.classList.toggle('on',d.dataset.s==n));
+  document.querySelectorAll('#ctl i').forEach((d,i)=>d.classList.toggle('on',i==n-1));
+}
+function play(){
+  timers.forEach(clearTimeout);clearInterval(typer);
+  ta.textContent='';mic.className='mic';mic.textContent='🎤 Speak';wave.style.display='none';send.className='send';
+  nc.style.display='none';
+  scene(1);
+  at(3200,()=>scene(2));
+  at(6500,()=>{scene(3);
+    at(900,()=>{mic.className='mic rec';mic.textContent='■ Stop';wave.style.display='flex';
+      let i=0;typer=setInterval(()=>{ta.textContent=MSG.slice(0,++i);if(i>=MSG.length){clearInterval(typer);mic.className='mic';mic.textContent='🎤 Speak';wave.style.display='none'}},70)});
+  });
+  at(12500,()=>{send.className='send go';scene(3)});
+  at(13300,()=>scene(4));
+  at(16200,()=>{scene(5);nc.style.display='';nc.style.animation='none';void nc.offsetWidth;nc.style.animation=''});
+  at(20000,()=>scene(6));
+  at(24500,play);
+}
+play();
+</script>
+</body>
+</html>

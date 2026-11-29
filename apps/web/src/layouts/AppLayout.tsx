@@ -14,6 +14,8 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useModuleAccessStatus } from '@/features/ops-center/hooks/useModuleAccess';
 import { getActiveRestriction } from '@/lib/moduleAccess';
 import { ModuleRestrictedNotice } from '@/components/ModuleRestrictedNotice';
+import { FeedbackWidget } from '@/features/feedback/FeedbackWidget';
+import { WhatsNewPopup } from '@/features/feedback/WhatsNewPopup';
 import { MobileDock } from './MobileDock';
 import { SnowCanvas } from '@/features/teacher-workspace/winter/SnowCanvas';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
@@ -76,7 +78,7 @@ function AppLayoutInner() {
 
   return (
     <div className={cn(
-      "flex h-screen overflow-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]",
+      "flex h-screen h-[100dvh] overflow-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]",
       winterOn && 'tw-ambient',
       isDriver
         ? "bg-white"
@@ -91,6 +93,8 @@ function AppLayoutInner() {
       <HighPriorityMessageGate />
       {(user?.role === 'principal' || user?.role === 'incharge') && <PrincipalAssistantWidget />}
       <RoleCompanion />
+      <FeedbackWidget />
+      <WhatsNewPopup />
 
       {/* Backdrop — mobile-only, since the sidebar is permanently docked on desktop */}
       {sidebarOpen && (

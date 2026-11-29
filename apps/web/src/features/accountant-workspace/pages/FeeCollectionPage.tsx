@@ -5,6 +5,8 @@ import { useStudentsPaginated, useStudent } from '@/features/students/hooks/useS
 import { useStudentFees } from '@/features/fees/hooks/useFees';
 import { useSchoolClasses } from '@/features/school-classes/hooks/useSchoolClasses';
 import { ProcessFeePaymentView } from '../components/ProcessFeePaymentView';
+import { feeAssistBus, flashAssistTarget } from '../assistant/feeAssistBus';
+import type { FeeCmd } from '../assistant/parseFeeCommand';
 import type { Student } from '@schoolos/types';
 
 function sortByRoll(students: Student[]): Student[] {
@@ -109,7 +111,7 @@ export function FeeCollectionPage() {
   // the name box, or browse a whole class/section and refine by typing a
   // letter at a time, in any order.
   const canSearch = nameInput.trim().length > 0 || !!selectedClass;
-  const { data, isLoading } = useStudentsPaginated(
+  const { data, isLoading, isPlaceholderData } = useStudentsPaginated(
     canSearch
       ? {
           ...(nameInput.trim() ? { search: nameInput.trim() } : {}),
@@ -137,6 +139,99 @@ export function FeeCollectionPage() {
     }
     return sortByRoll(list);
   }, [data, parentFilter, nameInput]);
+
+  // ── Voice-assistant bridge: the assistant searches / opens a student on this very screen so the
+  // accountant watches it happen. It never saves or prints anything. ────────────────────────────
+  const [pendingOpen, setPendingOpen] = useState<string | null>(null);
+  const pendingClassRef = useRef<{ cls?: string; section?: string } | null>(null);
+  const classesRef = useRef(classes);
+  classesRef.current = classes;
+  const filteredRef = useRef(filtered);
+  filteredRef.current = filtered;
+
+  const applyPendingClass = useCallback(() => {
+    const want = pendingClassRef.current;
+    const list = classesRef.current;
+    if (!want || !list) return;
+    pendingClassRef.current = null;
+    const norm = (v: string) => {
+      const x = v.trim().toLowerCase().replace(/^class\s*/, '');
+      const roman: Record<string, string> = { i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12' };
+      return roman[x] ?? x;
+    };
+    const hit = want.cls ? list.find((c) => norm(c.name) === norm(want.cls!)) : undefined;
+    if (hit) {
+      setSelectedClass(hit.name);
+      const sec = hit.sections?.find((s) => s.toLowerCase() === (want.section ?? '').toLowerCase());
+      setSelectedSection(sec ?? '');
+      flashAssistTarget('[data-assist="class"]');
+    } else if (want.cls) {
+      feeAssistBus.report({ kind: 'say', text: `I couldn’t find class ${want.cls}.` });
+    }
+  }, []);
+
+  useEffect(() => {
+    applyPendingClass();
+  }, [classes, applyPendingClass]);
+
+  const runAssistRef = useRef<(c: FeeCmd) => void>(() => {});
+  runAssistRef.current = (c) => {
+    if (c.type === 'back') {
+      closeStudent();
+      return;
+    }
+    if (selectedStudent) return; // a student is already open — search/pick commands don't apply
+    if (c.type === 'find') {
+      setParentFilter(null);
+      setFocusedIndex(-1);
+      setSelectedClass('');
+      setSelectedSection('');
+      setNameInput(c.query);
+      pendingClassRef.current = c.cls ? { cls: c.cls, section: c.section } : null;
+      applyPendingClass();
+      setPendingOpen(c.query ? c.query : null);
+      flashAssistTarget('[data-assist="search"]');
+    } else if (c.type === 'pick') {
+      const list = filteredRef.current;
+      const hit =
+        c.index !== undefined
+          ? list[c.index]
+          : list.find((s) => parseInt(s.rollNumber ?? '', 10) === parseInt(c.roll ?? '', 10) || s.rollNumber === c.roll);
+      if (hit) openStudent(hit);
+      else feeAssistBus.report({ kind: 'say', text: 'I couldn’t find that one in the list — try the roll number.' });
+    }
+  };
+
+  useEffect(() => {
+    const run = () => feeAssistBus.takePage().forEach((c) => runAssistRef.current(c));
+    run();
+    return feeAssistBus.onCommands(run);
+  }, []);
+
+  // Once the search settles for a name the assistant typed, open the student if it's unambiguous.
+  useEffect(() => {
+    if (!pendingOpen || selectedStudent || !canSearch || isLoading || isPlaceholderData) return;
+    const timer = window.setTimeout(() => {
+      const list = filteredRef.current;
+      const exact = list.filter((s) => s.fullName.toLowerCase() === pendingOpen.toLowerCase());
+      const one = list.length === 1 ? list[0] : exact.length === 1 ? exact[0] : null;
+      setPendingOpen(null);
+      if (one) openStudent(one);
+      else if (!list.length) feeAssistBus.report({ kind: 'say', text: `No student found for “${pendingOpen}”. Try the full name or class.` });
+      else feeAssistBus.report({ kind: 'say', text: `${list.length} students match — say “first”, “second” or the roll number.` });
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [pendingOpen, selectedStudent, canSearch, isLoading, isPlaceholderData, filtered]);
+
+  // Tell the assistant where we are, so it knows whether the next sentence is a search or an edit.
+  useEffect(() => {
+    feeAssistBus.report({
+      kind: 'state',
+      student: selectedStudent?.fullName ?? null,
+      results: selectedStudent || !canSearch ? 0 : filtered.length,
+    });
+  }, [selectedStudent, canSearch, filtered.length]);
+  useEffect(() => () => feeAssistBus.report({ kind: 'state', student: null, results: 0 }), []);
 
   function openStudent(s: Student) {
     setSelectedStudent(s);
@@ -186,6 +281,7 @@ export function FeeCollectionPage() {
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 lg:w-5 lg:h-5 text-gray-400" />
                 <input
                   ref={nameRef}
+                  data-assist="search"
                   type="text"
                   value={nameInput}
                   onChange={(e) => { setNameInput(e.target.value); setFocusedIndex(-1); }}
@@ -235,6 +331,7 @@ export function FeeCollectionPage() {
             <div className="flex-1">
               <label className="block text-[11px] lg:text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Class</label>
               <select
+                data-assist="class"
                 value={selectedClass}
                 onChange={(e) => { setSelectedClass(e.target.value); setSelectedSection(''); setFocusedIndex(-1); }}
                 className={`${selectCls} lg:h-14 lg:text-base`}

@@ -60,7 +60,7 @@
 
 /* ── hero ── */
 .tw-hero {
-  position: relative; height: 330px; border-radius: 26px; overflow: hidden; isolation: isolate;
+  position: relative; height: 218px; border-radius: 22px; overflow: hidden; isolation: isolate;
   box-shadow: 0 18px 40px -16px rgba(20, 40, 100, 0.6);
   background: linear-gradient(180deg, #0b1437 0%, #1b2a66 45%, #3b5aa8 80%, #7ea6e0 100%);
   touch-action: pan-y;
@@ -83,12 +83,12 @@
   0% { opacity: 0; transform: translate(0, 0) rotate(25deg); } 3% { opacity: 1; }
   12% { opacity: 0; transform: translate(340px, 160px) rotate(25deg); } 100% { opacity: 0; }
 }
-.tw-hero-text { position: absolute; left: 18px; right: 18px; top: 20px; color: #fff; z-index: 3; pointer-events: none; }
+.tw-hero-text { position: absolute; left: 16px; right: 16px; top: 14px; color: #fff; z-index: 3; pointer-events: none; }
 .tw-hero-text h1 {
-  margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; max-width: 80%; line-height: 1.15;
+  margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; max-width: 80%; line-height: 1.15;
   text-shadow: 0 2px 14px rgba(0, 0, 20, 0.45);
 }
-.tw-hero-text p { margin: 5px 0 11px; color: #d6e2fa; font-size: 13px; text-shadow: 0 1px 8px rgba(0, 0, 30, 0.6); }
+.tw-hero-text p { margin: 2px 0 8px; color: #d6e2fa; font-size: 12px; text-shadow: 0 1px 8px rgba(0, 0, 30, 0.6); }
 .tw-chips { display: flex; gap: 7px; flex-wrap: wrap; max-width: 78%; }
 .tw-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 99px;
@@ -96,7 +96,7 @@
   border: 1px solid rgba(255, 255, 255, 0.3); backdrop-filter: blur(6px);
 }
 .tw-lvl {
-  margin-top: 11px; width: 54%; padding: 8px 11px; border-radius: 14px;
+  margin-top: 8px; width: 54%; padding: 6px 10px; border-radius: 12px;
   background: rgba(10, 20, 60, 0.55); border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px);
 }
 .tw-lvl-row { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 600; color: #d6e2fa; margin-bottom: 5px; }
@@ -113,7 +113,7 @@
 
 /* Frosty */
 .tw-frosty-btn {
-  position: absolute; right: 3%; bottom: 26px; width: 112px; z-index: 4; border: 0; background: none;
+  position: absolute; right: 3%; bottom: 20px; width: 84px; z-index: 4; border: 0; background: none;
   padding: 0; cursor: pointer; filter: drop-shadow(0 8px 8px rgba(0, 0, 30, 0.35));
 }
 .tw-frosty { display: block; width: 100%; transform-origin: 50% 100%; animation: tw-idle 3.4s ease-in-out infinite; }
@@ -125,7 +125,7 @@
 .tw-frosty-eye { animation: tw-blink 5s infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes tw-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 .tw-bubble {
-  position: absolute; right: calc(3% + 104px); bottom: 92px; z-index: 5; width: max(132px, 34%);
+  position: absolute; right: calc(3% + 80px); bottom: 62px; z-index: 5; width: max(120px, 32%);
   background: #fff; color: #1b2a4e; font-size: 12px; font-weight: 600; line-height: 1.35; padding: 9px 12px;
   border-radius: 14px 14px 4px 14px; box-shadow: 0 8px 20px -8px rgba(0, 0, 30, 0.55);
   transition: opacity 0.3s, transform 0.3s; pointer-events: none;
@@ -238,7 +238,7 @@
 }
 
 @media (max-width: 360px) {
-  .tw-hero-text h1 { font-size: 23px; }
+  .tw-hero-text h1 { font-size: 19px; }
   .tw-quest { grid-template-columns: 1fr 78px; }
   .tw-snowman { width: 78px; }
   .tw-lvl { width: 60%; }

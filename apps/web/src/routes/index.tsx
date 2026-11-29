@@ -237,6 +237,10 @@ const OpsAlertsPage = lazyPage(
   () => import('@/features/ops-center/pages/OpsAlertsPage'),
   'OpsAlertsPage',
 );
+const OpsFeedbackPage = lazyPage(
+  () => import('@/features/ops-center/pages/OpsFeedbackPage'),
+  'OpsFeedbackPage',
+);
 const OpsSettingsPage = lazyPage(
   () => import('@/features/ops-center/pages/OpsSettingsPage'),
   'OpsSettingsPage',
@@ -777,6 +781,10 @@ const AccountantReportsPage = lazyPage(
   () => import('@/features/accountant-workspace/pages/AccountantReportsPage'),
   'AccountantReportsPage',
 );
+const ReceiptsCenterPage = lazyPage(
+  () => import('@/features/accountant-workspace/pages/ReceiptsCenterPage'),
+  'ReceiptsCenterPage',
+);
 const StudentDirectoryPage = lazyPage(
   () => import('@/features/accountant-workspace/pages/StudentDirectoryPage'),
   'StudentDirectoryPage',
@@ -1060,6 +1068,7 @@ export const router = createBrowserRouter([
                   { path: 'maintenance', element: <OpsMaintenancePage /> },
                   { path: 'module-access', element: <OpsModuleAccessPage /> },
                   { path: 'alerts', element: <OpsAlertsPage /> },
+                  { path: 'feedback', element: <OpsFeedbackPage /> },
                   { path: 'settings', element: <OpsSettingsPage /> },
                   { path: 'infrastructure', element: <OpsInfrastructurePage /> },
                   { path: 'security', element: <OpsSecurityPage /> },
@@ -1169,6 +1178,7 @@ export const router = createBrowserRouter([
                       { path: 'accountant/vendors/:vendorId', element: <VendorProfilePage /> },
                       { path: 'accountant/facility-requests', element: <FacilityRequestsPage /> },
                       { path: 'accountant/reports',       element: <AccountantReportsPage /> },
+                      { path: 'accountant/receipts',      element: <ReceiptsCenterPage /> },
                     ],
                   },
                 ],

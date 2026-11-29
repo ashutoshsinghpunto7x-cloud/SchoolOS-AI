@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FilePlus2, Wallet, CheckCircle2 } from 'lucide-react';
+import { FilePlus2, Wallet, CheckCircle2, Download, Printer, Loader2, FileBarChart2 } from 'lucide-react';
 import { useAccountantDashboard } from '../hooks/useAccountantWorkspace';
+import { useCreateDeskEntry } from '../hooks/useReceiptsCenter';
+import { DESK_PAYMENT_MODE_OPTIONS, type DeskEntry, type DeskPaymentMode } from '../api/receipts-center.api';
+import { DeskEntryList, deliverEntryPdf } from '../components/DeskEntryList';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -23,13 +26,28 @@ const ACCOUNTANT_QUICK_LINKS: { label: string; path: string; d: string }[] = [
 
 type DeskTab = 'overview' | 'invoice' | 'other-payment';
 
-interface VoucherEntry {
-  id: string;
-  party: string;
-  category: string;
-  amount: number;
-  mode: string;
-  time: string;
+/** Shown right after an entry is saved: its number, plus one-click Print / Download of the official PDF. */
+function SavedEntryBanner({ entry, label }: { entry: DeskEntry; label: string }) {
+  const [busy, setBusy] = useState<'print' | 'download' | null>(null);
+  async function run(action: 'print' | 'download') {
+    setBusy(action);
+    try { await deliverEntryPdf(entry, action); } finally { setBusy(null); }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mr-auto">
+        <CheckCircle2 className="w-4 h-4" /> {label} <span className="font-bold">{entry.entryNumber}</span> saved
+      </span>
+      <button type="button" onClick={() => void run('print')} disabled={busy !== null}
+        className="h-8 px-3 rounded-lg bg-white border border-emerald-200 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer">
+        {busy === 'print' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />} Print
+      </button>
+      <button type="button" onClick={() => void run('download')} disabled={busy !== null}
+        className="h-8 px-3 rounded-lg bg-white border border-emerald-200 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer">
+        {busy === 'download' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />} PDF
+      </button>
+    </div>
+  );
 }
 
 const OTHER_PAYMENT_CATEGORIES = [
@@ -52,6 +70,7 @@ export function AccountantDashboard() {
     paramTab === 'invoice' || paramTab === 'other-payment' ? paramTab : 'overview';
 
   const setTab = (tab: DeskTab) => {
+    resetSave();
     if (tab === 'overview') {
       setSearchParams({});
     } else {
@@ -63,59 +82,60 @@ export function AccountantDashboard() {
   const [invParty, setInvParty] = useState('');
   const [invPurpose, setInvPurpose] = useState('');
   const [invAmount, setInvAmount] = useState('');
-  const [invMode, setInvMode] = useState('Cash');
-  const [invoices, setInvoices] = useState<VoucherEntry[]>([]);
-  const [invSaved, setInvSaved] = useState(false);
+  const [invMode, setInvMode] = useState<DeskPaymentMode>('cash');
+  const [invRef, setInvRef] = useState('');
+  const [invSaved, setInvSaved] = useState<DeskEntry | null>(null);
 
   // Accept Other Payment (non-fee receipts: rent, swimming, table tennis, etc.) state
   const [payFrom, setPayFrom] = useState('');
   const [payCategory, setPayCategory] = useState(OTHER_PAYMENT_CATEGORIES[0]);
   const [payAmount, setPayAmount] = useState('');
-  const [payMode, setPayMode] = useState('UPI / Online');
-  const [otherReceipts, setOtherReceipts] = useState<VoucherEntry[]>([]);
-  const [paySaved, setPaySaved] = useState(false);
+  const [payMode, setPayMode] = useState<DeskPaymentMode>('upi');
+  const [payRef, setPayRef] = useState('');
+  const [paySaved, setPaySaved] = useState<DeskEntry | null>(null);
 
-  const handleCreateInvoice = (e: React.FormEvent) => {
+  // Both forms save to the server (sequential VCH-/ORC- numbers, official PDF, date-range reports).
+  const { mutateAsync: createEntry, isPending: savingEntry, error: saveError, reset: resetSave } = useCreateDeskEntry();
+
+  const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(invAmount);
     if (!invParty.trim() || !amt || amt <= 0) return;
-    setInvoices((prev) => [
-      {
-        id: `INV-${String(prev.length + 101)}`,
+    try {
+      const saved = await createEntry({
+        kind: 'voucher',
         party: invParty.trim(),
         category: invPurpose.trim() || 'Daily Cash Voucher',
         amount: amt,
-        mode: invMode,
-        time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      },
-      ...prev,
-    ]);
-    setInvParty('');
-    setInvPurpose('');
-    setInvAmount('');
-    setInvSaved(true);
-    setTimeout(() => setInvSaved(false), 3000);
+        paymentMode: invMode,
+        referenceNumber: invRef.trim() || undefined,
+      });
+      setInvSaved(saved);
+      setInvParty('');
+      setInvPurpose('');
+      setInvAmount('');
+      setInvRef('');
+    } catch { /* error shown below the form */ }
   };
 
-  const handleAcceptOtherPayment = (e: React.FormEvent) => {
+  const handleAcceptOtherPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(payAmount);
     if (!payFrom.trim() || !amt || amt <= 0) return;
-    setOtherReceipts((prev) => [
-      {
-        id: `RCP-${String(prev.length + 201)}`,
+    try {
+      const saved = await createEntry({
+        kind: 'other_receipt',
         party: payFrom.trim(),
         category: payCategory,
         amount: amt,
-        mode: payMode,
-        time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      },
-      ...prev,
-    ]);
-    setPayFrom('');
-    setPayAmount('');
-    setPaySaved(true);
-    setTimeout(() => setPaySaved(false), 3000);
+        paymentMode: payMode,
+        referenceNumber: payRef.trim() || undefined,
+      });
+      setPaySaved(saved);
+      setPayFrom('');
+      setPayAmount('');
+      setPayRef('');
+    } catch { /* error shown below the form */ }
   };
 
   const collectedTotal =
@@ -224,52 +244,49 @@ export function AccountantDashboard() {
                   <label className="block text-xs font-semibold text-[#55607A] mb-1">Payment Mode</label>
                   <select
                     value={invMode}
-                    onChange={(e) => setInvMode(e.target.value)}
+                    onChange={(e) => setInvMode(e.target.value as DeskPaymentMode)}
                     className="w-full h-10 px-3 rounded-xl border border-[#E8E2D6] bg-[#FBF8F3] text-sm text-[#1B2A4E] focus:outline-none focus:border-[#254A9A]"
                   >
-                    <option>Cash</option>
-                    <option>UPI / Online</option>
-                    <option>Bank Transfer</option>
+                    {DESK_PAYMENT_MODE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
               </div>
 
+              {invMode !== 'cash' && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#55607A] mb-1">Reference / Cheque / UTR no. (optional)</label>
+                  <input
+                    type="text"
+                    value={invRef}
+                    onChange={(e) => setInvRef(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-[#E8E2D6] bg-[#FBF8F3] text-sm text-[#1B2A4E] focus:outline-none focus:border-[#254A9A]"
+                  />
+                </div>
+              )}
+
+              {invSaved && <SavedEntryBanner entry={invSaved} label="Voucher" />}
+              {saveError && !invSaved && <p className="text-xs text-red-600">{saveError instanceof Error ? saveError.message : 'Could not save'}</p>}
+
               <div className="flex items-center justify-between gap-3 pt-1">
-                {invSaved ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
-                    <CheckCircle2 className="w-4 h-4" /> Invoice created
-                  </span>
-                ) : (
-                  <span className="text-xs text-[#55607A]">Generates voucher number automatically</span>
-                )}
+                <span className="text-xs text-[#55607A]">Voucher number is generated automatically</span>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#1B2A4E] hover:bg-[#254A9A] text-white text-sm font-semibold transition-colors cursor-pointer"
+                  disabled={savingEntry}
+                  className="px-5 py-2.5 rounded-xl bg-[#1B2A4E] hover:bg-[#254A9A] disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2"
                 >
-                  Create Invoice
+                  {savingEntry && <Loader2 className="w-4 h-4 animate-spin" />} Create Invoice
                 </button>
               </div>
             </form>
 
             <div className={`${card} p-5 sm:p-6 lg:col-span-5`}>
-              <div className="text-sm font-bold text-[#1B2A4E] mb-3">Today&apos;s Created Invoices</div>
-              {invoices.length === 0 ? (
-                <p className="text-xs text-[#55607A] py-8 text-center">
-                  No invoices created yet in this session.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {invoices.map((v) => (
-                    <div key={v.id} className="flex items-center justify-between py-2 border-b last:border-b-0 border-[#E8E2D6]/60">
-                      <div>
-                        <div className="text-sm font-semibold text-[#1B2A4E]">{v.party}</div>
-                        <div className="text-[11px] text-[#55607A]">{v.id} · {v.category} · {v.mode}</div>
-                      </div>
-                      <div className="text-sm font-bold text-[#1B2A4E]">{fmt(v.amount)}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-sm font-bold text-[#1B2A4E]">Today&apos;s Created Invoices</div>
+                <button type="button" onClick={() => navigate('/accountant/receipts')} className="text-[11px] font-semibold text-[#254A9A] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                  <FileBarChart2 className="w-3.5 h-3.5" /> Reports &amp; submission
+                </button>
+              </div>
+              <DeskEntryList kind="voucher" emptyText="No invoices created yet today." />
             </div>
           </div>
         )}
@@ -330,52 +347,49 @@ export function AccountantDashboard() {
                   <label className="block text-xs font-semibold text-[#55607A] mb-1">Payment Mode</label>
                   <select
                     value={payMode}
-                    onChange={(e) => setPayMode(e.target.value)}
+                    onChange={(e) => setPayMode(e.target.value as DeskPaymentMode)}
                     className="w-full h-10 px-3 rounded-xl border border-[#E8E2D6] bg-[#FBF8F3] text-sm text-[#1B2A4E] focus:outline-none focus:border-[#254A9A]"
                   >
-                    <option>UPI / Online</option>
-                    <option>Cash</option>
-                    <option>Bank Transfer</option>
+                    {DESK_PAYMENT_MODE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
               </div>
 
+              {payMode !== 'cash' && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#55607A] mb-1">Reference / Cheque / UTR no. (optional)</label>
+                  <input
+                    type="text"
+                    value={payRef}
+                    onChange={(e) => setPayRef(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-[#E8E2D6] bg-[#FBF8F3] text-sm text-[#1B2A4E] focus:outline-none focus:border-[#254A9A]"
+                  />
+                </div>
+              )}
+
+              {paySaved && <SavedEntryBanner entry={paySaved} label="Receipt" />}
+              {saveError && !paySaved && <p className="text-xs text-red-600">{saveError instanceof Error ? saveError.message : 'Could not save'}</p>}
+
               <div className="flex items-center justify-between gap-3 pt-1">
-                {paySaved ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
-                    <CheckCircle2 className="w-4 h-4" /> Receipt recorded
-                  </span>
-                ) : (
-                  <span className="text-xs text-[#55607A]">Tracked separately from student tuition fees</span>
-                )}
+                <span className="text-xs text-[#55607A]">Tracked separately from student tuition fees</span>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+                  disabled={savingEntry}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2"
                 >
-                  Accept Payment
+                  {savingEntry && <Loader2 className="w-4 h-4 animate-spin" />} Accept Payment
                 </button>
               </div>
             </form>
 
             <div className={`${card} p-5 sm:p-6 lg:col-span-5`}>
-              <div className="text-sm font-bold text-[#1B2A4E] mb-3">Recent Other Receipts</div>
-              {otherReceipts.length === 0 ? (
-                <p className="text-xs text-[#55607A] py-8 text-center">
-                  No non-fee receipts recorded yet in this session.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {otherReceipts.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between py-2 border-b last:border-b-0 border-[#E8E2D6]/60">
-                      <div>
-                        <div className="text-sm font-semibold text-[#1B2A4E]">{r.party}</div>
-                        <div className="text-[11px] text-[#55607A]">{r.id} · {r.category} · {r.mode}</div>
-                      </div>
-                      <div className="text-sm font-bold text-emerald-600">+{fmt(r.amount)}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-sm font-bold text-[#1B2A4E]">Today&apos;s Other Receipts</div>
+                <button type="button" onClick={() => navigate('/accountant/receipts')} className="text-[11px] font-semibold text-[#254A9A] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                  <FileBarChart2 className="w-3.5 h-3.5" /> Reports &amp; submission
+                </button>
+              </div>
+              <DeskEntryList kind="other_receipt" positive emptyText="No non-fee receipts recorded yet today." />
             </div>
           </div>
         )}

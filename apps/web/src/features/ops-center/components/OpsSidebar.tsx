@@ -30,6 +30,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Performance Testing', path: '/ops/performance' },
   { label: 'Audit Trail', path: '/ops/audit-trail' },
   { label: 'Deployments', path: '/ops/deployments' },
+  { label: 'Feedback', path: '/ops/feedback' },
   { label: 'Users', path: '/ops/users' },
   { label: 'Settings', path: '/ops/settings' },
 ];

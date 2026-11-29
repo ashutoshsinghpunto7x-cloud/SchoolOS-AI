@@ -28,6 +28,7 @@ const FEES: NavGroup = {
   items: [
     { label: 'Collect Fee',   path: '/accountant/collect-fee',   icon: IndianRupee },
     { label: 'Other Payments', path: '/accountant?tab=other-payment', icon: Wallet },
+    { label: 'Receipts & Submission', path: '/accountant/receipts', icon: FileBarChart2 },
     { label: 'Fee Records',   path: '/accountant/fee-records',   icon: ClipboardList },
     { label: 'Pending Fees',  path: '/accountant/pending-fees',  icon: Wallet },
     { label: 'Fee Structure', path: '/accountant/fee-structure', icon: IndianRupee },
