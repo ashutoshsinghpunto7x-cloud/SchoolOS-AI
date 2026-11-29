@@ -84,11 +84,11 @@ const RowsTable = ({ rows, kind }: { rows: ReplyRow[]; kind: ReplyKind }) => {
               </div>
               {r.meta && <div className="text-[11px] text-[#8A93A8] leading-tight">{r.meta}</div>}
             </div>
-            <RichText
+            {r.value && <RichText
               text={r.value}
               kind={kind}
               className="text-right text-[#33405E] max-w-[55%] break-words leading-snug"
-            />
+            />}
           </li>
         ))}
       </ul>
@@ -129,7 +129,7 @@ function buildStats(blocks: ReplyBlock[], kind: ReplyKind): { label: string; val
   const stats: { label: string; value: string; tone?: string }[] = [{ label: 'Listed', value: String(count) }];
   if (kind === 'attendance') {
     const pcts = rows.map((r) => percentOf(r.value)).filter((p): p is number => p !== null);
-    if (pcts.length === rows.length && pcts.length >= 2) {
+    if (pcts.length >= rows.length * 0.8 && pcts.length >= 2) {
       const min = Math.min(...pcts);
       const max = Math.max(...pcts);
       stats.push({ label: 'Lowest', value: `${min}%`, tone: percentTone(min) });
@@ -138,7 +138,7 @@ function buildStats(blocks: ReplyBlock[], kind: ReplyKind): { label: string; val
   }
   if (kind === 'fees') {
     const amounts = rows.map((r) => amountOf(r.value)).filter((a): a is number => a !== null);
-    if (amounts.length === rows.length && amounts.length >= 2) {
+    if (amounts.length >= rows.length * 0.8 && amounts.length >= 2) {
       stats.push({ label: 'Largest', value: `₹${Math.max(...amounts).toLocaleString('en-IN')}` });
     }
   }

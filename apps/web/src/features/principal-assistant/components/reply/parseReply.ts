@@ -75,6 +75,10 @@ function buildBulletBlock(items: string[]): ReplyBlock {
   const rows = items.map(parseRow);
   const parsed = rows.filter((r): r is ReplyRow => r !== null);
   if (items.length >= 2 && parsed.length === items.length) return { type: 'rows', rows: parsed };
+  // One odd line (e.g. an answer cut off mid-sentence) must not turn a whole table into bullets.
+  if (items.length >= 4 && parsed.length / items.length >= 0.8) {
+    return { type: 'rows', rows: rows.map((r, i) => r ?? { name: items[i], value: '' }) };
+  }
   return { type: 'list', items };
 }
 
