@@ -1,18 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FilePlus2, Wallet, CheckCircle2 } from 'lucide-react';
-import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAccountantDashboard } from '../hooks/useAccountantWorkspace';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
-
-function greeting(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-}
 
 const ACCOUNTANT_QUICK_LINKS: { label: string; path: string; d: string }[] = [
   { label: 'Collect Fee', path: '/accountant/collect-fee', d: 'M6 3h12M6 8h12M6 13l7 8M6 13h5a4 4 0 0 0 0-8H6' },
@@ -52,9 +44,7 @@ const OTHER_PAYMENT_CATEGORIES = [
 export function AccountantDashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user } = useAuth();
   const { data, isLoading, isError, refetch } = useAccountantDashboard();
-  const firstName = user?.firstName ?? '';
   const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
 
   const paramTab = searchParams.get('tab');
@@ -140,17 +130,6 @@ export function AccountantDashboard() {
   return (
     <div className="flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       <div className="w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6">
-        {/* Greeting */}
-        <div className="text-center">
-          <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ''}
-          </h1>
-          <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">
-            Fee collections, daily invoices &amp; non-fee receipts.
-          </p>
-        </div>
-
         {/* Desk Mode Tabs: Overview | Create Invoice | Accept Other Payment */}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {[
