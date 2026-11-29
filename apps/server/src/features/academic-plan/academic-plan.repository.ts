@@ -9,6 +9,8 @@ export interface UpsertPlanData {
   subject: string;
   days: IAcademicPlanDay[];
   chapterIds?: string[];
+  /** Version the caller based its calculation on; the write is refused if the plan has moved on. */
+  expectedVersion?: number;
   historyEntry: IAcademicPlanHistoryEntry;
   /** True when the caller is the class's teacher (re)claiming the plan; false for a principal/admin acting on it. */
   assignTeacher: boolean;
@@ -17,8 +19,8 @@ export interface UpsertPlanData {
 export const academicPlanRepository = {
   /** Regenerating bumps `version` and appends to `history` instead of a bare
    *  overwrite — see IAcademicPlan's versioning note. */
-  async upsert(data: UpsertPlanData): Promise<IAcademicPlan> {
-    // The plan is keyed by class + section + subject + year — never by teacher —
+  async upsert(data: UpsertPlanData): Promise<IAcademicPlan | null> {
+    // The plan is keyed by class + section + subject + year - never by teacher -
     // so a regenerate by a new teacher updates the same plan instead of forking it.
     const scope = {
       schoolId: data.schoolId,
@@ -29,23 +31,33 @@ export const academicPlanRepository = {
     };
     const existing = await AcademicPlan.findOne(scope);
 
+    // Optimistic guard: if anyone ticked, edited or regenerated since the caller
+    // read the plan, write nothing and let the caller retry on fresh data.
+    if (data.expectedVersion !== undefined && (existing?.version ?? 0) !== data.expectedVersion) return null;
+
     const nextVersion = (existing?.version ?? 0) + 1;
     const historyEntry = { ...data.historyEntry, version: nextVersion };
-
-    return AcademicPlan.findOneAndUpdate(
-      scope,
-      {
-        $set: {
-          days: data.days, version: nextVersion, generatedFrom: 'engine',
-          ...(data.chapterIds ? { chapterIds: data.chapterIds } : {}),
-          // A teacher regenerating becomes the assigned teacher; a principal doing it must not displace the real one.
-          ...(data.assignTeacher ? { teacherId: data.teacherId } : {}),
-        },
-        ...(data.assignTeacher ? {} : { $setOnInsert: { teacherId: data.teacherId } }),
-        $push: { history: historyEntry },
+    const update = {
+      $set: {
+        days: data.days, version: nextVersion, generatedFrom: 'engine' as const,
+        ...(data.chapterIds ? { chapterIds: data.chapterIds } : {}),
+        // A teacher regenerating becomes the assigned teacher; a principal doing it must not displace the real one.
+        ...(data.assignTeacher ? { teacherId: data.teacherId } : {}),
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
-    );
+      ...(data.assignTeacher ? {} : { $setOnInsert: { teacherId: data.teacherId } }),
+      $push: { history: historyEntry },
+    };
+
+    try {
+      if (existing) {
+        // Matching on the version we read makes the check-and-write atomic.
+        return await AcademicPlan.findOneAndUpdate({ ...scope, version: existing.version }, update, { new: true });
+      }
+      return await AcademicPlan.findOneAndUpdate(scope, update, { new: true, upsert: true, setDefaultsOnInsert: true });
+    } catch (err) {
+      if ((err as { code?: number }).code === 11000) return null; // lost a creation race - caller retries
+      throw err;
+    }
   },
 
   async findById(id: string, schoolId: string): Promise<IAcademicPlan | null> {

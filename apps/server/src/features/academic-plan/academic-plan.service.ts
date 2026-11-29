@@ -1,5 +1,6 @@
 import { AuthContext } from '../../lib/auth-context';
-import { ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
+import { logger } from '../../lib/logger';
+import { AppError, ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { User } from '../users/user.model';
 import { Teacher } from '../teachers/teacher.model';
 import { chapterRepository } from '../question-bank/chapter.repository';
@@ -12,10 +13,11 @@ import { planAlertRepository } from './plan-alert.repository';
 import { planDeadlineRepository } from './plan-deadline.repository';
 import { getTeachingScopes, plansFilterForScopes, reassignOrphanedPlans } from './plan-ownership.service';
 import { runPlanAlertDetection } from './plan-alert.service';
+import type { IExam } from '../exams/exam.model';
 import { IAcademicPlan, IAcademicPlanDay, AcademicPlanDayStatus } from './academic-plan.model';
 import {
   buildEligibleDaysContext, listEligibleDays, nextEligibleDay, reserveExamBlocks,
-  fillChaptersIntoDays, isoDate, schoolDateKey, periodRanges, countDone, countPlacedPeriods, validateDeadline,
+  examAppliesTo, fillChaptersIntoDays, isoDate, schoolDateKey, periodRanges, countDone, countPlacedPeriods, validateDeadline,
 } from './academic-plan.util';
 import { SetDeadlineInput, PlanTargetInput, GeneratePlanInput, SetDayStatusInput, EditDayInput, AddDayInput, MoveDayInput, MonthlyRowInput, BulkDayStatusInput, ChecklistQueryInput } from './academic-plan.validation';
 
@@ -45,6 +47,9 @@ export async function assertTeacherCanManagePlan(ctx: AuthContext, cls: string, 
 function planDayStatusesFullyDone(status: AcademicPlanDayStatus): boolean {
   return status === 'completed';
 }
+
+/** One re-flow queue per school - see scheduleExamReflow. */
+const examReflowChains = new Map<string, Promise<unknown>>();
 
 export const academicPlanService = {
   /** POST /academic-plan/generate — the core engine. Deterministic, exam-aware,
@@ -151,9 +156,11 @@ export const academicPlanService = {
       subject: input.subject,
       days,
       chapterIds: chapterIds?.length ? chapterIds : undefined,
+      expectedVersion: existingPlan?.version,
       historyEntry: { version: 0, changedBy: ctx.displayName, changedAt: new Date(), reason },
       assignTeacher: ctx.role === 'teacher',
     });
+    if (!plan) throw new AppError('The plan changed while it was being adjusted. Please try again.', 409, 'PLAN_CHANGED');
 
     return { plan, warnings, shortBy, finishBy: finishKey };
   },
@@ -187,6 +194,43 @@ export const academicPlanService = {
     return { reflowed: await academicPlanService.reflowPlans(ctx, removed.class, removed.subject) };
   },
 
+  /** generate(), retried when a teacher changed the plan mid-calculation - so a re-flow
+   *  never overwrites a lesson ticked off a moment ago. */
+  async regenerateWithRetry(input: GeneratePlanInput, ctx: AuthContext, reason: string, attempts = 3) {
+    for (let i = 1; ; i++) {
+      try {
+        return await academicPlanService.generate(input, ctx, reason);
+      } catch (err) {
+        if (i >= attempts || (err as { code?: string }).code !== 'PLAN_CHANGED') throw err;
+      }
+    }
+  },
+
+  /** An exam was added, moved, resized or removed: re-adjust every plan it touches (revision
+   *  and exam days shift, teaching moves around them). Runs in the background, one school at a
+   *  time, so saving the exam stays fast and two quick edits can't overlap. Never throws. */
+  scheduleExamReflow(ctx: AuthContext, exams: Pick<IExam, 'classesApplicable' | 'subjects'>[]): void {
+    const prev = examReflowChains.get(ctx.schoolId) ?? Promise.resolve();
+    const next = prev.then(async () => {
+      const plans = await academicPlanRepository.findByFilter({ schoolId: ctx.schoolId });
+      const affected = plans.filter((p) => exams.some((e) => examAppliesTo(e as IExam, p.class, p.subject)));
+      let ok = 0;
+      for (const plan of affected) {
+        try {
+          await academicPlanService.regenerateWithRetry(
+            { class: plan.class, section: plan.section, subject: plan.subject },
+            ctx, 'Exam schedule changed - plan re-adjusted',
+          );
+          ok += 1;
+        } catch (err) {
+          logger.error('[ExamReflow] Plan not adjusted', { schoolId: ctx.schoolId, planId: String(plan._id), err });
+        }
+      }
+      logger.info('[ExamReflow] Done', { schoolId: ctx.schoolId, affected: affected.length, adjusted: ok });
+    }).catch((err) => logger.error('[ExamReflow] Failed', { schoolId: ctx.schoolId, err }));
+    examReflowChains.set(ctx.schoolId, next);
+  },
+
   /** Re-runs the engine for every existing plan of a class (and subject, when given).
    *  One plan failing never blocks the rest; each result says what happened. */
   async reflowPlans(ctx: AuthContext, cls: string, subject?: string) {
@@ -196,7 +240,7 @@ export const academicPlanService = {
     const results: { class: string; section?: string; subject: string; ok: boolean; shortBy?: number; error?: string }[] = [];
     for (const plan of plans) {
       try {
-        const out = await academicPlanService.generate(
+        const out = await academicPlanService.regenerateWithRetry(
           { class: plan.class, section: plan.section, subject: plan.subject },
           ctx, 'Syllabus finish-by date changed by principal — plan re-adjusted',
         );

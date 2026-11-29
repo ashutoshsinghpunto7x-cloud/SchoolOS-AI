@@ -4,6 +4,7 @@ import { createExamSchema, updateExamSchema, updateExamStatusSchema, listExamSch
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
+import { academicPlanService } from '../academic-plan/academic-plan.service';
 import { examSlotAutoLinkService } from '../report-card-templates/exam-slot-autolink.service';
 
 // Only forward transitions are allowed — an exam moves from draft (still being
@@ -37,6 +38,7 @@ export const examService = {
     });
 
     await examSlotAutoLinkService.syncForClasses(ctx.schoolId, data.classesApplicable);
+    if (exam.startDate) academicPlanService.scheduleExamReflow(ctx, [exam]);
 
     return exam;
   },
@@ -75,6 +77,13 @@ export const examService = {
     // drops out since it no longer matches).
     const classesToSync = Array.from(new Set([...existing.classesApplicable, ...exam.classesApplicable]));
     await examSlotAutoLinkService.syncForClasses(ctx.schoolId, classesToSync);
+
+    // Only a change that moves exam/revision days matters to teaching plans. Plans for the
+    // classes/subjects the exam covered before AND after the edit are both re-adjusted.
+    const SCHEDULE_FIELDS = ['startDate', 'endDate', 'revisionLeadDays', 'classesApplicable', 'subjects'];
+    if (Object.keys(data).some((k) => SCHEDULE_FIELDS.includes(k)) && (existing.startDate || exam.startDate)) {
+      academicPlanService.scheduleExamReflow(ctx, [existing, exam]);
+    }
 
     return exam;
   },
@@ -127,6 +136,7 @@ export const examService = {
     });
 
     await examSlotAutoLinkService.syncForClasses(ctx.schoolId, existing.classesApplicable);
+    if (existing.startDate) academicPlanService.scheduleExamReflow(ctx, [existing]);
   },
 
   async listAll(rawQuery: unknown, ctx: AuthContext): Promise<PaginatedExams> {
