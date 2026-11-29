@@ -65,7 +65,10 @@ function parseRow(item: string): ReplyRow | null {
   if (!name || name.split(/\s+/).length > 6 || /[.!?]$/.test(name)) return null;
   const value = m[3].trim();
   if (!value) return null;
-  return { name, meta: m[2]?.trim() || undefined, value };
+  // "Om Chauhan, Class 6 A, Attendance" → name "Om Chauhan", meta "Class 6 A · Attendance".
+  const parts = name.split(/\s*,\s*/).filter(Boolean);
+  const metaParts = [...parts.slice(1), m[2]?.trim()].filter((p): p is string => !!p);
+  return { name: parts[0] ?? name, meta: metaParts.length ? metaParts.join(' · ') : undefined, value };
 }
 
 function buildBulletBlock(items: string[]): ReplyBlock {
