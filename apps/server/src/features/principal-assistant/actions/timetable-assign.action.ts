@@ -128,10 +128,16 @@ async function resolve(ctx: AuthContext, p: Params): Promise<Resolved> {
   // Warn up-front (not only on Confirm) if this teacher is already teaching another class then.
   let teacherClash: string | undefined;
   if (klass && slot && teachers.length === 1) {
-    const clash = await timetableRepository.findConflictingTeacher(
-      ctx.schoolId, '', slot.daysApplicable?.[0] ?? 1, String(slot._id), String(teachers[0]._id), { class: klass.name, section: klass.section },
-    );
-    if (clash) teacherClash = `${teachers[0].fullName} is already teaching Class ${clash.class}-${clash.section} in this period.`;
+    // A grid period applies to every day of the week, so check each day.
+    const DAY = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const found: string[] = [];
+    for (const day of slot.daysApplicable ?? [1, 2, 3, 4, 5, 6]) {
+      const clash = await timetableRepository.findConflictingTeacher(
+        ctx.schoolId, '', day, String(slot._id), String(teachers[0]._id), { class: klass.name, section: klass.section },
+      );
+      if (clash) found.push(`Class ${clash.class}-${clash.section} (${DAY[day] ?? day})`);
+    }
+    if (found.length) teacherClash = `${teachers[0].fullName} already teaches this period in ${found.join(', ')}. One teacher can't be in two classes at once - pick another teacher or period.`;
   }
   return { teacherClash, klass, classFound: !!cls, classSections: cls?.sections, slot, academicYear, term, current, teachers };
 }
