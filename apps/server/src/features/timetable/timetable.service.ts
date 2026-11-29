@@ -214,13 +214,13 @@ export const timetableService = {
     const conflicts: string[] = [];
     if (entry.teacherId) {
       const clash = await timetableRepository.findConflictingTeacher(
-        ctx.schoolId, id, entry.dayOfWeek, entry.slotId, entry.teacherId,
+        ctx.schoolId, id, entry.dayOfWeek, entry.slotId, entry.teacherId, { class: existing.class, section: existing.section },
       );
       if (clash) conflicts.push(`Teacher ${entry.teacherName ?? entry.teacherId} is already assigned to Class ${clash.class}-${clash.section} at this slot`);
     }
     if (entry.roomNumber) {
       const clash = await timetableRepository.findConflictingRoom(
-        ctx.schoolId, id, entry.dayOfWeek, entry.slotId, entry.roomNumber,
+        ctx.schoolId, id, entry.dayOfWeek, entry.slotId, entry.roomNumber, { class: existing.class, section: existing.section },
       );
       if (clash) conflicts.push(`Room ${entry.roomNumber} is already assigned to Class ${clash.class}-${clash.section} at this slot`);
     }

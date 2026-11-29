@@ -60,12 +60,30 @@ function FieldInput({ field, onChange }: { field: PreviewField; onChange: (value
     );
   }
 
+  return <DraftInput field={field} onChange={onChange} />;
+}
+
+// Keeps what the user is typing in local state and only sends it to the server
+// on blur / Enter. Committing on every keystroke fired one re-preview per
+// character; out-of-order responses then overwrote the box and left stray
+// characters (e.g. section "A" became "Aa") in the saved params.
+function DraftInput({ field, onChange }: { field: PreviewField; onChange: (value: unknown) => void }) {
+  const serverValue = String(field.value ?? '');
+  const [draft, setDraft] = useState(serverValue);
+  const [lastServer, setLastServer] = useState(serverValue);
+  if (serverValue !== lastServer) {
+    setLastServer(serverValue);
+    setDraft(serverValue);
+  }
   const inputType = field.type === 'date' ? 'date' : field.type === 'time' ? 'time' : 'text';
+  const commit = () => { if (draft !== serverValue) onChange(draft); };
   return (
     <input
       type={inputType}
-      value={String(field.value ?? '')}
-      onChange={(e) => onChange(e.target.value)}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') commit(); }}
       className="w-full text-sm rounded-lg border border-gray-200 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300"
     />
   );

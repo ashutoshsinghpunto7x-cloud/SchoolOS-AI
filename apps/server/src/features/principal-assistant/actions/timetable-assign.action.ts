@@ -31,6 +31,9 @@ type Params = z.infer<typeof schema>;
 
 interface Resolved {
   klass?: { name: string; section: string };
+  classFound?: boolean;
+  teacherClash?: string;
+  classSections?: string[];
   slot?: IPeriodSlot;
   academicYear: string;
   term?: string;
@@ -43,13 +46,44 @@ function defaultAcademicYear(): string {
   return `${y}-${String(y + 1).slice(2)}`;
 }
 
+function editDistance(a: string, b: string): number {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+const NAME_NOISE = new Set(['mr', 'mrs', 'ms', 'miss', 'sir', 'madam', 'maam', 'dr', 'ji', 'sri', 'shri']);
+
+/** Teachers whose name tokens each loosely match what was typed (1-2 letters off, any order). */
+function fuzzyTeachers<T extends { fullName: string }>(all: T[], typed: string): T[] {
+  const tokens = typed.toLowerCase().split(/[^a-z]+/).filter((t) => t.length > 1 && !NAME_NOISE.has(t));
+  if (!tokens.length) return [];
+  const scored = all.map((t) => {
+    const nameTokens = t.fullName.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    let total = 0;
+    for (const tok of tokens) {
+      const best = Math.min(...nameTokens.map((n) => editDistance(tok, n)), 99);
+      if (best > (tok.length > 4 ? 2 : 1)) return { t, score: 99 };
+      total += best;
+    }
+    return { t, score: total };
+  }).filter((x) => x.score < 99).sort((a, b) => a.score - b.score);
+  if (!scored.length) return [];
+  return scored.filter((x) => x.score === scored[0].score).slice(0, 5).map((x) => x.t);
+}
+
 function resolveSlot(slots: IPeriodSlot[], n: number): IPeriodSlot | undefined {
   const real = slots.filter((s) => !s.isBreak).sort((a, b) => a.orderIndex - b.orderIndex);
   return real.find((s) => new RegExp(`^period\\s*${n}$`, 'i').test(s.name.trim())) ?? real[n - 1];
 }
 
 async function resolve(ctx: AuthContext, p: Params): Promise<Resolved> {
-  const [classes, slots, teachers] = await Promise.all([
+  const [classes, slots, exactTeachers] = await Promise.all([
     schoolClassRepository.findAll(ctx.schoolId),
     periodSlotRepository.findAll(ctx.schoolId),
     p.teacherName
@@ -58,8 +92,23 @@ async function resolve(ctx: AuthContext, p: Params): Promise<Resolved> {
       : Promise.resolve([] as { _id: unknown; fullName: string }[]),
   ]);
 
+  // Typo tolerance: "Rahul Vermaa", "rahull verma", "Verma Rahul" still find the teacher.
+  let teachers = exactTeachers;
+  if (p.teacherName && teachers.length === 0) {
+    const all = await Teacher.find({ schoolId: ctx.schoolId, isDeleted: false, employmentStatus: 'active' })
+      .select('fullName').limit(500).lean<{ _id: unknown; fullName: string }[]>();
+    teachers = fuzzyTeachers(all, p.teacherName);
+  }
+
   const cls = p.className ? classes.find((c) => classNameKey(c.name) === classNameKey(p.className)) : undefined;
-  const section = cls?.sections.find((s) => s.toUpperCase() === p.section.toUpperCase());
+  // Lenient section match: ignore case/spaces/punctuation ("a", "A.", "Section A"), and
+  // a class with a single section needs no section at all.
+  const wanted = p.section.toUpperCase().replace(/^SECTION\s*/, '').replace(/[^A-Z0-9]/g, '');
+  const section = cls
+    ? cls.sections.find((s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '') === wanted)
+      ?? (wanted ? cls.sections.find((s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '') === wanted[0]) : undefined)
+      ?? (!wanted && cls.sections.length === 1 ? cls.sections[0] : undefined)
+    : undefined;
   const klass = cls && section ? { name: cls.name, section } : undefined;
   const slot = p.period ? resolveSlot(slots, p.period) : undefined;
 
@@ -76,17 +125,30 @@ async function resolve(ctx: AuthContext, p: Params): Promise<Resolved> {
       }
     }
   }
-  return { klass, slot, academicYear, term, current, teachers };
+  // Warn up-front (not only on Confirm) if this teacher is already teaching another class then.
+  let teacherClash: string | undefined;
+  if (klass && slot && teachers.length === 1) {
+    const clash = await timetableRepository.findConflictingTeacher(
+      ctx.schoolId, '', slot.daysApplicable?.[0] ?? 1, String(slot._id), String(teachers[0]._id), { class: klass.name, section: klass.section },
+    );
+    if (clash) teacherClash = `${teachers[0].fullName} is already teaching Class ${clash.class}-${clash.section} in this period.`;
+  }
+  return { teacherClash, klass, classFound: !!cls, classSections: cls?.sections, slot, academicYear, term, current, teachers };
 }
 
 function problems(p: Params, r: Resolved): string[] {
   const out: string[] = [];
-  if (!p.className || !p.section) out.push('Tell me the class and section, e.g. "6 A".');
-  else if (!r.klass) out.push(`I could not find Class ${p.className}-${p.section} in the school.`);
+  if (!p.className) out.push('Tell me the class and section, e.g. "6 A".');
+  else if (!r.klass) {
+    out.push(r.classFound
+      ? `Class ${p.className} has no section "${p.section}". Available: ${r.classSections?.join(', ') || 'none'}.`
+      : `I could not find Class ${p.className} in the school.`);
+  }
   if (!p.period) out.push('Tell me which period.');
   else if (!r.slot) out.push(`Period ${p.period} does not exist in the period setup.`);
   if (!p.clear) {
     if (p.teacherName && r.teachers.length === 0) out.push(`No active teacher matching "${p.teacherName}" was found.`);
+    if (r.teacherClash) out.push(r.teacherClash);
     if (r.teachers.length > 1) out.push(`Several teachers match: ${r.teachers.map((t) => t.fullName).join(', ')}. Use the full name.`);
     if (!p.subject && !r.current?.subjectName) out.push('This period is empty - tell me the subject too.');
   } else if (!r.current) out.push('That period is already empty.');

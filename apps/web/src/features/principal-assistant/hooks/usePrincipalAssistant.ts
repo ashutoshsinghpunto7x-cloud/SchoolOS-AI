@@ -22,6 +22,26 @@ export type AssistantMessage =
     }
   | { id: string; role: 'assistant'; type: 'action_result'; actionId: string; summary: string; notifiedCount?: number };
 
+// Screen to open once an assistant action succeeds, so the result is visible right away.
+const ACTION_RESULT_SCREEN: Record<string, string> = {
+  SET_TIMETABLE_PERIOD: '/timetable/school',
+  MOVE_TIMETABLE_PERIOD: '/timetable/school',
+  ASSIGN_SUBSTITUTE: '/timetable/substitutes',
+  REVIEW_LEAVE_REQUEST: '/principal/leave-approvals',
+  MARK_TEACHER_ABSENT: '/principal/teachers-summary',
+  CREATE_EVENT: '/calendar',
+  EDIT_EVENT: '/calendar',
+  SCHEDULE_STAFF_MEETING: '/calendar',
+  SEND_STAFF_MESSAGE: '/messages',
+  SEND_NOTICE: '/communication',
+  SEND_FEE_REMINDER: '/fees',
+  REVIEW_STUDENT_CHANGE_REQUEST: '/principal/approvals',
+  REVIEW_MOCK_TEST: '/principal/test-approvals',
+  REVIEW_CANDIDATE: '/principal/recruitment',
+  ASSIGN_RECEPTION_TASK: '/reception/tasks',
+  MARK_STUDENT_EXCUSED: '/attendance',
+};
+
 export const usePrincipalAssistant = (options?: { onAssistantText?: (text: string) => void }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -30,6 +50,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
+  const editSeq = useRef<Record<string, number>>({});
 
   const mutation = useMutation({
     mutationFn: (vars: { message: string; history: ChatHistoryTurn[]; signal: AbortSignal }) =>
@@ -157,8 +178,10 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
     );
     if (!actionId) return;
 
+    const seq = (editSeq.current[messageId] = (editSeq.current[messageId] ?? 0) + 1);
     try {
       const result = await principalAssistantApi.previewAction(actionId, nextParams);
+      if (editSeq.current[messageId] !== seq) return; // a newer edit is in flight - drop this stale response
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId && m.type === 'action_preview'
@@ -167,6 +190,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
         )
       );
     } catch (err) {
+      if (editSeq.current[messageId] !== seq) return;
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId && m.type === 'action_preview' ? { ...m, status: 'error', error: (err as Error).message } : m
@@ -193,6 +217,9 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
       const result = await principalAssistantApi.executeAction(actionId, params);
       // Screens behind the open assistant (e.g. the School Timetable grid) refresh at once.
       void queryClient.invalidateQueries({ queryKey: ['timetable'] });
+      // Show the person the screen where the thing they just asked for now lives.
+      const screen = ACTION_RESULT_SCREEN[actionId];
+      if (screen) window.setTimeout(() => navigate(screen), 350);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
@@ -207,7 +234,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
         )
       );
     }
-  }, []);
+  }, [navigate, queryClient]);
 
   /** Asks the same question again in place of the given answer. */
   const regenerate = useCallback(
