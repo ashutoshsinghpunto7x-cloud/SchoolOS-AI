@@ -85,6 +85,7 @@ export type AuditAction =
   | 'behavior.marked'
   | 'behavior.bulk_marked'
   | 'behavior.deleted'
+  | 'personality.submitted'
   | 'fee.created'
   | 'fee.updated'
   | 'fee.deleted'

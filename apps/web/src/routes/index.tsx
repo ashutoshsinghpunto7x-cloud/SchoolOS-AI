@@ -561,6 +561,14 @@ const TeacherBehaviorPage = lazyPage(
   () => import('@/features/teacher-workspace/pages/TeacherBehaviorPage'),
   'TeacherBehaviorPage',
 );
+const TeacherPersonalityPage = lazyPage(
+  () => import('@/features/teacher-workspace/pages/TeacherPersonalityPage'),
+  'TeacherPersonalityPage',
+);
+const ParentPersonalityPage = lazyPage(
+  () => import('@/features/parent-workspace/pages/PersonalityPage'),
+  'PersonalityPage',
+);
 const TeacherHistoryPage = lazyPage(
   () => import('@/features/teacher-workspace/pages/TeacherHistoryPage'),
   'TeacherHistoryPage',
@@ -1076,6 +1084,7 @@ export const router = createBrowserRouter([
                       { path: 'teacher/classes/:cls/:section/add-student',            element: <TeacherAddStudentPage /> },
                       { path: 'teacher/attendance/:cls/:section',                     element: <TeacherAttendancePage /> },
                       { path: 'teacher/behavior/:cls/:section',                       element: <TeacherBehaviorPage /> },
+                      { path: 'teacher/personality/:cls/:section',                    element: <TeacherPersonalityPage /> },
                       { path: 'teacher/marks',                                        element: <MarksHubPage /> },
                       { path: 'teacher/marks/:cls/:section/:subjectName/:examId',      element: <MarksEntryPage /> },
                       { path: 'teacher/question-bank',                                element: <QuestionBankPage /> },
@@ -1196,6 +1205,7 @@ export const router = createBrowserRouter([
                       { path: 'parent/tests', element: <ParentTestsPage /> },
                       { path: 'parent/tests/:id/take', element: <ParentTakeTestPage /> },
                       { path: 'parent/more', element: <ParentMorePage /> },
+                      { path: 'parent/personality', element: <ParentPersonalityPage /> },
                       { path: 'parent/transport', element: <ParentTransportPage /> },
                       { path: 'parent/school', element: <ParentSchoolLifePage /> },
                     ],

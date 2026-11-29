@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { webauthnService } from './webauthn.service';
 import { sendSuccess, sendCreated } from '../../lib/response';
 import { buildAuthContext } from '../../lib/auth-context';
-import { setAuthCookies } from '../../lib/auth-cookies';
+import { setAuthCookies, pruneStaleRefreshCookies } from '../../lib/auth-cookies';
 import { ValidationError } from '../../middlewares/errorHandler';
 import type { RegistrationResponseJSON, AuthenticationResponseJSON } from '@simplewebauthn/server';
 
@@ -62,6 +62,7 @@ export const webauthnController = {
       if (!response || !challenge) throw new ValidationError('A login response and challenge are required');
       const { refreshToken, ...result } = await webauthnService.verifyLogin(response, challenge, meta(req), origin(req));
       setAuthCookies(res, refreshToken, result.sessionId);
+      pruneStaleRefreshCookies(req, res);
       sendCreated(res, result, 'Login successful');
     } catch (err) { next(err); }
   },

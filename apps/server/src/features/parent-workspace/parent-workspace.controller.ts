@@ -53,6 +53,17 @@ export const parentWorkspaceController = {
     }
   },
 
+  async getPersonality(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      const childId = typeof req.query.childId === 'string' ? req.query.childId : undefined;
+      if (!childId) throw new ValidationError('childId is required');
+      sendSuccess(res, await parentWorkspaceService.getPersonality(ctx, childId));
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async getFees(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ctx = buildAuthContext(req.user!, req.ip ?? undefined);

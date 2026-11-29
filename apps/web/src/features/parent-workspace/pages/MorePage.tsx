@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardList,
   Bus,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useParentWorkspace } from '../hooks/useParentWorkspace';
@@ -108,6 +109,10 @@ export function MorePage() {
 
         <motion.div variants={fadeUp} transition={{ duration: 0.25 }}>
           <MenuRow icon={Bus} label="Live Bus Tracking" sub="See your child's van on the map" onClick={() => navigate('/parent/transport')} />
+        </motion.div>
+
+        <motion.div variants={fadeUp} transition={{ duration: 0.25 }}>
+          <MenuRow icon={Sparkles} label="Personality & Growth" sub="Teacher's bi-monthly evaluation" onClick={() => navigate('/parent/personality')} />
         </motion.div>
 
         <motion.div variants={fadeUp} transition={{ duration: 0.25 }} className="bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-4 flex items-center gap-3">

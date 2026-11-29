@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CalendarCheck, Loader2, AlertCircle, SmilePlus, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarCheck, Loader2, AlertCircle, SmilePlus, Sparkles, Users } from 'lucide-react';
 import { useTimetables, usePeriodSlots } from '@/features/timetable/hooks/useTimetable';
 import { useTeacherWorkspace } from '../hooks/useTeacherWorkspace';
 import { cn } from '@/lib/utils';
@@ -79,6 +79,15 @@ export function ClassDetailPage() {
               >
                 <SmilePlus className="w-3.5 h-3.5" />
                 Mark Behaviour
+              </button>
+            )}
+            {isClassTeacher && (
+              <button
+                onClick={() => navigate(`/teacher/personality/${cls}/${section}`)}
+                className="flex-1 h-10 px-3 bg-white dark:bg-white/5 border border-amber-500/30 text-amber-700 dark:text-amber-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-amber-50 dark:hover:bg-white/10 transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Personality
               </button>
             )}
             {isClassTeacher && (

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { recoveryService } from './recovery.service';
 import { sendSuccess, sendCreated } from '../../lib/response';
 import { buildAuthContext } from '../../lib/auth-context';
-import { setAuthCookies } from '../../lib/auth-cookies';
+import { setAuthCookies, pruneStaleRefreshCookies } from '../../lib/auth-cookies';
 import type { RecoveryRequestStatus } from './recovery-request.model';
 
 function meta(req: Request) {
@@ -78,6 +78,7 @@ export const recoveryController = {
     try {
       const { refreshToken, ...result } = await recoveryService.loginWithPin(req.body, meta(req));
       setAuthCookies(res, refreshToken, result.sessionId);
+      pruneStaleRefreshCookies(req, res);
       // See authController.login for why mobile clients get this in the body too.
       const isMobileClient = req.header('x-client-platform') === 'mobile';
       sendCreated(res, isMobileClient ? { ...result, refreshToken } : result, 'Login successful');

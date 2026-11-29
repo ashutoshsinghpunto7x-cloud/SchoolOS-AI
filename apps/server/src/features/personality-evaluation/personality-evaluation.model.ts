@@ -1,0 +1,43 @@
+import mongoose, { Document, Schema } from 'mongoose';
+
+export interface IPersonalityEvaluation extends Document {
+  schoolId: string;
+  studentId: string;
+  class: string;
+  section: string;
+  /** `YYYY-N` bi-monthly cycle, see personalityCycleKeyForDate in @schoolos/types. */
+  cycleKey: string;
+  scores: { questionId: string; score: number }[];
+  /** Teacher's private observation — never exposed to parents. */
+  note?: string;
+  status: 'draft' | 'submitted';
+  evaluatedById: string;
+  evaluatedByName: string;
+  submittedAt?: Date;
+  isDeleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const schema = new Schema<IPersonalityEvaluation>(
+  {
+    schoolId: { type: String, required: true },
+    studentId: { type: String, required: true },
+    class: { type: String, required: true, trim: true },
+    section: { type: String, required: true, trim: true },
+    cycleKey: { type: String, required: true },
+    scores: [{ _id: false, questionId: { type: String, required: true }, score: { type: Number, required: true, min: 1, max: 10 } }],
+    note: { type: String, trim: true, maxlength: 1000 },
+    status: { type: String, enum: ['draft', 'submitted'], default: 'draft' },
+    evaluatedById: { type: String, required: true },
+    evaluatedByName: { type: String, required: true },
+    submittedAt: { type: Date },
+    isDeleted: { type: Boolean, default: false },
+  },
+  { timestamps: true, versionKey: false },
+);
+
+schema.index({ schoolId: 1, studentId: 1, cycleKey: 1 }, { unique: true });
+schema.index({ schoolId: 1, class: 1, section: 1, cycleKey: 1 });
+
+export const PersonalityEvaluation = mongoose.model<IPersonalityEvaluation>('PersonalityEvaluation', schema);

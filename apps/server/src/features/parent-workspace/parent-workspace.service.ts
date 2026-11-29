@@ -1,3 +1,4 @@
+import { personalityEvaluationService } from '../personality-evaluation/personality-evaluation.service';
 import QRCode from 'qrcode';
 import { User } from '../users/user.model';
 import { studentRepository } from '../students/student.repository';
@@ -677,6 +678,11 @@ export const parentWorkspaceService = {
       monthSummary,
       yearSummary,
     };
+  },
+
+  async getPersonality(ctx: AuthContext, childId: string) {
+    await this.getOwnedStudent(ctx, childId);
+    return personalityEvaluationService.getForParent(childId, ctx.schoolId);
   },
 
   /** Full fee ledger for the child — every head, current academic year first. */
