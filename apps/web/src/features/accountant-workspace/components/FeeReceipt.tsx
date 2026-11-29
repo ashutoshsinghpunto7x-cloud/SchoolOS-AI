@@ -285,9 +285,19 @@ function StampSeal({ className = '', name, legacy }: { className?: string; name:
  * Collect Fee → ✓ Receipt Sent flow: the accountant never clicks "send",
  * they just see where it landed.
  */
+const MISSING_PHONE_RE = /no (whatsapp|phone)/i;
+
 function WhatsAppReceiptStatusRow({ paymentId, studentId }: { paymentId: string; studentId?: string }) {
   const { data: status, isLoading } = useWhatsappReceiptStatus(paymentId);
-  const { mutateAsync: retry, isPending: retrying } = useRetryWhatsappReceipt(paymentId);
+  const { mutateAsync: retryMutation, isPending: retrying } = useRetryWhatsappReceipt(paymentId);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const retry = async () => {
+    setRetryError(null);
+    try { await retryMutation(); } catch (e) { setRetryError(e instanceof Error ? e.message : 'Could not resend the WhatsApp receipt'); }
+  };
+  const addNumberLink = studentId
+    ? <a href={`/students/${studentId}`} className="font-semibold underline shrink-0">Add Parent WhatsApp Number</a>
+    : null;
 
   if (isLoading || !status) {
     return (
@@ -310,13 +320,11 @@ function WhatsAppReceiptStatusRow({ paymentId, studentId }: { paymentId: string;
     // Only a missing number should send the accountant to the student record —
     // any other skip reason (working hours, channel off, test allowlist…) has
     // nothing to do with the phone number, so offer a re-send instead.
-    const missingPhone = /no (whatsapp|phone)/i.test(status.errorMessage ?? '');
+    const missingPhone = MISSING_PHONE_RE.test(`${status.errorMessage ?? ''} ${retryError ?? ''}`);
     return (
       <div className="flex items-center justify-between gap-2 text-xs text-amber-600 bg-amber-50 rounded-lg px-2.5 py-1.5">
-        <span className="flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Fee collected — {status.errorMessage || 'WhatsApp receipt not sent'}</span>
-        {missingPhone ? (
-          studentId && <a href={`/students/${studentId}`} className="font-semibold underline shrink-0">Add Parent WhatsApp Number</a>
-        ) : (
+        <span className="flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Fee collected — {retryError || status.errorMessage || 'WhatsApp receipt not sent'}</span>
+        {missingPhone ? addNumberLink : (
           <button onClick={() => retry()} disabled={retrying} className="flex items-center gap-1 font-semibold underline shrink-0 disabled:opacity-50">
             {retrying ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Send now
           </button>
@@ -326,16 +334,19 @@ function WhatsAppReceiptStatusRow({ paymentId, studentId }: { paymentId: string;
   }
 
   if (status.status === 'FAILED') {
+    // A retry that fails because the parent has no number can't be fixed by retrying
+    // again — point the accountant at the student record instead.
+    const missingPhone = MISSING_PHONE_RE.test(`${status.errorMessage ?? ''} ${retryError ?? ''}`);
     return (
       <div className="flex items-center justify-between gap-2 text-xs text-red-600 bg-red-50 rounded-lg px-2.5 py-1.5">
-        <span className="flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Fee collected successfully, but WhatsApp delivery failed.</span>
-        <button
+        <span className="flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Fee collected successfully, but WhatsApp delivery failed{retryError ? ` — ${retryError}` : '.'}</span>
+        {missingPhone && addNumberLink ? addNumberLink : <button
           onClick={() => retry()}
           disabled={retrying}
           className="flex items-center gap-1 font-semibold underline shrink-0 disabled:opacity-50"
         >
           {retrying ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Retry WhatsApp
-        </button>
+        </button>}
       </div>
     );
   }
@@ -490,7 +501,11 @@ export function FeeReceiptSuccessScreen({
             Print automatically after every payment
           </label>
           <button
-            onClick={() => (paymentIds?.[0] ? downloadReceiptPdf(paymentIds[0], `Receipt-${receiptNumber || context.studentName}`) : window.print())}
+            onClick={() => {
+              if (!paymentIds?.[0]) { window.print(); return; }
+              downloadReceiptPdf(paymentIds[0], `Receipt-${receiptNumber || context.studentName}`)
+                .catch((e) => alert(e instanceof Error ? e.message : 'Could not download the receipt'));
+            }}
             className="h-10 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl text-sm hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4" /> Download Receipt only

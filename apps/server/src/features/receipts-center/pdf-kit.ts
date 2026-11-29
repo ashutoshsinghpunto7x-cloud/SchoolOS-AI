@@ -68,12 +68,11 @@ export const PAYMENT_MODE_LABELS: Record<string, string> = {
 export const modeLabel = (m: string): string => PAYMENT_MODE_LABELS[m] ?? m;
 
 export function createKit(info: { title: string; subject?: string }, brand: SchoolBrand): Kit {
-  const doc = new PDFDocument({
-    size: 'A4',
-    margin: 0,
-    bufferPages: true,
-    info: { Title: info.title, Subject: info.subject, Author: brand.name, Creator: 'SchoolOS' },
-  });
+  // PDFKit calls .valueOf() on every info entry while building the file ID, so an
+  // undefined value (e.g. no subject on a fee receipt) throws — only pass what's set.
+  const meta: Record<string, string> = { Title: info.title, Author: brand.name, Creator: 'SchoolOS' };
+  if (info.subject) meta.Subject = info.subject;
+  const doc = new PDFDocument({ size: 'A4', margin: 0, bufferPages: true, info: meta });
   doc.registerFont(F.regular, REGULAR_BUF);
   doc.registerFont(F.bold, BOLD_BUF);
 
