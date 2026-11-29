@@ -55,12 +55,12 @@ function resolveOne(sel: string): HTMLElement | null {
 }
 
 /** `selector` may list alternatives separated by " ||| ": the first is waited for (the screen may still be
- *  loading); after ~20 seconds the later ones are accepted too, so we still point somewhere sensible. */
+ *  loading); after ~10 seconds the later ones are accepted too, so we still point somewhere sensible. */
 async function waitForElement(selector: string, timeoutMs = 40000): Promise<HTMLElement | null> {
   const alts = selector.split(' ||| ').map((x) => x.trim()).filter(Boolean);
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const usable = Date.now() - start < 20000 ? alts.slice(0, 1) : alts;
+    const usable = Date.now() - start < 10000 ? alts.slice(0, 1) : alts;
     for (const alt of usable) {
       const el = resolveOne(alt);
       if (el) return el;
