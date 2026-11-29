@@ -184,7 +184,7 @@ export const timetableRepository = {
   ): Promise<ITimetable | null> {
     return Timetable.findOne({
       schoolId,
-      _id:      { $ne: excludeId },
+      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
       // Another timetable document of the SAME class-section (e.g. a leftover
       // from another year/term) is not a clash - the teacher can't be double-booked with themselves.
       ...(ownClass ? { $nor: [{ class: ownClass.class, section: ownClass.section }] } : {}),
