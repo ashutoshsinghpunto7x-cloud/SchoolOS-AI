@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { principalAssistantApi, ActionPreview, type ChatHistoryTurn } from '../api/principal-assistant.api';
+import { ACTION_SCREEN, demoTargetFor, playAssistantDemo } from '../lib/assistantStage';
 import { usePlanAssistant, spokenPlanReply, type PlanReply } from '@/features/academic-plan/assistant/usePlanAssistant';
 
 export type ActionPreviewStatus = 'pending' | 'editing' | 'executing' | 'error';
@@ -22,26 +23,6 @@ export type AssistantMessage =
     }
   | { id: string; role: 'assistant'; type: 'action_result'; actionId: string; summary: string; notifiedCount?: number };
 
-// Screen to open once an assistant action succeeds, so the result is visible right away.
-const ACTION_RESULT_SCREEN: Record<string, string> = {
-  SET_TIMETABLE_PERIOD: '/timetable/school',
-  MOVE_TIMETABLE_PERIOD: '/timetable/school',
-  ASSIGN_SUBSTITUTE: '/timetable/substitutes',
-  REVIEW_LEAVE_REQUEST: '/principal/leave-approvals',
-  MARK_TEACHER_ABSENT: '/principal/teachers-summary',
-  CREATE_EVENT: '/calendar',
-  EDIT_EVENT: '/calendar',
-  SCHEDULE_STAFF_MEETING: '/calendar',
-  SEND_STAFF_MESSAGE: '/messages',
-  SEND_NOTICE: '/communication',
-  SEND_FEE_REMINDER: '/fees',
-  REVIEW_STUDENT_CHANGE_REQUEST: '/principal/approvals',
-  REVIEW_MOCK_TEST: '/principal/test-approvals',
-  REVIEW_CANDIDATE: '/principal/recruitment',
-  ASSIGN_RECEPTION_TASK: '/reception/tasks',
-  MARK_STUDENT_EXCUSED: '/attendance',
-};
-
 export const usePrincipalAssistant = (options?: { onAssistantText?: (text: string) => void }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -51,6 +32,15 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const editSeq = useRef<Record<string, number>>({});
+
+  /** Opens the screen this action touches (if not already there) and plays the cursor demo on it. */
+  const openScreenAndPoint = useCallback((actionId: string, fields: { key: string; value: unknown }[], phase: 'preview' | 'done') => {
+    const screen = ACTION_SCREEN[actionId];
+    if (!screen) return;
+    if (window.location.pathname !== screen) navigate(screen);
+    // Let the page mount first; the overlay then waits for the target element itself.
+    window.setTimeout(() => playAssistantDemo(demoTargetFor(actionId, fields, phase)), 350);
+  }, [navigate]);
 
   const mutation = useMutation({
     mutationFn: (vars: { message: string; history: ChatHistoryTurn[]; signal: AbortSignal }) =>
@@ -145,6 +135,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
             return;
           }
           onAssistantText?.(`${result.preview.title} is ready. Please review the details and approve.`);
+          openScreenAndPoint(result.actionId, result.preview.fields, 'preview');
           setMessages((prev) => [
             ...prev,
             {
@@ -160,7 +151,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
         },
       });
     },
-    [messages, mutation, navigate, onAssistantText, planActive, planBusy, handlePlan, addPlanReply]
+    [messages, mutation, navigate, onAssistantText, planActive, planBusy, handlePlan, addPlanReply, openScreenAndPoint]
   );
 
   /** Updates one field locally, then re-previews server-side to refresh conflict warnings. Never mutates. */
@@ -202,12 +193,14 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const onApprove = useCallback(async (messageId: string) => {
     let actionId = '';
     let params: Record<string, unknown> = {};
+    let previewFields: { key: string; value: unknown }[] = [];
 
     setMessages((prev) =>
       prev.map((m) => {
         if (m.id !== messageId || m.type !== 'action_preview') return m;
         actionId = m.actionId;
         params = m.params;
+        previewFields = m.preview.fields;
         return { ...m, status: 'executing' };
       })
     );
@@ -218,8 +211,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
       // Screens behind the open assistant (e.g. the School Timetable grid) refresh at once.
       void queryClient.invalidateQueries({ queryKey: ['timetable'] });
       // Show the person the screen where the thing they just asked for now lives.
-      const screen = ACTION_RESULT_SCREEN[actionId];
-      if (screen) window.setTimeout(() => navigate(screen), 350);
+      openScreenAndPoint(actionId, previewFields, 'done');
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
@@ -234,7 +226,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
         )
       );
     }
-  }, [navigate, queryClient]);
+  }, [navigate, queryClient, openScreenAndPoint]);
 
   /** Asks the same question again in place of the given answer. */
   const regenerate = useCallback(

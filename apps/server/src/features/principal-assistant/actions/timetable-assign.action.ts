@@ -68,7 +68,7 @@ function fuzzyTeachers<T extends { fullName: string }>(all: T[], typed: string):
     let total = 0;
     for (const tok of tokens) {
       const best = Math.min(...nameTokens.map((n) => editDistance(tok, n)), 99);
-      if (best > (tok.length > 4 ? 2 : 1)) return { t, score: 99 };
+      if (best > (tok.length >= 4 ? 2 : 1)) return { t, score: 99 };
       total += best;
     }
     return { t, score: total };

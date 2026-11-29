@@ -181,7 +181,7 @@ export const SchoolTimetablePage = () => {
                   <td className="sticky left-0 z-10 px-3 py-2 border-r border-[var(--tt-border)] bg-[var(--tt-card)]">
                     <p className="text-sm font-bold text-[var(--tt-text-primary)]">{row.class}-{row.section}</p>
                   </td>
-                  {periods.map((slot) => {
+                  {periods.map((slot, slotIdx) => {
                     if (slot.isBreak) {
                       return (
                         <td key={slot._id} className="px-2 py-2 border-r border-[var(--tt-border)] last:border-r-0 bg-[#F5A524]/[0.06]">
@@ -196,6 +196,9 @@ export const SchoolTimetablePage = () => {
                     return (
                       <td
                         key={slot._id}
+                        data-assistant-class={row.class}
+                        data-assistant-section={row.section}
+                        data-assistant-period={slot.name.match(/\d+/)?.[0] ?? String(slotIdx + 1)}
                         onClick={isAdmin ? () => setActiveCell({ klass: row.class, section: row.section, slot, cell }) : undefined}
                         className={`px-2 py-2 border-r border-[var(--tt-border)] last:border-r-0 align-top ${isAdmin ? 'cursor-pointer' : ''}`}
                       >

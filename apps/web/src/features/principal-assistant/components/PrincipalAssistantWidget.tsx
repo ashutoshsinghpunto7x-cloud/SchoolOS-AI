@@ -1,3 +1,4 @@
+import { AssistantCursorOverlay } from './AssistantCursorOverlay';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowUp, X, Mic, Square, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -156,6 +157,7 @@ export const PrincipalAssistantWidget = () => {
 
   return (
     <>
+      <AssistantCursorOverlay />
       {open && (
         <div
           ref={panelRef}
