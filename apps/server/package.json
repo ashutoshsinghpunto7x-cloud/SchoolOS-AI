@@ -9,6 +9,7 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "seed:teachers": "tsx src/scripts/seed-teachers.ts",
+    "migrate:plan-class-ownership": "tsx src/scripts/migrate-plan-class-ownership.ts",
     "migrate:teacher-planner-v3": "tsx src/scripts/migrate-teacher-planner-to-academic-plan.ts",
     "seed:ops-user": "tsx src/scripts/seed-ops-user.ts",
     "seed:reset-students": "tsx src/scripts/reset-and-seed-students.ts",

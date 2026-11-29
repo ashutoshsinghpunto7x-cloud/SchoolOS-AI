@@ -8,36 +8,40 @@ export interface UpsertPlanData {
   section?: string;
   subject: string;
   days: IAcademicPlanDay[];
+  chapterIds?: string[];
   historyEntry: IAcademicPlanHistoryEntry;
+  /** True when the caller is the class's teacher (re)claiming the plan; false for a principal/admin acting on it. */
+  assignTeacher: boolean;
 }
 
 export const academicPlanRepository = {
   /** Regenerating bumps `version` and appends to `history` instead of a bare
    *  overwrite — see IAcademicPlan's versioning note. */
   async upsert(data: UpsertPlanData): Promise<IAcademicPlan> {
-    const existing = await AcademicPlan.findOne({
+    // The plan is keyed by class + section + subject + year — never by teacher —
+    // so a regenerate by a new teacher updates the same plan instead of forking it.
+    const scope = {
       schoolId: data.schoolId,
-      teacherId: data.teacherId,
       class: data.class,
       section: data.section,
       subject: data.subject,
       academicYearId: data.academicYearId,
-    });
+    };
+    const existing = await AcademicPlan.findOne(scope);
 
     const nextVersion = (existing?.version ?? 0) + 1;
     const historyEntry = { ...data.historyEntry, version: nextVersion };
 
     return AcademicPlan.findOneAndUpdate(
+      scope,
       {
-        schoolId: data.schoolId,
-        teacherId: data.teacherId,
-        class: data.class,
-        section: data.section,
-        subject: data.subject,
-        academicYearId: data.academicYearId,
-      },
-      {
-        $set: { days: data.days, version: nextVersion, generatedFrom: 'engine' },
+        $set: {
+          days: data.days, version: nextVersion, generatedFrom: 'engine',
+          ...(data.chapterIds ? { chapterIds: data.chapterIds } : {}),
+          // A teacher regenerating becomes the assigned teacher; a principal doing it must not displace the real one.
+          ...(data.assignTeacher ? { teacherId: data.teacherId } : {}),
+        },
+        ...(data.assignTeacher ? {} : { $setOnInsert: { teacherId: data.teacherId } }),
         $push: { history: historyEntry },
       },
       { new: true, upsert: true, setDefaultsOnInsert: true },
@@ -48,14 +52,15 @@ export const academicPlanRepository = {
     return AcademicPlan.findOne({ _id: id, schoolId }).lean<IAcademicPlan>();
   },
 
-  async findOne(schoolId: string, teacherId: string, cls: string, section: string | undefined, subject: string): Promise<IAcademicPlan | null> {
-    return AcademicPlan.findOne({ schoolId, teacherId, class: cls, section, subject })
+  /** The class's plan — whoever created it. Newest first so the current year wins. */
+  async findOne(schoolId: string, cls: string, section: string | undefined, subject: string): Promise<IAcademicPlan | null> {
+    return AcademicPlan.findOne({ schoolId, class: cls, section, subject })
       .sort({ createdAt: -1 })
       .lean<IAcademicPlan>();
   },
 
-  async findAllByTeacher(schoolId: string, teacherId: string): Promise<IAcademicPlan[]> {
-    return AcademicPlan.find({ schoolId, teacherId }).sort({ class: 1, subject: 1 }).lean<IAcademicPlan[]>();
+  async findByFilter(filter: Record<string, unknown>): Promise<IAcademicPlan[]> {
+    return AcademicPlan.find(filter).sort({ class: 1, subject: 1 }).lean<IAcademicPlan[]>();
   },
 
   /** Every plan across every school — feeds the nightly PlanAlert detection

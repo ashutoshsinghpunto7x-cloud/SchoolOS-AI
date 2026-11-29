@@ -58,6 +58,8 @@ export interface IAcademicPlan extends Document {
   class: string;
   section?: string;
   subject: string;
+  /** Chapter subset chosen at generation (undefined = every chapter). Reused when the plan is re-flowed. */
+  chapterIds?: string[];
   version: number;
   generatedFrom: 'engine' | 'manual_override';
   days: IAcademicPlanDay[];
@@ -122,6 +124,7 @@ const academicPlanSchema = new Schema<IAcademicPlan>(
     class:          { type: String, required: true, trim: true },
     section:        { type: String, trim: true },
     subject:        { type: String, required: true, trim: true },
+    chapterIds:     { type: [String], default: undefined },
     version:        { type: Number, required: true, default: 1 },
     generatedFrom:  { type: String, enum: ['engine', 'manual_override'], default: 'engine' },
     days:           { type: [planDaySchema], default: [] },
@@ -131,13 +134,16 @@ const academicPlanSchema = new Schema<IAcademicPlan>(
   { timestamps: true, versionKey: false },
 );
 
-// One live plan per teacher+class+section+subject+year — same one-per-scope
-// shape as TeacherPlanner, but regeneration updates in place (version++)
-// rather than being keyed by academicYearStart the way TeacherPlanner is.
+// One live plan per class+section+subject+year. The plan belongs to the class,
+// not to a teacher: `teacherId` is only the currently assigned teacher and
+// changes on handover (see plan-ownership.service.ts). The old teacher-keyed
+// unique index is superseded; run `npm run migrate:plan-class-ownership` once
+// to resolve any pre-existing duplicates so this index can build.
 academicPlanSchema.index(
-  { schoolId: 1, teacherId: 1, class: 1, section: 1, subject: 1, academicYearId: 1 },
+  { schoolId: 1, academicYearId: 1, class: 1, section: 1, subject: 1 },
   { unique: true },
 );
+academicPlanSchema.index({ schoolId: 1, teacherId: 1 });
 academicPlanSchema.index({ schoolId: 1, class: 1, section: 1, subject: 1 });
 
 export const AcademicPlan = mongoose.model<IAcademicPlan>('AcademicPlan', academicPlanSchema);

@@ -4,6 +4,7 @@ import { ArrowLeft, Sparkles, Search, ChevronDown, AlertCircle, CalendarDays, Bo
 import { usePrincipalPlanOverview, usePlanAlerts } from '../hooks/useAcademicPlan';
 import { sumPeriods } from '../components/PeriodCounts';
 import { PlanAlertList } from '../components/PlanAlertList';
+import { SyllabusDeadlinesCard } from '../components/SyllabusDeadlinesCard';
 
 const classLabel = (e: { class: string; section?: string }) => (e.section ? `${e.class}-${e.section}` : e.class);
 
@@ -75,6 +76,12 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
     [data],
   );
 
+  // Raw class values (not 'class-section' labels) — deadlines are per class, not per section.
+  const classOptions = useMemo(
+    () => [...new Set((data ?? []).map((e) => e.class).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    [data],
+  );
+
   const teachers = useMemo(() => {
     if (!data) return [];
     const term = search.trim().toLowerCase();
@@ -117,6 +124,8 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
             <CalendarDays className="w-4 h-4" /> {monthLabel}
           </div>
         </div>
+
+        <SyllabusDeadlinesCard canEdit={basePath.startsWith('/principal')} classes={classOptions} subjects={subjects} />
 
         {(alerts?.length ?? 0) > 0 && (
           <div className="mt-5">

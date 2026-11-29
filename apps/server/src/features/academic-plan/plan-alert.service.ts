@@ -6,6 +6,7 @@ import { academicYearRepository } from '../academic-year/academic-year.repositor
 import { planAlertRepository, UpsertPlanAlertData } from './plan-alert.repository';
 import { IAcademicPlan, IAcademicPlanDay } from './academic-plan.model';
 import { isoDate } from './academic-plan.util';
+import { reassignOrphanedPlans } from './plan-ownership.service';
 
 // ── Thresholds ────────────────────────────────────────────────────────────────
 // Kept as named constants (not buried in the logic below) so a school's real
@@ -198,7 +199,15 @@ export async function runPlanAlertDetection(): Promise<{ schoolsProcessed: numbe
   let alertsOpen = 0;
   let alertsNew = 0;
   for (const school of schools) {
-    const result = await runForSchool(school.schoolId, plansBySchool.get(school.schoolId) ?? [], now, todayKey);
+    // Hand plans of departed teachers to their replacements first, so alerts name the right person.
+    // Failure here must not stop alerts for the school, so re-read plans only when something moved.
+    let schoolPlans = plansBySchool.get(school.schoolId) ?? [];
+    try {
+      if ((await reassignOrphanedPlans(school.schoolId, { force: true })) > 0) {
+        schoolPlans = await academicPlanRepository.findByFilter({ schoolId: school.schoolId });
+      }
+    } catch { /* keep going with the plans as read */ }
+    const result = await runForSchool(school.schoolId, schoolPlans, now, todayKey);
     alertsOpen += result.open;
     alertsNew += result.created;
   }

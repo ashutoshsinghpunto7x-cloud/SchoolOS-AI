@@ -118,6 +118,7 @@ async function migrate(): Promise<void> {
         class: planner.class,
         section: undefined,
         subject: planner.subject,
+        assignTeacher: true,
         days,
         historyEntry: {
           version: 0, changedBy: 'system:migration', changedAt: new Date(),

@@ -1,7 +1,6 @@
-import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Sparkles, AlertCircle, ChevronRight } from 'lucide-react';
-import { useTeacherWorkspace } from '@/features/teacher-workspace/hooks/useTeacherWorkspace';
+import { ArrowLeft, Sparkles, AlertCircle, ChevronRight, Users } from 'lucide-react';
+import { useTeacherClassSectionSubjectOptions } from '../hooks/useTeacherClassOptions';
 import { cn } from '@/lib/utils';
 
 const ACCENTS = [
@@ -13,28 +12,6 @@ const ACCENTS = [
 
 function SkeletonCard() {
   return <div className="h-20 rounded-2xl bg-white teacher-glass-card shadow-sm animate-pulse" />;
-}
-
-/** Class + section + subject triples straight from the Timetable-derived
- *  weekly schedule — same source Teacher Planner v2's hub used, but keeping
- *  section (v2's dedup dropped it since it never needed real period counts;
- *  the Academic Planning Engine does, to size teaching capacity correctly). */
-function useTeacherClassSectionSubjectOptions() {
-  const { data, isLoading, isError } = useTeacherWorkspace();
-
-  const options = useMemo(() => {
-    if (!data) return [];
-    const seen = new Map<string, { cls: string; section: string; subjectName: string }>();
-    for (const day of data.weekSchedule) {
-      for (const e of day.entries) {
-        if (!e.subjectName) continue;
-        seen.set(`${e.class}||${e.section}||${e.subjectName}`, { cls: e.class, section: e.section, subjectName: e.subjectName });
-      }
-    }
-    return Array.from(seen.values()).sort((a, b) => `${a.cls}${a.section}${a.subjectName}`.localeCompare(`${b.cls}${b.section}${b.subjectName}`));
-  }, [data]);
-
-  return { options, isLoading, isError };
 }
 
 export function AcademicPlanHubPage() {
@@ -58,6 +35,14 @@ export function AcademicPlanHubPage() {
         <p className="text-base text-gray-500 dark:text-white/40 mt-2">
           Pick a class and subject — your day-by-day teaching plan is generated automatically from the syllabus, calendar, and exam dates.
         </p>
+
+        <button
+          type="button"
+          onClick={() => navigate('/teacher/weak-students')}
+          className="mt-5 inline-flex items-center gap-2 h-11 px-4 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm font-semibold text-gray-800 dark:text-white shadow-sm hover:shadow-md"
+        >
+          <Users className="w-4 h-4" /> Weak students
+        </button>
 
         <div className="flex flex-col gap-3 mt-6">
           {isLoading ? (

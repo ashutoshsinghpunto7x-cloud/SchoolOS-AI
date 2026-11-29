@@ -32,7 +32,46 @@ export interface ChapterSizingPayload {
   revisionWeight?: number;
 }
 
+export interface SyllabusDeadline {
+  _id: string;
+  class: string;
+  subject: string; // '' = every subject of the class
+  finishBy: string; // YYYY-MM-DD
+  note?: string;
+  setByName: string;
+}
+
+export interface ReflowResult {
+  class: string;
+  section?: string;
+  subject: string;
+  ok: boolean;
+  shortBy?: number;
+  error?: string;
+}
+
 export const academicPlanApi = {
+  listDeadlines: async (): Promise<SyllabusDeadline[]> => {
+    try {
+      const res = await apiClient.get<{ data: SyllabusDeadline[] }>(`${BASE}/deadlines`);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  setDeadline: async (payload: { class: string; subject?: string; finishBy: string; note?: string }): Promise<{ deadline: SyllabusDeadline; reflowed: ReflowResult[] }> => {
+    try {
+      const res = await apiClient.put<{ data: { deadline: SyllabusDeadline; reflowed: ReflowResult[] } }>(`${BASE}/deadlines`, payload);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  removeDeadline: async (id: string): Promise<{ reflowed: ReflowResult[] }> => {
+    try {
+      const res = await apiClient.delete<{ data: { reflowed: ReflowResult[] } }>(`${BASE}/deadlines/${id}`);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
   generate: async (payload: GenerateAcademicPlanPayload): Promise<AcademicPlanGenerationResult> => {
     try {
       const res = await apiClient.post<{ data: AcademicPlanGenerationResult }>(`${BASE}/generate`, payload);

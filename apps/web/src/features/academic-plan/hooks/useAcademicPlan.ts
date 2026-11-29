@@ -168,3 +168,23 @@ export const useResolvePlanAlert = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: academicPlanKeys.alerts }),
   });
 };
+
+export const useSyllabusDeadlines = () =>
+  useQuery({ queryKey: [...academicPlanKeys.all, 'deadlines'], queryFn: () => academicPlanApi.listDeadlines() });
+
+/** Setting or removing a date re-flows every affected plan, so refetch all plan data. */
+export const useSetSyllabusDeadline = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Parameters<typeof academicPlanApi.setDeadline>[0]) => academicPlanApi.setDeadline(payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: academicPlanKeys.all }),
+  });
+};
+
+export const useRemoveSyllabusDeadline = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => academicPlanApi.removeDeadline(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: academicPlanKeys.all }),
+  });
+};

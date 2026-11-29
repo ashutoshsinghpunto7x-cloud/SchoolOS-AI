@@ -3,7 +3,7 @@ import { buildAuthContext } from '../../lib/auth-context';
 import { sendSuccess, sendCreated } from '../../lib/response';
 import { academicPlanService } from './academic-plan.service';
 import { planAssistantService } from './plan-assistant.service';
-import { planTargetSchema, generatePlanSchema, setDayStatusSchema, editDaySchema, addDaySchema, moveDaySchema, monthlyRowSchema, bulkDayStatusSchema, checklistQuerySchema } from './academic-plan.validation';
+import { planTargetSchema, generatePlanSchema, setDayStatusSchema, editDaySchema, addDaySchema, moveDaySchema, monthlyRowSchema, setDeadlineSchema, bulkDayStatusSchema, checklistQuerySchema } from './academic-plan.validation';
 import { z } from 'zod';
 
 const chapterSizingSchema = z.object({
@@ -14,6 +14,28 @@ const chapterSizingSchema = z.object({
 });
 
 export const academicPlanController = {
+  /** GET /academic-plan/deadlines — principal-set finish-by dates for the current year. */
+  async listDeadlines(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      sendSuccess(res, await academicPlanService.listDeadlines(buildAuthContext(req.user!)));
+    } catch (err) { next(err); }
+  },
+
+  /** PUT /academic-plan/deadlines — principal/admin only; re-flows the affected plans. */
+  async setDeadline(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = setDeadlineSchema.parse(req.body);
+      sendSuccess(res, await academicPlanService.setDeadline(data, buildAuthContext(req.user!)), 'Deadline saved and plans adjusted');
+    } catch (err) { next(err); }
+  },
+
+  /** DELETE /academic-plan/deadlines/:id */
+  async removeDeadline(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      sendSuccess(res, await academicPlanService.removeDeadline(req.params.id, buildAuthContext(req.user!)), 'Deadline removed and plans adjusted');
+    } catch (err) { next(err); }
+  },
+
   /** POST /academic-plan/generate */
   async generate(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {

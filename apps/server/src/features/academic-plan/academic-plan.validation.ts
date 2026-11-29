@@ -10,6 +10,18 @@ export const generatePlanSchema = planTargetSchema.extend({
   chapterIds: z.array(z.string()).optional(),
 });
 
+const DEADLINE_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-15')
+  .refine((v) => new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, 'Not a real calendar date');
+
+/** Principal-only: "finish this subject's syllabus by <date>" for a class. Omit subject to cover every subject of that class. */
+export const setDeadlineSchema = z.object({
+  class:    z.string().min(1),
+  subject:  z.string().min(1).optional(),
+  finishBy: DEADLINE_DATE,
+  note:     z.string().trim().max(300).optional(),
+});
+export type SetDeadlineInput = z.infer<typeof setDeadlineSchema>;
+
 export const DAY_STATUSES = ['pending', 'completed', 'partial', 'carried_forward', 'needs_extra_class'] as const;
 
 export const setDayStatusSchema = z.object({

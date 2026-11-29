@@ -263,37 +263,50 @@ export interface FilledDay {
 export function fillChaptersIntoDays(
   teachDays: Date[],
   chapters: ISyllabusChapter[],
-): { filled: FilledDay[]; warnings: string[] } {
+  /** Periods of each chapter (by id) already taught or fixed on the calendar —
+   *  on a regenerate these are subtracted so finished work is never re-planned. */
+  placed: Map<string, number> = new Map(),
+): { filled: FilledDay[]; warnings: string[]; shortBy: number } {
   const warnings: string[] = [];
+  let shortBy = 0;
   if (chapters.length === 0) {
     if (teachDays.length > 0) warnings.push('No chapters selected — teaching days were left unassigned.');
-    return { filled: [], warnings };
+    return { filled: [], warnings, shortBy };
   }
 
-  const estimatedTotal = chapters.reduce((sum, c) => sum + (c.estimatedPeriods ?? 0), 0);
-  const unestimatedCount = chapters.filter((c) => !c.estimatedPeriods).length;
-  const daysForUnestimated = Math.max(0, teachDays.length - estimatedTotal);
-  const perUnestimated = unestimatedCount > 0 ? Math.max(1, Math.floor(daysForUnestimated / unestimatedCount)) : 0;
+  const placedOf = (c: ISyllabusChapter) => placed.get(String(c._id)) ?? 0;
+  // Periods still owed to chapters that have an estimate (already-taught ones subtracted).
+  const estimatedRemaining = chapters.reduce((sum, c) => sum + (c.estimatedPeriods ? Math.max(0, c.estimatedPeriods - placedOf(c)) : 0), 0);
+  const unestimated = chapters.filter((c) => !c.estimatedPeriods);
+  const placedUnestimated = unestimated.reduce((sum, c) => sum + placedOf(c), 0);
+  // Remaining days plus what unestimated chapters already used = the pool they share evenly.
+  const poolForUnestimated = Math.max(0, teachDays.length - estimatedRemaining) + placedUnestimated;
+  const perUnestimated = unestimated.length > 0 ? Math.max(1, Math.floor(poolForUnestimated / unestimated.length)) : 0;
 
   const filled: FilledDay[] = [];
   let cursor = 0;
 
   for (const chapter of chapters) {
-    const span = chapter.estimatedPeriods ?? perUnestimated;
     const chapterId = String(chapter._id);
+    const alreadyPlaced = placed.get(chapterId) ?? 0;
+    const span = Math.max(0, (chapter.estimatedPeriods ?? perUnestimated) - alreadyPlaced);
+    if (span === 0) continue; // fully taught / fixed already
     const topics = chapter.topics ?? [];
     const daysLeft = teachDays.length - cursor;
 
     if (daysLeft <= 0) {
       warnings.push(`"${chapter.chapterName}" could not be scheduled — no teaching days left.`);
+      shortBy += span;
       continue;
     }
     const actualSpan = Math.min(span, daysLeft);
     if (actualSpan < span) {
       warnings.push(`"${chapter.chapterName}" needed ${span} period(s) but only ${actualSpan} were available before the next reserved/exam window.`);
+      shortBy += span - actualSpan;
     }
 
-    for (let i = 0; i < actualSpan; i++) {
+    for (let k = 0; k < actualSpan; k++) {
+      const i = k + alreadyPlaced; // keep "Introduction" only for the chapter's true first period
       const title = i === 0
         ? `Introduction to ${chapter.chapterName}`
         : topics.length > 0
@@ -308,5 +321,29 @@ export function fillChaptersIntoDays(
     warnings.push(`${teachDays.length - cursor} teaching day(s) remain unassigned — add more chapters or raise their estimated periods.`);
   }
 
-  return { filled, warnings };
+  return { filled, warnings, shortBy };
+}
+
+/** Periods already taught or deliberately fixed, per chapter, among locked days.
+ *  Completed lessons count; so do hand-placed pending ones (they stay on the
+ *  calendar). Partial / carried-forward / needs-extra-class do NOT — that work
+ *  isn't finished, so it is planned again rather than lost. */
+export function countPlacedPeriods(
+  lockedDays: { blockType: string; chapterId?: string; status: string; manuallyEdited?: boolean }[],
+): Map<string, number> {
+  const placed = new Map<string, number>();
+  for (const d of lockedDays) {
+    if (d.blockType !== 'teach' || !d.chapterId) continue;
+    const counts = d.status === 'completed' || (d.status === 'pending' && d.manuallyEdited);
+    if (counts) placed.set(d.chapterId, (placed.get(d.chapterId) ?? 0) + 1);
+  }
+  return placed;
+}
+
+/** Problem with a principal-set finish-by date (plain English), or null when valid.
+ *  Values are 'YYYY-MM-DD' keys, compared as strings. */
+export function validateDeadline(finishBy: string, todayKey: string, yearEndKey: string): string | null {
+  if (finishBy < todayKey) return 'The finish-by date is in the past.';
+  if (finishBy > yearEndKey) return 'The finish-by date is after the academic year ends.';
+  return null;
 }

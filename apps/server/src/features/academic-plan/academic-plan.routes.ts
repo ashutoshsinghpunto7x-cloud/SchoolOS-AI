@@ -20,6 +20,12 @@ router.get('/alerts',              canViewPrincipalPlan, academicPlanController.
 router.patch('/alerts/:id/resolve', canViewPrincipalPlan, academicPlanController.resolveAlert);
 router.post('/alerts/run',          authorize('admin'),   academicPlanController.runAlertDetection);
 
+// Syllabus finish-by dates: principal/admin set them, nobody else — teachers only see their plan adjust.
+const canSetDeadline = authorize('admin', 'principal');
+router.get('/deadlines',        canViewPrincipalPlan, academicPlanController.listDeadlines);
+router.put('/deadlines',        canSetDeadline,       academicPlanController.setDeadline);
+router.delete('/deadlines/:id', canSetDeadline,       academicPlanController.removeDeadline);
+
 router.patch('/chapters/:id/sizing', academicPlanController.updateChapterSizing);
 
 // Voice/chat editing — teachers change their own plan, principals any plan in the school.

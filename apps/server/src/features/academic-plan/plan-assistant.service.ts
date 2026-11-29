@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AuthContext } from '../../lib/auth-context';
 import { logger } from '../../lib/logger';
-import { AppError, ForbiddenError, NotFoundError } from '../../middlewares/errorHandler';
+import { AppError, NotFoundError } from '../../middlewares/errorHandler';
 import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { recordUsage } from '../principal-assistant/intent-router';
 import { chapterRepository } from '../question-bank/chapter.repository';
@@ -11,6 +11,7 @@ import { academicYearService } from '../academic-year/academic-year.service';
 import { AcademicPlan, IAcademicPlan } from './academic-plan.model';
 import { academicPlanRepository } from './academic-plan.repository';
 import { assertTeacherCanManagePlan } from './academic-plan.service';
+import { getTeachingScopes, plansFilterForScopes, reassignOrphanedPlans } from './plan-ownership.service';
 import { buildEligibleDaysContext, nextEligibleDay } from './academic-plan.util';
 import {
   applyPlanOperations, planOperationSchema, ApplyResult, ChapterRef, PlanChange, PlanOperation, MAX_OPERATIONS,
@@ -72,19 +73,28 @@ function classLabel(plan: IAcademicPlan): string {
 
 /** The plans this user may change: a teacher's own, or any in the school for the principal. */
 async function listCandidates(target: InterpretInput['target'], ctx: AuthContext): Promise<Candidate[]> {
-  const filter: Record<string, unknown> = { schoolId: ctx.schoolId };
-  if (ctx.role === 'teacher') filter.teacherId = ctx.userId;
-  else if (target.teacherId) filter.teacherId = target.teacherId;
-  if (target.class) filter.class = target.class;
-  if (target.section) filter.section = target.section;
-  if (target.subject) filter.subject = target.subject;
+  await reassignOrphanedPlans(ctx.schoolId);
+  const extra: Record<string, unknown>[] = [];
+  if (target.class) extra.push({ class: target.class });
+  if (target.section) extra.push({ section: target.section });
+  if (target.subject) extra.push({ subject: target.subject });
+
+  let base: Record<string, unknown>;
+  if (ctx.role === 'teacher') {
+    // Every plan for a class/subject this teacher is timetabled for — including ones a previous teacher started.
+    const scopes = await getTeachingScopes(ctx.schoolId, ctx.userId);
+    base = { $or: [plansFilterForScopes(ctx.schoolId, scopes), { schoolId: ctx.schoolId, teacherId: ctx.userId }] };
+  } else {
+    base = { schoolId: ctx.schoolId, ...(target.teacherId ? { teacherId: target.teacherId } : {}) };
+  }
+  const filter = extra.length ? { $and: [base, ...extra] } : base;
 
   const plans = await AcademicPlan.find(filter).sort({ class: 1, section: 1, subject: 1, createdAt: -1 }).lean<IAcademicPlan[]>();
 
-  // Newest plan per teacher + class + section + subject (older academic years are left alone).
+  // Newest plan per class + section + subject (older academic years are left alone).
   const latest = new Map<string, IAcademicPlan>();
   for (const p of plans) {
-    const key = [p.teacherId, p.class, p.section ?? '', p.subject].join('|');
+    const key = [p.class, p.section ?? '', p.subject].join('|');
     if (!latest.has(key)) latest.set(key, p);
   }
   const list = [...latest.values()];
@@ -337,10 +347,8 @@ export const planAssistantService = {
     const input = applySchema.parse(rawInput);
     const plan = await academicPlanRepository.findById(input.planId, ctx.schoolId);
     if (!plan) throw new NotFoundError('Plan');
-    if (ctx.role === 'teacher') {
-      if (plan.teacherId !== ctx.userId) throw new ForbiddenError('You can only change your own plan');
-      await assertTeacherCanManagePlan(ctx, plan.class, plan.subject);
-    }
+    // A teacher may change any plan for a class/subject the timetable gives them — not only ones they created.
+    if (ctx.role === 'teacher') await assertTeacherCanManagePlan(ctx, plan.class, plan.subject);
 
     const stale = () => new AppError(
       'The plan changed after I prepared this. Please ask me again.', 409, 'PLAN_CHANGED',

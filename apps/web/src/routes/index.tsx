@@ -677,6 +677,10 @@ const AcademicPlanHubPage = lazyPage(
   () => import('@/features/academic-plan/pages/AcademicPlanHubPage'),
   'AcademicPlanHubPage',
 );
+const WeakStudentsPage = lazyPage(
+  () => import('@/features/weak-students/pages/WeakStudentsPage'),
+  'WeakStudentsPage',
+);
 const AcademicPlanDashboardPage = lazyPage(
   () => import('@/features/academic-plan/pages/AcademicPlanDashboardPage'),
   'AcademicPlanDashboardPage',
@@ -1101,6 +1105,7 @@ export const router = createBrowserRouter([
                       { path: 'teacher/planner/*',                                    element: <Navigate to="/teacher/academic-plan" replace /> },
                       { path: 'teacher/syllabus-tracker',                             element: <Navigate to="/teacher/academic-plan" replace /> },
                       { path: 'teacher/academic-plan',                                element: <AcademicPlanHubPage /> },
+                      { path: 'teacher/weak-students',                                element: <WeakStudentsPage /> },
                       { path: 'teacher/academic-plan/:cls/:section/:subject',         element: <AcademicPlanDashboardPage /> },
                       { path: 'teacher/worksheet-generator',                          element: <WorksheetHubPage /> },
                       { path: 'teacher/worksheet-generator/my',                       element: <WorksheetListPage /> },
