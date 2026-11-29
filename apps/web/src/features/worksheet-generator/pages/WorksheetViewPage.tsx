@@ -6,6 +6,7 @@ import { useWorksheet, useDeleteWorksheet, useUpdateWorksheet } from '../hooks/u
 import { PrintPortal } from '@/components/exam-paper/PrintPortal';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import { WorksheetDocument } from '../components/WorksheetDocument';
+import { SendToFrontDeskButton } from '@/features/print-requests/components/SendToFrontDeskButton';
 import type { QuestionDifficulty } from '@schoolos/types';
 
 const DIFFICULTIES: QuestionDifficulty[] = ['easy', 'medium', 'hard'];
@@ -128,6 +129,7 @@ export function WorksheetViewPage() {
         <button type="button" onClick={startEdit} className="h-9 px-3 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 flex items-center gap-1.5">
           <Pencil className="w-3.5 h-3.5" /> Edit
         </button>
+        <SendToFrontDeskButton kind="worksheet" refId={id} />
         <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
           <Printer className="w-3.5 h-3.5" /> Print
         </button>

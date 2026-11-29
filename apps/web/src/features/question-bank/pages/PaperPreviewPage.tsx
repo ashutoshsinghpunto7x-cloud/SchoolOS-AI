@@ -6,6 +6,7 @@ import { useGeneratedPaper, useDeletePaper } from '../hooks/useQuestionBank';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import { PaperDocument } from '../components/PaperDocument';
 import { PrintPortal } from '@/components/exam-paper/PrintPortal';
+import { SendToFrontDeskButton } from '@/features/print-requests/components/SendToFrontDeskButton';
 
 export function PaperPreviewPage() {
   const { paperId = '' } = useParams();
@@ -55,6 +56,7 @@ export function PaperPreviewPage() {
         >
           {deletePaper.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Delete
         </button>
+        <SendToFrontDeskButton kind="paper" refId={paperId} />
         <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
           <Printer className="w-3.5 h-3.5" /> Print / Save PDF
         </button>

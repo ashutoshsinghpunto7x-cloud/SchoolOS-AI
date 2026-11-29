@@ -97,6 +97,14 @@ const ReceptionTasksPage = lazyPage(
   () => import('@/features/reception/pages/ReceptionTasksPage'),
   'ReceptionTasksPage',
 );
+const PrintInboxPage = lazyPage(
+  () => import('@/features/reception/pages/PrintInboxPage'),
+  'PrintInboxPage',
+);
+const PrintRequestViewPage = lazyPage(
+  () => import('@/features/reception/pages/PrintRequestViewPage'),
+  'PrintRequestViewPage',
+);
 const FollowUpDashboardPage = lazyPage(
   () => import('@/features/reception/pages/FollowUpDashboardPage'),
   'FollowUpDashboardPage',
@@ -1249,6 +1257,8 @@ export const router = createBrowserRouter([
               { path: 'reception/visitors', element: <VisitorLogPage /> },
               { path: 'reception/attendance', element: <ReceptionAttendancePage /> },
               { path: 'reception/tasks', element: <ReceptionTasksPage /> },
+              { path: 'reception/print-inbox', element: <PrintInboxPage /> },
+              { path: 'reception/print-inbox/:id', element: <PrintRequestViewPage /> },
               { path: 'reception/follow-ups', element: <FollowUpDashboardPage /> },
               { path: 'reception/candidates', element: <CandidatesPage /> },
               { path: 'reception/candidates/:id', element: <CandidateDetailPage /> },

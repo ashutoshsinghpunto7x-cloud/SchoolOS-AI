@@ -36,6 +36,7 @@ import {
   Boxes,
   Wrench,
   Library,
+  Printer,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -57,6 +58,7 @@ import { usePendingTestApprovals } from '@/features/mock-tests/hooks/useMockTest
 const NAV_ITEMS_RECEPTION = [
   { label: 'Visitor Log',         icon: UserPlus,        path: '/reception/visitors',   end: false },
   { label: 'Attendance Records',  icon: CalendarCheck,   path: '/reception/attendance', end: false },
+  { label: 'Print Inbox',         icon: Printer,         path: '/reception/print-inbox', end: false },
 ] as const;
 
 const NAV_ITEMS_ALL = [

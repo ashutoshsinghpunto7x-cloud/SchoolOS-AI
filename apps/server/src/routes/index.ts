@@ -71,6 +71,7 @@ import moduleAccessPublicRouter from '../features/module-access/module-restricti
 import mockTestRouter from '../features/mock-tests/mock-test.routes';
 import transportRouter from '../features/transport/transport.routes';
 import receptionTaskRouter from '../features/reception-tasks/reception-task.routes';
+import printRequestRouter from '../features/print-requests/print-request.routes';
 import followUpRouter from '../features/follow-ups/follow-up.routes';
 import admissionFormRouter from '../features/admission-forms/admission-form.routes';
 import candidateRouter from '../features/candidates/candidate.routes';
@@ -95,6 +96,7 @@ router.use('/events', eventRouter);
 router.use('/enquiries', enquiryRouter);
 router.use('/visitors', visitorRouter);
 router.use('/reception-tasks', receptionTaskRouter);
+router.use('/print-requests', printRequestRouter);
 router.use('/follow-ups', followUpRouter);
 router.use('/admission-forms', admissionFormRouter);
 router.use('/candidates', candidateRouter);
