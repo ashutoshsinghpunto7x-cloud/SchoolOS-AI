@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { principalAssistantApi, ActionPreview, type ChatHistoryTurn } from '../api/principal-assistant.api';
-import { ACTION_SCREEN, demoTargetFor, playAssistantDemo } from '../lib/assistantStage';
+import { principalAssistantApi, ActionPreview, type PreviewField, type ChatHistoryTurn } from '../api/principal-assistant.api';
+import { ACTION_SCREEN, buildStartDemo, playAssistantDemo } from '../lib/assistantStage';
 import { usePlanAssistant, spokenPlanReply, type PlanReply } from '@/features/academic-plan/assistant/usePlanAssistant';
 
 export type ActionPreviewStatus = 'pending' | 'editing' | 'executing' | 'error';
@@ -33,13 +33,13 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const requestIdRef = useRef(0);
   const editSeq = useRef<Record<string, number>>({});
 
-  /** Opens the screen this action touches (if not already there) and plays the cursor demo on it. */
-  const openScreenAndPoint = useCallback((actionId: string, fields: { key: string; value: unknown }[], phase: 'preview' | 'done') => {
+  /** Opens the screen this action touches (if not already there) and plays the fill-in demo on it. */
+  const openScreenAndPoint = useCallback((actionId: string, title: string, fields: PreviewField[]) => {
     const screen = ACTION_SCREEN[actionId];
     if (!screen) return;
     if (window.location.pathname !== screen) navigate(screen);
     // Let the page mount first; the overlay then waits for the target element itself.
-    window.setTimeout(() => playAssistantDemo(demoTargetFor(actionId, fields, phase)), 350);
+    window.setTimeout(() => playAssistantDemo(buildStartDemo(actionId, title, fields)), 350);
   }, [navigate]);
 
   const mutation = useMutation({
@@ -135,7 +135,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
             return;
           }
           onAssistantText?.(`${result.preview.title} is ready. Please review the details and approve.`);
-          openScreenAndPoint(result.actionId, result.preview.fields, 'preview');
+          openScreenAndPoint(result.actionId, result.preview.title, result.preview.fields);
           setMessages((prev) => [
             ...prev,
             {
@@ -180,6 +180,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
             : m
         )
       );
+      playAssistantDemo(buildStartDemo(actionId, result.preview.title, result.preview.fields));
     } catch (err) {
       if (editSeq.current[messageId] !== seq) return;
       setMessages((prev) =>
@@ -193,25 +194,24 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const onApprove = useCallback(async (messageId: string) => {
     let actionId = '';
     let params: Record<string, unknown> = {};
-    let previewFields: { key: string; value: unknown }[] = [];
 
     setMessages((prev) =>
       prev.map((m) => {
         if (m.id !== messageId || m.type !== 'action_preview') return m;
         actionId = m.actionId;
         params = m.params;
-        previewFields = m.preview.fields;
         return { ...m, status: 'executing' };
       })
     );
     if (!actionId) return;
+    playAssistantDemo({ kind: 'saving' });
 
     try {
       const result = await principalAssistantApi.executeAction(actionId, params);
       // Screens behind the open assistant (e.g. the School Timetable grid) refresh at once.
       void queryClient.invalidateQueries({ queryKey: ['timetable'] });
       // Show the person the screen where the thing they just asked for now lives.
-      openScreenAndPoint(actionId, previewFields, 'done');
+      playAssistantDemo({ kind: 'done', text: result.summary });
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
@@ -220,13 +220,14 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
         )
       );
     } catch (err) {
+      playAssistantDemo({ kind: 'cancel' });
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId && m.type === 'action_preview' ? { ...m, status: 'error', error: (err as Error).message } : m
         )
       );
     }
-  }, [navigate, queryClient, openScreenAndPoint]);
+  }, [queryClient]);
 
   /** Asks the same question again in place of the given answer. */
   const regenerate = useCallback(
@@ -239,6 +240,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   );
 
   const onCancel = useCallback((messageId: string) => {
+    playAssistantDemo({ kind: 'cancel' });
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
   }, []);
 

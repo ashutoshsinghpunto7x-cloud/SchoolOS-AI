@@ -1,22 +1,19 @@
-// "Live demo" of what the assistant is doing: a cursor glides to the right spot on
-// the real screen, clicks it, and types the value - so the person watching can
-// follow along instead of just reading a chat reply.
+// "Live demo" of what the assistant is doing: the real screen opens, a cursor glides to the
+// spot being changed and fills it in field by field (typing each value letter by letter), then
+// the edited area stays highlighted until the person approves or cancels.
 
-export interface AssistantDemo {
-  /** CSS selector of the element to point at (waited for, since the screen may still be loading). */
-  selector: string;
-  /** Text typed out next to the cursor, e.g. "Maths - Rahul Verma". */
-  typeText?: string;
-  /** Small caption shown with the cursor, e.g. "Opening the timetable...". */
-  caption?: string;
-  /** Click the element for real once the cursor lands (used when only a harmless open/focus is needed). */
-  click?: boolean;
-}
+export interface DemoField { label: string; value: string }
+
+export type AssistantDemoEvent =
+  | { kind: 'start'; selector: string; title: string; fields: DemoField[] }
+  | { kind: 'saving' }
+  | { kind: 'done'; text?: string }
+  | { kind: 'cancel' };
 
 export const ASSISTANT_DEMO_EVENT = 'schoolos:assistant-demo';
 
-export function playAssistantDemo(demo: AssistantDemo): void {
-  window.dispatchEvent(new CustomEvent<AssistantDemo>(ASSISTANT_DEMO_EVENT, { detail: demo }));
+export function playAssistantDemo(event: AssistantDemoEvent): void {
+  window.dispatchEvent(new CustomEvent<AssistantDemoEvent>(ASSISTANT_DEMO_EVENT, { detail: event }));
 }
 
 /** Screen that shows the result of each assistant action. */
@@ -39,22 +36,26 @@ export const ACTION_SCREEN: Record<string, string> = {
   MARK_STUDENT_EXCUSED: '/attendance',
 };
 
-type Field = { key: string; value: unknown };
-const fieldValue = (fields: Field[], key: string): string => String(fields.find((f) => f.key === key)?.value ?? '').trim();
+type Field = { key: string; label?: string; value: unknown };
+const asText = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : String(v ?? '')).trim();
 
-/** Where the cursor should point for an action. Falls back to the page heading. */
-export function demoTargetFor(actionId: string, fields: Field[], phase: 'preview' | 'done'): AssistantDemo {
+/** The element the cursor should walk to for an action. Falls back to the page heading. */
+function anchorSelector(actionId: string, fields: Field[]): string {
   if (actionId === 'SET_TIMETABLE_PERIOD') {
-    const cls = fieldValue(fields, 'className');
-    const sec = fieldValue(fields, 'section');
-    const period = fieldValue(fields, 'period');
-    const subject = fieldValue(fields, 'subject');
-    const teacher = fieldValue(fields, 'teacherName');
-    return {
-      selector: `[data-assistant-class="${CSS.escape(cls)}"][data-assistant-section="${CSS.escape(sec)}"][data-assistant-period="${CSS.escape(period)}"]`,
-      caption: phase === 'preview' ? `Class ${cls}-${sec}, Period ${period}` : 'Saving...',
-      typeText: phase === 'done' ? [subject, teacher].filter(Boolean).join(' - ') : undefined,
-    };
+    const get = (k: string) => asText(fields.find((f) => f.key === k)?.value);
+    return `[data-assistant-class="${CSS.escape(get('className'))}"][data-assistant-section="${CSS.escape(get('section'))}"][data-assistant-period="${CSS.escape(get('period'))}"]`;
   }
-  return { selector: 'main h1, h1', caption: phase === 'preview' ? 'Opening the screen...' : 'Done' };
+  return 'main h1, h1';
+}
+
+/** Builds the "start" demo event from an action's preview card. */
+export function buildStartDemo(actionId: string, title: string, fields: Field[]): AssistantDemoEvent {
+  return {
+    kind: 'start',
+    selector: anchorSelector(actionId, fields),
+    title,
+    fields: fields
+      .map((f) => ({ label: f.label ?? f.key, value: asText(f.value) }))
+      .filter((f) => f.value !== ''),
+  };
 }
