@@ -7,7 +7,7 @@ import { Marks } from '../marks/marks.model';
 import { academicYearService } from '../academic-year/academic-year.service';
 import { assertTeacherCanManagePlan } from '../academic-plan/academic-plan.service';
 import { WeakStudentFlag, WeakStudentConfig, DEFAULT_WEAK_CUTOFF_PERCENT, IWeakStudentFlag } from './weak-student.model';
-import { averagePercentages, buildSuggestions, RosterStudent } from './weak-student.util';
+import { averagePercentages, buildSuggestions, groupWeakByStudent, RosterStudent } from './weak-student.util';
 
 export const targetSchema = z.object({
   class:   z.string().min(1),
@@ -119,6 +119,33 @@ export const weakStudentService = {
       { new: true, upsert: true, setDefaultsOnInsert: true },
     );
     return { studentId: saved.studentId, status: saved.status };
+  },
+
+  /** GET /overview — every student currently on any teacher's weak list, school-wide (principal/admin/coordinator; enforced by the route). */
+  async getOverview(ctx: AuthContext) {
+    const academicYear = await academicYearService.getOrSeedCurrent(ctx);
+    const flags = await WeakStudentFlag.find({ schoolId: ctx.schoolId, academicYearId: String(academicYear._id), status: 'weak' })
+      .lean<IWeakStudentFlag[]>();
+    const ids = [...new Set(flags.map((f) => f.studentId))];
+    const students = ids.length === 0 ? [] : await Student.find({
+      _id: { $in: ids }, schoolId: ctx.schoolId, isDeleted: false, admissionStatus: { $in: ['active', 'enrolled'] },
+    }).select('fullName class section rollNumber').lean() as unknown as
+      { _id: unknown; fullName: string; class: string; section: string; rollNumber?: string }[];
+
+    const rows = groupWeakByStudent(
+      flags.map((f) => {
+        const last = f.history[f.history.length - 1];
+        return { studentId: f.studentId, class: f.class, section: f.section, subject: f.subject, markedByName: last?.byName, markedAt: last?.at, percentAtFlag: f.percentAtFlag };
+      }),
+      students.map((s) => ({ studentId: String(s._id), name: s.fullName, class: s.class, section: s.section, rollNumber: s.rollNumber })),
+      classNameKey,
+    );
+    return {
+      cutoffPercent: await getCutoff(ctx.schoolId),
+      totalStudents: rows.length,
+      totalFlags: rows.reduce((n, r) => n + r.subjects.length, 0),
+      students: rows,
+    };
   },
 
   async getCutoff(ctx: AuthContext) {

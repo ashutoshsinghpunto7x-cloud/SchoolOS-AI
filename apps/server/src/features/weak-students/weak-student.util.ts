@@ -40,3 +40,51 @@ export function buildSuggestions(
   }
   return out.sort((a, b) => a.percent - b.percent || a.name.localeCompare(b.name));
 }
+
+export interface OverviewFlag {
+  studentId: string;
+  class: string;      // canonical class key as stored on the flag
+  section: string;
+  subject: string;
+  markedByName?: string;
+  markedAt?: Date;
+  percentAtFlag?: number;
+}
+export interface OverviewStudent {
+  studentId: string;
+  name: string;
+  class: string;      // as written on the student record
+  section: string;
+  rollNumber?: string;
+}
+export interface OverviewRow extends OverviewStudent {
+  subjects: { subject: string; markedByName?: string; markedAt?: Date; percentAtFlag?: number }[];
+}
+
+/** Groups weak flags by student for the principal. A flag only counts while the
+ *  student is still active in the same class and section it was raised for — a
+ *  student who left or moved never shows up as someone else's problem.
+ *  Most subjects first (those need help everywhere), then class, then name. */
+export function groupWeakByStudent(
+  flags: OverviewFlag[],
+  students: OverviewStudent[],
+  classKey: (cls: string) => string,
+): OverviewRow[] {
+  const byId = new Map(students.map((s) => [s.studentId, s]));
+  const rows = new Map<string, OverviewRow>();
+  for (const f of flags) {
+    const st = byId.get(f.studentId);
+    if (!st || classKey(st.class) !== f.class || st.section !== f.section) continue;
+    const row = rows.get(f.studentId) ?? { ...st, subjects: [] };
+    if (!row.subjects.some((x) => x.subject === f.subject)) {
+      row.subjects.push({ subject: f.subject, markedByName: f.markedByName, markedAt: f.markedAt, percentAtFlag: f.percentAtFlag });
+    }
+    rows.set(f.studentId, row);
+  }
+  for (const r of rows.values()) r.subjects.sort((a, b) => a.subject.localeCompare(b.subject));
+  return [...rows.values()].sort((a, b) =>
+    b.subjects.length - a.subjects.length
+    || a.class.localeCompare(b.class, undefined, { numeric: true })
+    || a.section.localeCompare(b.section)
+    || a.name.localeCompare(b.name));
+}

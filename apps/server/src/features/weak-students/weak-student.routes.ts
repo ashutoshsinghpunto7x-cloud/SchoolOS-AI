@@ -18,6 +18,10 @@ const wrap = (fn: (req: Request) => Promise<unknown>, message?: string) =>
 router.get('/', authorize('admin', 'principal', 'teacher', 'academic_coordinator'),
   wrap((req) => weakStudentService.getView(targetSchema.parse(req.query), buildAuthContext(req.user!))));
 
+// School-wide overview: leadership only. Teachers see just their own classes via GET /.
+router.get('/overview', authorize('admin', 'principal', 'academic_coordinator'),
+  wrap((req) => weakStudentService.getOverview(buildAuthContext(req.user!))));
+
 router.put('/status', authorize('admin', 'principal', 'teacher'),
   wrap((req) => weakStudentService.setStatus(setStatusSchema.parse(req.body), buildAuthContext(req.user!)), 'Saved'));
 

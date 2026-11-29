@@ -28,7 +28,30 @@ export interface WeakView {
   suggestions: WeakSuggestionRow[];
 }
 
+export interface WeakOverviewStudent {
+  studentId: string;
+  name: string;
+  class: string;
+  section: string;
+  rollNumber?: string;
+  subjects: { subject: string; markedByName?: string; markedAt?: string; percentAtFlag?: number }[];
+}
+
+export interface WeakOverview {
+  cutoffPercent: number;
+  totalStudents: number;
+  totalFlags: number;
+  students: WeakOverviewStudent[];
+}
+
 export const weakStudentsApi = {
+  getOverview: async (): Promise<WeakOverview> => {
+    try {
+      const res = await apiClient.get<{ data: WeakOverview }>(`${BASE}/overview`);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
   getCutoff: async (): Promise<{ cutoffPercent: number }> => {
     try {
       const res = await apiClient.get<{ data: { cutoffPercent: number } }>(`${BASE}/cutoff`);

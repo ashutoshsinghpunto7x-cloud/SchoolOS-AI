@@ -55,3 +55,35 @@ describe('buildSuggestions', () => {
     expect(buildSuggestions(roster, avg, 30, new Set()).map((x) => x.studentId)).toEqual(['a']);
   });
 });
+
+import { groupWeakByStudent } from './weak-student.util';
+
+describe('groupWeakByStudent', () => {
+  const key = (c: string) => ({ V: '5', VI: '6' } as Record<string, string>)[c] ?? c;
+  const students = [
+    { studentId: 'a', name: 'Aarav', class: '6', section: 'A' },
+    { studentId: 'b', name: 'Bhavya', class: 'VI', section: 'A' },   // Roman spelling on the student record
+    { studentId: 'c', name: 'Chirag', class: '6', section: 'B' },    // moved to B after being flagged in A
+  ];
+  const f = (studentId: string, subject: string, section = 'A', cls = '6') => ({ studentId, class: cls, section, subject });
+
+  it('groups a student\'s subjects together and sorts most-subjects first', () => {
+    const rows = groupWeakByStudent([f('a', 'Maths'), f('b', 'Maths'), f('b', 'Hindi')], students, key);
+    expect(rows.map((r) => r.studentId)).toEqual(['b', 'a']);
+    expect(rows[0].subjects.map((s) => s.subject)).toEqual(['Hindi', 'Maths']);
+  });
+
+  it('matches Roman and digit class spellings', () => {
+    expect(groupWeakByStudent([f('b', 'Maths')], students, key)).toHaveLength(1);
+  });
+
+  it('drops flags for students who moved section or are not active', () => {
+    expect(groupWeakByStudent([f('c', 'Maths', 'A')], students, key)).toHaveLength(0);
+    expect(groupWeakByStudent([f('zzz', 'Maths')], students, key)).toHaveLength(0);
+  });
+
+  it('does not list the same subject twice', () => {
+    const rows = groupWeakByStudent([f('a', 'Maths'), f('a', 'Maths')], students, key);
+    expect(rows[0].subjects).toHaveLength(1);
+  });
+});

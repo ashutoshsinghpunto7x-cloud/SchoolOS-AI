@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Sparkles, Search, ChevronDown, AlertCircle, CalendarDays, BookOpen, Clock } from 'lucide-react';
+import { Users, ArrowLeft, Sparkles, Search, ChevronDown, AlertCircle, CalendarDays, BookOpen, Clock } from 'lucide-react';
 import { usePrincipalPlanOverview, usePlanAlerts } from '../hooks/useAcademicPlan';
 import { sumPeriods } from '../components/PeriodCounts';
 import { PlanAlertList } from '../components/PlanAlertList';
@@ -128,6 +128,10 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
 
         <SyllabusDeadlinesCard canEdit={basePath.startsWith('/principal')} classes={classOptions} subjects={subjects} />
         <WeakCutoffCard canEdit={basePath.startsWith('/principal')} />
+        <button type="button" onClick={() => navigate(basePath.replace('academic-plan', 'weak-students'))}
+          className="mt-4 inline-flex items-center gap-2 h-11 px-4 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm font-semibold text-gray-800 dark:text-white shadow-sm hover:shadow-md">
+          <Users className="w-4 h-4" /> See all weak students
+        </button>
 
         {(alerts?.length ?? 0) > 0 && (
           <div className="mt-5">

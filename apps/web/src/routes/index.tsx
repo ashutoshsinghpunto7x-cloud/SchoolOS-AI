@@ -681,6 +681,10 @@ const WeakStudentsPage = lazyPage(
   () => import('@/features/weak-students/pages/WeakStudentsPage'),
   'WeakStudentsPage',
 );
+const WeakStudentsOverviewPage = lazyPage(
+  () => import('@/features/weak-students/pages/WeakStudentsOverviewPage'),
+  'WeakStudentsOverviewPage',
+);
 const AcademicPlanDashboardPage = lazyPage(
   () => import('@/features/academic-plan/pages/AcademicPlanDashboardPage'),
   'AcademicPlanDashboardPage',
@@ -1180,6 +1184,7 @@ export const router = createBrowserRouter([
                   { path: 'principal/teachers', element: <PrincipalTeacherDirectoryPage /> },
                   { path: 'principal/planner/*', element: <Navigate to="/principal/academic-plan" replace /> },
                   { path: 'principal/academic-plan', element: <PrincipalAcademicPlanPage /> },
+                  { path: 'principal/weak-students', element: <WeakStudentsOverviewPage backPath="/principal/academic-plan" /> },
                   { path: 'principal/academic-plan/teacher/:teacherId', element: <PrincipalAcademicPlanTeacherPage /> },
                   { path: 'principal/academic-plan/:teacherId/:cls/:section/:subject', element: <PrincipalAcademicPlanDetailPage /> },
                   { path: 'principal/question-bank-overview', element: <PrincipalQuestionBankOverviewPage /> },
@@ -1347,6 +1352,7 @@ export const router = createBrowserRouter([
                   { path: 'coordinator', element: <CoordinatorDashboardPage /> },
                   { path: 'coordinator/calendar', element: <CoordinatorCalendarPage /> },
                   { path: 'coordinator/syllabus', element: <CoordinatorSyllabusPage /> },
+                  { path: 'coordinator/weak-students', element: <WeakStudentsOverviewPage backPath="/coordinator/academic-plan" /> },
                   { path: 'coordinator/academic-plan', element: <PrincipalAcademicPlanPage basePath="/coordinator/academic-plan" homePath="/coordinator" /> },
                   { path: 'coordinator/academic-plan/teacher/:teacherId', element: <PrincipalAcademicPlanTeacherPage basePath="/coordinator/academic-plan" /> },
                   { path: 'coordinator/academic-plan/:teacherId/:cls/:section/:subject', element: <PrincipalAcademicPlanDetailPage /> },
