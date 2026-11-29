@@ -55,6 +55,29 @@ export const AssistantCursorOverlay = () => {
   const skipRef = useRef(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const clearTimer = useRef<number | undefined>(undefined);
+  const anchorEl = useRef<HTMLElement | null>(null);
+  const anchored = !!stage?.anchor;
+
+  // Keep the highlight glued to the element if the page scrolls/resizes while we wait for approval.
+  useEffect(() => {
+    if (!anchored) return;
+    let raf = 0;
+    const tick = () => {
+      const el = anchorEl.current;
+      if (el && el.isConnected) {
+        const r = toRect(el.getBoundingClientRect());
+        setStage((s) => {
+          if (!s?.anchor) return s;
+          const a = s.anchor;
+          if (Math.abs(a.left - r.left) < 0.5 && Math.abs(a.top - r.top) < 0.5 && Math.abs(a.width - r.width) < 0.5) return s;
+          return { ...s, anchor: r, panel: placePanel(r, s.rows.length) };
+        });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [anchored]);
 
   useEffect(() => {
     const finishRows = () =>
@@ -79,8 +102,16 @@ export const AssistantCursorOverlay = () => {
       if (!el) { setStage(null); return; }
 
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: reduced ? 'auto' : 'smooth' });
-      await sleep(650 * speed);
+      // Wait for the (smooth) scroll to actually stop before measuring, or the highlight lands on the wrong cell.
+      let lastTop = Number.NaN, still = 0;
+      for (let t = 0; t < 40 && still < 3; t++) {
+        await sleep(80);
+        const top = el.getBoundingClientRect().top;
+        still = top === lastTop ? still + 1 : 0;
+        lastTop = top;
+      }
       if (!alive()) return;
+      anchorEl.current = el;
 
       const rect = toRect(el.getBoundingClientRect());
       const panel = placePanel(rect, ev.fields.length);
