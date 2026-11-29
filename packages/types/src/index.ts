@@ -5990,3 +5990,127 @@ export interface AdminOverviewData {
   };
   alerts: PrincipalAlert[];
 }
+
+// ── Personality Evaluation (bi-monthly, class-teacher rated, parent-visible) ──
+
+export const PERSONALITY_DOMAINS = ['Learning', 'Social', 'Emotional', 'Character', 'Leadership'] as const;
+export type PersonalityDomain = (typeof PERSONALITY_DOMAINS)[number];
+
+export interface PersonalityQuestion {
+  id: string;
+  domain: PersonalityDomain;
+  /** `{n}` is replaced with the student's first name. */
+  text: string;
+  core: boolean;
+}
+
+/** Asked every cycle so growth can be tracked. */
+export const PERSONALITY_CORE_QUESTIONS: PersonalityQuestion[] = [
+  { id: 'F1', domain: 'Learning',  core: true, text: 'How actively does {n} take part in class discussions and activities?' },
+  { id: 'F2', domain: 'Social',    core: true, text: 'How respectful is {n} towards teachers and classmates?' },
+  { id: 'F3', domain: 'Emotional', core: true, text: 'How well does {n} manage frustration, stress or disappointment?' },
+  { id: 'F4', domain: 'Character', core: true, text: 'How responsible is {n} about homework, belongings and rules?' },
+  { id: 'F5', domain: 'Social',    core: true, text: 'How well does {n} cooperate and contribute in group work?' },
+];
+
+/** Pool the 5 rotating questions of each cycle are drawn from. */
+export const PERSONALITY_ROTATING_POOL: PersonalityQuestion[] = [
+  { id: 'R1',  domain: 'Leadership', core: false, text: 'How often does {n} take initiative or lead without being asked?' },
+  { id: 'R2',  domain: 'Learning',   core: false, text: 'How creative and original is {n} in ideas and problem-solving?' },
+  { id: 'R3',  domain: 'Character',  core: false, text: 'How honest and trustworthy is {n} in everyday situations?' },
+  { id: 'R4',  domain: 'Learning',   core: false, text: 'How curious is {n}: asks questions, explores beyond the syllabus?' },
+  { id: 'R5',  domain: 'Emotional',  core: false, text: "How much empathy does {n} show towards others' feelings?" },
+  { id: 'R6',  domain: 'Emotional',  core: false, text: 'How well does {n} bounce back after a failure or a bad result?' },
+  { id: 'R7',  domain: 'Character',  core: false, text: 'How well does {n} manage time and finish tasks on schedule?' },
+  { id: 'R8',  domain: 'Leadership', core: false, text: 'How confidently does {n} speak up in front of the class?' },
+  { id: 'R9',  domain: 'Social',     core: false, text: 'How often does {n} help classmates without being asked?' },
+  { id: 'R10', domain: 'Learning',   core: false, text: 'How well can {n} stay focused and avoid distractions?' },
+];
+
+const PERSONALITY_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Cycle key is `YYYY-N`, N = 1..6 (Jan–Feb = 1 … Nov–Dec = 6). */
+export function personalityCycleKeyForDate(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${Math.floor(d.getMonth() / 2) + 1}`;
+}
+
+export function parsePersonalityCycleKey(key: string): { year: number; n: number } | null {
+  const m = /^(\d{4})-([1-6])$/.exec(key);
+  return m ? { year: Number(m[1]), n: Number(m[2]) } : null;
+}
+
+export function personalityCycleLabel(key: string, withYear = false): string {
+  const p = parsePersonalityCycleKey(key);
+  if (!p) return key;
+  const a = PERSONALITY_MONTH_NAMES[(p.n - 1) * 2];
+  const b = PERSONALITY_MONTH_NAMES[(p.n - 1) * 2 + 1];
+  return `${a}–${b}${withYear ? ` ${p.year}` : ''}`;
+}
+
+/** Previous cycle key (rolls back across year boundary). */
+export function previousPersonalityCycleKey(key: string): string | null {
+  const p = parsePersonalityCycleKey(key);
+  if (!p) return null;
+  return p.n === 1 ? `${p.year - 1}-6` : `${p.year}-${p.n - 1}`;
+}
+
+/** The 10 questions for a cycle: 5 core + 5 rotating (windows of the pool overlap, so some repeat). */
+export function personalityQuestionsForCycle(key: string): PersonalityQuestion[] {
+  const p = parsePersonalityCycleKey(key);
+  const n = p ? p.n : 1;
+  const start = ((n - 1) * 3) % PERSONALITY_ROTATING_POOL.length;
+  const rotating = Array.from({ length: 5 }, (_, i) => PERSONALITY_ROTATING_POOL[(start + i) % PERSONALITY_ROTATING_POOL.length]);
+  return [...PERSONALITY_CORE_QUESTIONS, ...rotating];
+}
+
+export interface PersonalityScore {
+  questionId: string;
+  score: number; // 1..10
+}
+
+export interface PersonalityEvaluation {
+  _id: string;
+  studentId: string;
+  class: string;
+  section: string;
+  cycleKey: string;
+  scores: PersonalityScore[];
+  /** Teacher's private observation — never sent to parents. */
+  note?: string;
+  status: 'draft' | 'submitted';
+  evaluatedByName: string;
+  submittedAt?: string;
+  updatedAt: string;
+}
+
+export interface SavePersonalityEvaluationPayload {
+  scores: PersonalityScore[];
+  note?: string;
+  submit: boolean;
+}
+
+export interface PersonalityRosterEntry {
+  studentId: string;
+  fullName: string;
+  rollNumber?: string;
+  photoUrl?: string;
+  evaluation: PersonalityEvaluation | null;
+}
+
+export interface PersonalityClassBundle {
+  cycleKey: string;
+  cycleLabel: string;
+  roster: PersonalityRosterEntry[];
+}
+
+/** What a parent sees: submitted cycles only, no teacher note. Newest first. */
+export interface ParentPersonalityCycle {
+  cycleKey: string;
+  scores: PersonalityScore[];
+  submittedAt?: string;
+}
+
+export interface ParentPersonalityBundle {
+  childId: string;
+  cycles: ParentPersonalityCycle[];
+}

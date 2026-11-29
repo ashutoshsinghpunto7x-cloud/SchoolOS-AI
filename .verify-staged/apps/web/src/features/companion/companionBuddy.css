@@ -1,0 +1,227 @@
+/* Static Siri-inspired luminous orb launcher — see CompanionBuddy.tsx.
+   Pinned at one fixed bottom-right position; two silky horizontal Siri-style
+   sine waves glide across the glass sphere and morph into a cross (×) when open. */
+
+:root {
+  --siri-in-oklab: ;
+  --siri-in-oklch: ;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --siri-in-oklab: in oklab;
+    --siri-in-oklch: in oklch;
+  }
+}
+
+.siri-orb-btn {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--siri-bottom, 24px) + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 640px) {
+  .siri-orb-btn {
+    right: 24px;
+  }
+}
+
+.siri-orb-btn:hover {
+  transform: scale(1.05);
+}
+
+.siri-orb-btn:active {
+  transform: scale(0.96);
+}
+
+.siri-orb-btn:focus-visible {
+  outline: 2.5px solid #1B2A4E;
+  outline-offset: 3px;
+}
+
+.dark .siri-orb-btn:focus-visible {
+  outline-color: #93C5FD;
+}
+
+/* Soft outer halo */
+.siri-orb-halo {
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg var(--siri-in-oklch),
+    rgba(56, 189, 248, 0.45),
+    rgba(129, 140, 248, 0.45),
+    rgba(244, 114, 182, 0.4),
+    rgba(245, 179, 50, 0.4),
+    rgba(56, 189, 248, 0.45)
+  );
+  filter: blur(7px);
+  opacity: 0.7;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.siri-orb-btn:hover .siri-orb-halo,
+.siri-orb-btn.is-open .siri-orb-halo,
+.siri-orb-btn.is-thinking .siri-orb-halo {
+  opacity: 1;
+}
+
+/* Main clipped glass sphere */
+.siri-orb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(circle at 50% 42% var(--siri-in-oklab), #1F3568 0%, #111C3D 65%, #090F24 100%);
+  box-shadow:
+    0 8px 24px rgba(27, 42, 78, 0.34),
+    0 2px 6px rgba(15, 23, 42, 0.18),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+}
+
+/* Mini non-interactive Siri badge used inside minimalist assistant headers */
+.siri-mini-orb {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  overflow: hidden;
+  isolation: isolate;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 50% 42% var(--siri-in-oklab), #1F3568 0%, #111C3D 68%, #090F24 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 1px 3px rgba(27, 42, 78, 0.22);
+}
+
+/* Soft ambient glow behind the Siri waves */
+.siri-wave-a {
+  position: absolute;
+  inset: -15%;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(circle at 32% 48% var(--siri-in-oklab), rgba(56, 189, 248, 0.35) 0%, transparent 55%),
+    radial-gradient(circle at 68% 52% var(--siri-in-oklab), rgba(244, 114, 182, 0.32) 0%, transparent 55%);
+  filter: blur(6px);
+  opacity: 0.85;
+}
+
+.siri-mini-orb .siri-wave-a {
+  filter: blur(2.5px);
+}
+
+/* ── 2 Horizontal Siri Sine Waves → Cross (×) ──────────────────────────── */
+.siri-lines-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.siri-wave-track {
+  transform-box: view-box;
+  transform-origin: 26px 26px;
+  transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Seamless horizontal phase-glide for Siri sine waves (repeats every 52px) */
+.siri-wave-slide-1 {
+  animation: siri-flow-1 3.4s linear infinite;
+}
+
+.siri-wave-slide-2 {
+  animation: siri-flow-2 4.6s linear infinite;
+}
+
+.siri-orb-btn.is-thinking .siri-wave-slide-1 {
+  animation-duration: 1.4s;
+}
+.siri-orb-btn.is-thinking .siri-wave-slide-2 {
+  animation-duration: 1.9s;
+}
+
+/* Fade out waves cleanly when open and reveal the crisp cross (×) */
+.siri-orb-btn.is-open .siri-wave-track {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.siri-cross-group {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 26px 26px;
+  transform: scale(0.55) rotate(-45deg);
+  transition: opacity 220ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.siri-orb-btn.is-open .siri-cross-group {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* Crisp glass lens specular highlight */
+.siri-gloss {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    165deg var(--siri-in-oklab),
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.05) 34%,
+    transparent 52%
+  );
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.42),
+    inset 0 -2px 5px rgba(9, 15, 36, 0.55);
+}
+
+@keyframes siri-flow-1 {
+  0% {
+    transform: translateX(0px);
+  }
+  100% {
+    transform: translateX(-52px);
+  }
+}
+
+@keyframes siri-flow-2 {
+  0% {
+    transform: translateX(-52px);
+  }
+  100% {
+    transform: translateX(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siri-orb-btn,
+  .siri-wave-track,
+  .siri-cross-group {
+    transition: none;
+  }
+  .siri-wave-slide-1,
+  .siri-wave-slide-2 {
+    animation: none;
+  }
+}

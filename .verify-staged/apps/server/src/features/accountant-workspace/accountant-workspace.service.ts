@@ -1,0 +1,387 @@
+import { feeRepository } from '../fees/fee.repository';
+import { feePaymentRepository } from '../fees/fee.payment.repository';
+import { feeService } from '../fees/fee.service';
+import { salaryRepository } from '../salary/salary.repository';
+import { expenseRepository } from '../expenses/expense.repository';
+import { vendorRepository } from '../vendors/vendor.repository';
+import { vendorBillRepository } from '../vendors/vendor.bill.repository';
+import { vendorPaymentRepository } from '../vendors/vendor.payment.repository';
+import type { PaymentMode } from '../fees/fee.model';
+import { teacherRepository } from '../teachers/teacher.repository';
+import { classTeacherRepository } from '../classes/class-teacher.repository';
+import { studentRepository } from '../students/student.repository';
+import { automationService } from '../automation/automation.service';
+import { notificationService } from '../notifications/notification.service';
+import { auditService } from '../audit/audit.service';
+import { AuditLog } from '../audit/audit.model';
+import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
+import { AuthContext } from '../../lib/auth-context';
+import {
+  sendDefaultersToTeacherSchema,
+  sendReceiptEmailSchema,
+  classFeeSummaryParamsSchema,
+} from './accountant-workspace.validation';
+import type {
+  AccountantDashboardData,
+  RecentFeeCollection,
+  FeeDefaulter,
+  AccountingActivityEntry,
+  ClassDefaulterGroup,
+  ClassFeeSummary,
+  ClassFeeStudentRow,
+  CashBankSplit,
+  VendorBill,
+} from '@schoolos/types';
+import type { IFeeRecord } from '../fees/fee.model';
+
+const ACCOUNTING_ACTIONS = [
+  'fee.payment_recorded', 'fee.created', 'fee.updated',
+  'salary.created', 'salary.paid', 'salary.bulk_paid', 'salary.updated',
+  'expense.created', 'expense.approved', 'expense.updated',
+  'vendor.created', 'vendor_bill.created', 'vendor_payment.recorded',
+] as const;
+
+const ACTIVITY_DESCRIPTIONS: Record<string, (details: Record<string, unknown>) => string> = {
+  'fee.payment_recorded': (d) => `Collected ₹${d.amount} fee payment`,
+  'fee.created':          (d) => `Assigned new fee (₹${d.totalAmount})`,
+  'fee.updated':          () => 'Updated a fee record',
+  'salary.created':       (d) => `Added salary record for ${d.employeeName}`,
+  'salary.paid':          (d) => `Paid salary to ${d.employeeName} (₹${d.amount})`,
+  'salary.bulk_paid':     (d) => `Paid salary to ${d.count} employees in bulk`,
+  'salary.updated':       () => 'Updated a salary record',
+  'expense.created':      (d) => `Recorded expense: ${d.title} (₹${d.amount})`,
+  'expense.approved':     () => 'Approved an expense',
+  'expense.updated':      () => 'Updated an expense',
+  'vendor.created':          (d) => `Added vendor: ${d.name}`,
+  'vendor_bill.created':     (d) => `Recorded bill from ${d.vendorName} (₹${d.amount})`,
+  'vendor_payment.recorded': (d) => `Paid vendor (₹${d.amount})`,
+};
+
+/** Reshapes a raw per-mode record (keyed by PaymentMode) into the dashboard's named
+ *  CashBankSplit shape, with a total across all modes. */
+function toCashBankSplit(byMode: Record<PaymentMode, number>): CashBankSplit {
+  const cash = byMode.cash;
+  const online = byMode.online;
+  const bankTransfer = byMode.bank_transfer;
+  const cheque = byMode.cheque;
+  const demandDraft = byMode.demand_draft;
+  return { cash, online, bankTransfer, cheque, demandDraft, total: cash + online + bankTransfer + cheque + demandDraft };
+}
+
+/** Adds two per-mode records together, mode by mode. */
+function addModeSplits(a: Record<PaymentMode, number>, b: Record<PaymentMode, number>): Record<PaymentMode, number> {
+  return {
+    cash: a.cash + b.cash,
+    upi: a.upi + b.upi,
+    sse_upi: a.sse_upi + b.sse_upi,
+    online: a.online + b.online,
+    sse_online: a.sse_online + b.sse_online,
+    challan: a.challan + b.challan,
+    cheque: a.cheque + b.cheque,
+    bank_transfer: a.bank_transfer + b.bank_transfer,
+    demand_draft: a.demand_draft + b.demand_draft,
+    card: a.card + b.card,
+  };
+}
+
+/** Nets a per-mode "in" record against a per-mode "out" record, mode by mode — the
+ *  dashboard's "Today's Position" split. */
+function netModeSplit(inSplit: CashBankSplit, outSplit: CashBankSplit): CashBankSplit {
+  const cash = inSplit.cash - outSplit.cash;
+  const online = inSplit.online - outSplit.online;
+  const bankTransfer = inSplit.bankTransfer - outSplit.bankTransfer;
+  const cheque = inSplit.cheque - outSplit.cheque;
+  const demandDraft = inSplit.demandDraft - outSplit.demandDraft;
+  return { cash, online, bankTransfer, cheque, demandDraft, total: cash + online + bankTransfer + cheque + demandDraft };
+}
+
+function startOfDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function daysBetween(a: Date, b: Date): number {
+  return Math.max(0, Math.floor((a.getTime() - b.getTime()) / 86_400_000));
+}
+
+function toFeeDefaulter(rec: IFeeRecord, today: Date): FeeDefaulter {
+  return {
+    feeRecordId: String((rec as unknown as { _id: { toString(): string } })._id),
+    studentId:   rec.studentId,
+    studentName: rec.studentName,
+    class:       rec.class,
+    section:     rec.section,
+    feeHead:     rec.feeHead,
+    description: rec.description,
+    balance:     rec.balance,
+    dueDate:     rec.dueDate.toISOString(),
+    daysOverdue: daysBetween(today, startOfDay(rec.dueDate)),
+  };
+}
+
+export const accountantWorkspaceService = {
+  async getDashboard(ctx: AuthContext): Promise<AccountantDashboardData> {
+    await feeService.ensureOverdueMarked();
+    const now = new Date();
+    const today = startOfDay(now);
+    const tomorrow = new Date(today.getTime() + 86_400_000);
+
+    const [
+      feesCollectedToday,
+      feeSummary,
+      salarySummary,
+      expenseSummary,
+      recentCollectionsRaw,
+      outstanding,
+      recentAuditLogs,
+      vendorOutstandingTotal,
+      overdueVendorBillsRaw,
+      feeModeSplitToday,
+      expenseModeSplitToday,
+      vendorModeSplitToday,
+    ] = await Promise.all([
+      feePaymentRepository.getTotalCollectedBetween(ctx.schoolId, today, tomorrow),
+      // Dashboard-only: "Pending Fees" should only count fees whose due date has
+      // actually arrived — a tuition fee due next month doesn't belong in today's
+      // pending total. Every other fee summary in the app (Reports, Fee
+      // Structure, the general Fee Summary endpoint) keeps counting all fees
+      // regardless of due date.
+      feeRepository.getSummary(ctx.schoolId, { dueOnOrBefore: today }),
+      salaryRepository.getSummary(ctx.schoolId),
+      // Scoped to today (was previously an unbounded all-time total — a bug).
+      expenseRepository.getSummary(ctx.schoolId, { dateFrom: today.toISOString(), dateTo: tomorrow.toISOString() }),
+      feePaymentRepository.getRecentWithStudent(ctx.schoolId, 8),
+      feeRepository.findOutstanding(ctx.schoolId, { page: 1, limit: 8 }),
+      AuditLog.find({ schoolId: ctx.schoolId, action: { $in: ACCOUNTING_ACTIONS } })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+      vendorRepository.getOutstandingTotal(ctx.schoolId),
+      vendorBillRepository.getOverdue(ctx.schoolId, today),
+      feePaymentRepository.getModeSplitBetween(ctx.schoolId, today, tomorrow),
+      expenseRepository.getModeSplitBetween(ctx.schoolId, today, tomorrow),
+      vendorPaymentRepository.getModeSplitBetween(ctx.schoolId, today, tomorrow),
+    ]);
+
+    const recentCollections: RecentFeeCollection[] = recentCollectionsRaw.map((r) => ({
+      feeRecordId: r.feeRecordId,
+      paymentId:   r.paymentId,
+      studentName: r.studentName,
+      class:       r.class,
+      section:     r.section,
+      amount:      r.amount,
+      paymentMode: r.paymentMode,
+      paymentDate: r.paymentDate.toISOString(),
+      createdAt:   r.createdAt.toISOString(),
+    }));
+
+    const defaulters: FeeDefaulter[] = outstanding.records.map((rec) => toFeeDefaulter(rec, today));
+
+    const recentActivity: AccountingActivityEntry[] = recentAuditLogs.map((log) => {
+      const describe = ACTIVITY_DESCRIPTIONS[log.action] ?? (() => log.action);
+      return {
+        _id:         String((log as unknown as { _id: { toString(): string } })._id),
+        action:      log.action,
+        description: describe((log.details ?? {}) as Record<string, unknown>),
+        amount:      (log.details as Record<string, unknown> | undefined)?.amount as number | undefined,
+        performedBy: log.userDisplayName,
+        createdAt:   (log.createdAt as Date).toISOString(),
+      };
+    });
+
+    const overdueVendorBills = overdueVendorBillsRaw as unknown as VendorBill[];
+    const todayCollected = toCashBankSplit(feeModeSplitToday);
+    const todayPaidOut = toCashBankSplit(addModeSplits(expenseModeSplitToday, vendorModeSplitToday));
+    const todayCashBankSplit = netModeSplit(todayCollected, todayPaidOut);
+
+    return {
+      feesCollectedToday,
+      feeSummary,
+      salarySummary,
+      expenseSummary,
+      recentCollections,
+      defaulters,
+      recentActivity,
+      vendorOutstandingTotal,
+      overdueVendorBills,
+      todayCashBankSplit,
+      todayCollected,
+      todayPaidOut,
+      generatedAt: now.toISOString(),
+    };
+  },
+
+  /** Fee defaulters grouped by class-section — up to 1000 outstanding records, grouped in memory. */
+  async getGroupedDefaulters(ctx: AuthContext): Promise<ClassDefaulterGroup[]> {
+    await feeService.ensureOverdueMarked();
+    const today = startOfDay(new Date());
+    const outstanding = await feeRepository.findOutstanding(ctx.schoolId, { page: 1, limit: 1000 });
+
+    const groups = new Map<string, ClassDefaulterGroup>();
+    for (const rec of outstanding.records) {
+      const key = `${rec.class}||${rec.section}`;
+      const defaulter = toFeeDefaulter(rec, today);
+      const existing = groups.get(key);
+      if (existing) {
+        existing.students.push(defaulter);
+        existing.totalBalance += defaulter.balance;
+      } else {
+        groups.set(key, {
+          class: rec.class,
+          section: rec.section,
+          totalBalance: defaulter.balance,
+          students: [defaulter],
+        });
+      }
+    }
+
+    const groupList = Array.from(groups.values());
+    const assignments = await classTeacherRepository.findAll(ctx.schoolId);
+    const assignmentMap = new Map(assignments.map((a) => [`${a.class}||${a.section}`, a]));
+    for (const group of groupList) {
+      const assignment = assignmentMap.get(`${group.class}||${group.section}`);
+      if (assignment) {
+        group.classTeacherId = assignment.teacherId;
+        group.classTeacherName = assignment.teacherName;
+      }
+    }
+
+    return groupList.sort((a, b) =>
+      `${a.class}${a.section}`.localeCompare(`${b.class}${b.section}`, undefined, { numeric: true }),
+    );
+  },
+
+  /** Emails a class's fee defaulters list to a teacher via the existing automation/EMAIL channel. */
+  async sendDefaultersToTeacher(rawInput: unknown, ctx: AuthContext): Promise<void> {
+    const input = sendDefaultersToTeacherSchema.parse(rawInput);
+
+    const teacher = await teacherRepository.findById(input.teacherId, ctx.schoolId);
+    if (!teacher) throw new NotFoundError('Teacher');
+    if (!teacher.email) throw new ValidationError('This teacher has no email on file. Add one from Teacher Management first.');
+
+    const today = startOfDay(new Date());
+    const outstanding = await feeRepository.findOutstanding(ctx.schoolId, {
+      class: input.class, section: input.section, page: 1, limit: 500,
+    });
+    if (!outstanding.records.length) {
+      throw new ValidationError(`No pending fees found for Class ${input.class}-${input.section}.`);
+    }
+
+    const students = outstanding.records.map((rec) => toFeeDefaulter(rec, today));
+    const totalBalance = students.reduce((sum, s) => sum + s.balance, 0);
+
+    await automationService.dispatch({
+      type: 'EMAIL',
+      payload: {
+        to: teacher.email,
+        subject: `Fee Defaulters — Class ${input.class}-${input.section}`,
+        studentCount: students.length,
+        totalBalance,
+        students: students.map((s) => ({
+          name: s.studentName, balance: s.balance, dueDate: s.dueDate, daysOverdue: s.daysOverdue,
+        })),
+        triggeredByName: ctx.displayName,
+      },
+      referenceType: 'custom',
+      triggeredBy: ctx.userId,
+      schoolId: ctx.schoolId,
+    });
+
+    // Also deliver as an in-app notification if the teacher has a linked login account.
+    await notificationService.sendToTeachers(
+      {
+        teacherIds: [input.teacherId],
+        type: 'defaulters_list',
+        title: `Fee Defaulters — Class ${input.class}-${input.section}`,
+        body: `${students.length} student${students.length === 1 ? '' : 's'} with a combined outstanding balance of ₹${totalBalance.toLocaleString('en-IN')}.`,
+        payload: { class: input.class, section: input.section, students },
+      },
+      ctx,
+    );
+
+    auditService.log({
+      userId: ctx.userId, userDisplayName: ctx.displayName,
+      action: 'fee.defaulters_emailed', resource: 'fees', resourceId: `${input.class}-${input.section}`,
+      details: { teacherId: input.teacherId, teacherEmail: teacher.email, studentCount: students.length, totalBalance },
+      ip: ctx.ip, schoolId: ctx.schoolId,
+    });
+  },
+
+  /** Emails a payment receipt via the existing automation/EMAIL channel. */
+  async sendReceiptEmail(rawInput: unknown, ctx: AuthContext): Promise<void> {
+    const input = sendReceiptEmailSchema.parse(rawInput);
+
+    await automationService.dispatch({
+      type: 'EMAIL',
+      payload: {
+        to: input.toEmail,
+        subject: `Fee Receipt — ${input.studentName}`,
+        studentName: input.studentName,
+        class: input.class,
+        section: input.section,
+        feeDescription: input.feeDescription,
+        amount: input.amount,
+        paymentDate: input.paymentDate,
+        triggeredByName: ctx.displayName,
+      },
+      referenceType: 'custom',
+      triggeredBy: ctx.userId,
+      schoolId: ctx.schoolId,
+    });
+
+    auditService.log({
+      userId: ctx.userId, userDisplayName: ctx.displayName,
+      action: 'fee.receipt_emailed', resource: 'fees', resourceId: input.toEmail,
+      details: { studentName: input.studentName, amount: input.amount },
+      ip: ctx.ip, schoolId: ctx.schoolId,
+    });
+  },
+
+  /** Every student in a class+section, roll-number ordered, with their overall fee
+   * balance across every fee head — the "Browse by Class" view on Fee Records. */
+  async getClassFeeSummary(rawParams: unknown, ctx: AuthContext): Promise<ClassFeeSummary> {
+    const { class: klass, section } = classFeeSummaryParamsSchema.parse(rawParams);
+
+    const [{ students }, feeRecords] = await Promise.all([
+      studentRepository.findAll(ctx.schoolId, { class: klass, section, status: 'active', limit: 500 }),
+      feeRepository.findByClassSection(ctx.schoolId, klass, section),
+    ]);
+
+    const byStudent = new Map<string, { totalCharged: number; totalPaid: number; balance: number }>();
+    for (const rec of feeRecords) {
+      const agg = byStudent.get(rec.studentId) ?? { totalCharged: 0, totalPaid: 0, balance: 0 };
+      agg.totalCharged += rec.totalAmount + rec.fineAmount;
+      agg.totalPaid += rec.paidAmount;
+      agg.balance += rec.balance;
+      byStudent.set(rec.studentId, agg);
+    }
+
+    const rows: ClassFeeStudentRow[] = students.map((s) => {
+      const id = String((s as unknown as { _id: { toString(): string } })._id);
+      const agg = byStudent.get(id);
+      return {
+        studentId: id,
+        fullName: s.fullName,
+        admissionNumber: s.admissionNumber,
+        rollNumber: s.rollNumber,
+        totalCharged: agg?.totalCharged ?? 0,
+        totalPaid: agg?.totalPaid ?? 0,
+        balance: agg?.balance ?? 0,
+        status: !agg ? 'no_records' : agg.balance > 0.01 ? 'due' : 'paid',
+      };
+    });
+
+    rows.sort((a, b) => {
+      const an = parseInt(a.rollNumber ?? '', 10);
+      const bn = parseInt(b.rollNumber ?? '', 10);
+      if (!Number.isNaN(an) && !Number.isNaN(bn)) return an - bn;
+      if (!Number.isNaN(an)) return -1;
+      if (!Number.isNaN(bn)) return 1;
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return { class: klass, section, students: rows };
+  },
+
+};
