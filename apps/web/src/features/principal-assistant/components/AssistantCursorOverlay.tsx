@@ -21,11 +21,50 @@ const PANEL_W = 270;
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 const toRect = (r: DOMRect): Rect => ({ left: r.left, top: r.top, width: r.width, height: r.height });
 
+/** Finds the on-screen card that mentions `text` (e.g. a teacher's name): the smallest element containing it,
+ *  widened up to its bordered/rounded container so the highlight wraps the whole card. */
+function findCardByText(text: string): HTMLElement | null {
+  const needle = text.trim().toLowerCase();
+  if (needle.length < 2) return null;
+  const root = document.querySelector('main') ?? document.body;
+  let best: HTMLElement | null = null;
+  for (const el of root.querySelectorAll<HTMLElement>('*')) {
+    if (el.children.length > 0 && !Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.toLowerCase().includes(needle))) continue;
+    if (!el.textContent?.toLowerCase().includes(needle)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    best = el;
+    break;
+  }
+  if (!best) return null;
+  let card: HTMLElement = best;
+  for (let i = 0, cur: HTMLElement | null = best.parentElement; cur && cur !== root && i < 6; i++, cur = cur.parentElement) {
+    const cs = getComputedStyle(cur);
+    const box = cur.getBoundingClientRect();
+    if (box.height > window.innerHeight * 0.7) break;
+    card = cur;
+    if (parseFloat(cs.borderTopWidth) > 0 && parseFloat(cs.borderTopLeftRadius) >= 8) break;
+  }
+  return card;
+}
+
+/** Resolves one selector: a CSS selector, or "text:<words>" to find a card by its text. */
+function resolveOne(sel: string): HTMLElement | null {
+  if (sel.startsWith('text:')) return findCardByText(sel.slice(5));
+  try { return document.querySelector<HTMLElement>(sel); } catch { return null; }
+}
+
+/** `selector` may list alternatives separated by " ||| ": the first is waited for (the screen may still be
+ *  loading); after a few seconds the later ones are accepted too, so we still point somewhere sensible. */
 async function waitForElement(selector: string, timeoutMs = 40000): Promise<HTMLElement | null> {
+  const alts = selector.split(' ||| ').map((x) => x.trim()).filter(Boolean);
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const el = document.querySelector<HTMLElement>(selector);
-    if (el) return el;
+    const usable = Date.now() - start < 6000 ? alts.slice(0, 1) : alts;
+    for (const alt of usable) {
+      const el = resolveOne(alt);
+      if (el) return el;
+    }
     await sleep(150);
   }
   return null;

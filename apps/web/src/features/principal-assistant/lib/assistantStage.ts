@@ -37,15 +37,31 @@ export const ACTION_SCREEN: Record<string, string> = {
 };
 
 type Field = { key: string; label?: string; value: unknown };
+const clip = (v: string, n = 56): string => (v.length > n ? `${v.slice(0, n - 1)}…` : v);
 const asText = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : String(v ?? '')).trim();
 
-/** The element the cursor should walk to for an action. Falls back to the page heading. */
+/** Which field's value names the thing on screen to point at (a person, an event...), per action. */
+const TEXT_ANCHOR_KEY: Record<string, string> = {
+  REVIEW_LEAVE_REQUEST: 'teacherName',
+  MARK_TEACHER_ABSENT: 'teacherName',
+  REVIEW_CANDIDATE: 'candidateName',
+  EDIT_EVENT: 'titleQuery',
+  MARK_STUDENT_EXCUSED: 'studentName',
+  REVIEW_STUDENT_CHANGE_REQUEST: 'query',
+  REVIEW_MOCK_TEST: 'query',
+  REVIEW_EXPENSE: 'query',
+  REVIEW_PURCHASE_REQUEST: 'query',
+};
+
+/** The element the cursor should walk to for an action: the exact cell/card when we can find it, else the page heading. */
 function anchorSelector(actionId: string, fields: Field[]): string {
+  const get = (k: string) => asText(fields.find((f) => f.key === k)?.value);
   if (actionId === 'SET_TIMETABLE_PERIOD') {
-    const get = (k: string) => asText(fields.find((f) => f.key === k)?.value);
     return `[data-assistant-class="${CSS.escape(get('className'))}"][data-assistant-section="${CSS.escape(get('section'))}"][data-assistant-period="${CSS.escape(get('period'))}"]`;
   }
-  return 'main h1, h1';
+  const textKey = TEXT_ANCHOR_KEY[actionId];
+  const text = textKey ? get(textKey) : '';
+  return text ? `text:${text} ||| main h1, h1` : 'main h1, h1';
 }
 
 /** Builds the "start" demo event from an action's preview card. */
@@ -55,7 +71,7 @@ export function buildStartDemo(actionId: string, title: string, fields: Field[])
     selector: anchorSelector(actionId, fields),
     title,
     fields: fields
-      .map((f) => ({ label: f.label ?? f.key, value: asText(f.value) }))
+      .map((f) => ({ label: f.label ?? f.key, value: clip(asText(f.value)) }))
       .filter((f) => f.value !== ''),
   };
 }
