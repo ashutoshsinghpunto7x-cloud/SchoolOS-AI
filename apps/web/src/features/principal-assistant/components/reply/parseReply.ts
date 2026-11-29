@@ -30,7 +30,7 @@ export interface ParsedReply {
 const BULLET = /^\s*(?:[-•*●▪]|\d{1,2}[.)])\s+(.+)$/;
 const ALL_CAPS_HEADING = /^[A-Z][A-Z0-9 &/'’-]{2,}:?$/;
 /** "Name (meta) — value", "Name: value", "Name - value". Name stays short so full sentences never match. */
-const ROW = /^(.{1,48}?)\s*(?:\(([^)]{1,40})\))?\s*(?:[:—–]|\s-\s)\s*(.+)$/;
+const ROW = /^(.{1,70}?)\s*(?:\(([^)]{1,40})\))?\s*(?:[:—–]|\s-\s)\s*(.+)$/;
 
 const ATTENDANCE_WORDS = /attendance|absent|present|late\b|hazir|haazir|उपस्थित|अनुपस्थित|गैरहाज़िर|गैरहाजिर/i;
 const FEE_WORDS = /\bfees?\b|defaulter|dues?\b|pending amount|collection|collected|₹|फीस|बकाया/i;
@@ -62,7 +62,8 @@ function parseRow(item: string): ReplyRow | null {
   if (!m) return null;
   const name = m[1].trim();
   // A real name/label is short; a sentence with a colon in it is not.
-  if (!name || name.split(/\s+/).length > 6 || /[.!?]$/.test(name)) return null;
+  // Only the person/label part ("Om Chauhan") must be short; class/section details after commas may run on.
+  if (!name || name.split(/\s*,\s*/)[0].split(/\s+/).length > 6 || name.split(/\s+/).length > 12 || /[.!?]$/.test(name)) return null;
   const value = m[3].trim();
   if (!value) return null;
   // "Om Chauhan, Class 6 A, Attendance" → name "Om Chauhan", meta "Class 6 A · Attendance".
@@ -89,14 +90,16 @@ export function parseReply(raw: string, query?: string): ParsedReply {
 
   let bullets: string[] = [];
   let kvRows: ReplyRow[] = [];
+  let kvRaw: string[] = [];
   const flushBullets = () => {
     if (bullets.length) blocks.push(buildBulletBlock(bullets));
     bullets = [];
   };
   const flushKv = () => {
     if (kvRows.length >= 2) blocks.push({ type: 'rows', rows: kvRows });
-    else if (kvRows.length === 1) blocks.push({ type: 'paragraph', text: `${kvRows[0].name}: ${kvRows[0].value}` });
+    else if (kvRows.length === 1) blocks.push({ type: 'paragraph', text: kvRaw[0] });
     kvRows = [];
+    kvRaw = [];
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -118,7 +121,8 @@ export function parseReply(raw: string, query?: string): ParsedReply {
     const nextIsStructure = BULLET.test(next) || (ROW.test(next) && parseRow(next) !== null);
     const isHeading =
       (ALL_CAPS_HEADING.test(line) && line.length <= 40) ||
-      (line.endsWith(':') && line.length <= 60 && nextIsStructure);
+      // A short label like "Defaulters:" — not a lead sentence such as "There are 101 students …:".
+      (line.endsWith(':') && line.length <= 60 && nextIsStructure && line.split(/\s+/).length <= 5 && !/[.\d]/.test(line));
     if (isHeading) {
       flushKv();
       blocks.push({ type: 'heading', text: line.replace(/:$/, '') });
@@ -129,6 +133,7 @@ export function parseReply(raw: string, query?: string): ParsedReply {
     const row = parseRow(line);
     if (row && line.length <= 120) {
       kvRows.push(row);
+      kvRaw.push(line);
       continue;
     }
     flushKv();
