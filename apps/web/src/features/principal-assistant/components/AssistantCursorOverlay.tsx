@@ -21,7 +21,7 @@ const PANEL_W = 270;
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 const toRect = (r: DOMRect): Rect => ({ left: r.left, top: r.top, width: r.width, height: r.height });
 
-async function waitForElement(selector: string, timeoutMs = 9000): Promise<HTMLElement | null> {
+async function waitForElement(selector: string, timeoutMs = 40000): Promise<HTMLElement | null> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const el = document.querySelector<HTMLElement>(selector);
