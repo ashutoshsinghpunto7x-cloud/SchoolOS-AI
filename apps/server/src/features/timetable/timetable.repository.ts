@@ -1,4 +1,11 @@
+import { classNameKey } from '../../lib/class-name';
 import { Timetable, ITimetable, ITimetableEntry, TimetableStatus } from './timetable.model';
+
+/** Another timetable document of the SAME class-section (a leftover from another
+ * year/term, or "VI" vs "6") is not a clash - a teacher can't be double-booked with themselves. */
+function isSameClassSection(d: { class: string; section: string }, own?: { class: string; section: string }): boolean {
+  return !!own && classNameKey(d.class) === classNameKey(own.class) && d.section.trim().toUpperCase() === own.section.trim().toUpperCase();
+}
 
 export interface CreateTimetableData {
   schoolId: string;
@@ -182,16 +189,14 @@ export const timetableRepository = {
     teacherId: string,
     ownClass?: { class: string; section: string },
   ): Promise<ITimetable | null> {
-    return Timetable.findOne({
+    const docs = await Timetable.find({
       schoolId,
       ...(excludeId ? { _id: { $ne: excludeId } } : {}),
-      // Another timetable document of the SAME class-section (e.g. a leftover
-      // from another year/term) is not a clash - the teacher can't be double-booked with themselves.
-      ...(ownClass ? { $nor: [{ class: ownClass.class, section: ownClass.section }] } : {}),
       status:   { $in: ['draft', 'published'] },
       isDeleted: false,
       entries:  { $elemMatch: { dayOfWeek, slotId, teacherId } },
-    }).lean<ITimetable>();
+    }).limit(50).lean<ITimetable[]>();
+    return docs.find((d) => !isSameClassSection(d, ownClass)) ?? null;
   },
 
   async findConflictingRoom(
@@ -202,14 +207,14 @@ export const timetableRepository = {
     roomNumber: string,
     ownClass?: { class: string; section: string },
   ): Promise<ITimetable | null> {
-    return Timetable.findOne({
+    const docs = await Timetable.find({
       schoolId,
-      _id:       { $ne: excludeId },
-      ...(ownClass ? { $nor: [{ class: ownClass.class, section: ownClass.section }] } : {}),
+      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
       status:    { $in: ['draft', 'published'] },
       isDeleted: false,
       entries:   { $elemMatch: { dayOfWeek, slotId, roomNumber } },
-    }).lean<ITimetable>();
+    }).limit(50).lean<ITimetable[]>();
+    return docs.find((d) => !isSameClassSection(d, ownClass)) ?? null;
   },
 
   /** Most recently updated active timetable for a class/section, regardless of academic year — used for substitute suggestions. */
