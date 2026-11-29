@@ -14,6 +14,7 @@ const QUICK_LINKS: { label: string; path: string; d: string }[] = [
   { label: 'Enquiries', path: '/enquiries', d: 'M3 5h18v12H8l-5 4zM8 10h8M8 13h5' },
   { label: 'Attendance', path: '/attendance', d: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' },
   { label: 'Timetable', path: '/timetable', d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
+  { label: 'Planner', path: '/admin/academic-plan', d: 'M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13' },
   { label: 'Transport', path: '/transport', d: 'M5 4h14v13H5zM5 11h14M8 17v3M16 17v3' },
   { label: 'QR Scan', path: '/admin/attendance-qr', d: 'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10' },
   { label: 'ID Cards', path: '/admin/id-cards', d: 'M3 5h18v14H3zM7 10h4M7 14h6M15 10h2v4h-2z' },

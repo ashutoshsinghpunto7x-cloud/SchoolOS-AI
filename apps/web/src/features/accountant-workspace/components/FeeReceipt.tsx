@@ -1,4 +1,6 @@
-import { useState, useId } from 'react';
+import { useState, useId, useRef, useEffect, useCallback } from 'react';
+
+const AUTO_PRINT_KEY = 'schoolos.receipt.autoPrint';
 import {
   Printer, Download, Mail, Loader2, CheckCircle2,
   ShieldCheck, User, GraduationCap, FolderKanban, CreditCard, MapPin,
@@ -34,7 +36,7 @@ function ReceiptRow({
   icon: Icon, label, value,
 }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between py-3 border-b border-dotted border-gray-200 last:border-b-0">
+    <div className="flex items-center justify-between py-2 border-b border-dotted border-gray-200 last:border-b-0">
       <span className="flex items-center gap-2 text-sm text-gray-500">
         <Icon className="w-4 h-4 text-gray-400" />
         {label}
@@ -55,15 +57,15 @@ export function ReceiptCopy({
   const dateLabel = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
   return (
-    <div className="receipt-copy relative bg-white rounded-[28px] border border-gray-200 shadow-sm p-10 text-left w-full">
-      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-3 py-1 mb-5">
+    <div className="receipt-copy relative bg-white rounded-[24px] border border-gray-200 shadow-sm p-6 text-left w-full">
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-3 py-1 mb-3">
         <ShieldCheck className="w-3.5 h-3.5" />
         {copyLabel.toUpperCase()}
       </span>
 
       {/* Centered brand header — logo, school name, full address, "Fee Receipt" banner */}
-      <div className="flex flex-col items-center text-center pb-5 border-b border-gray-200">
-        <img src={fnicLogo} alt={SCHOOL_NAME} className="w-20 h-20 rounded-full object-cover shrink-0 mb-3" />
+      <div className="flex flex-col items-center text-center pb-3 border-b border-gray-200">
+        <img src={fnicLogo} alt={SCHOOL_NAME} className="w-14 h-14 rounded-full object-cover shrink-0 mb-2" />
         <p className="font-serif text-2xl font-bold text-gray-900 leading-tight">{SCHOOL_NAME}</p>
         <p className="text-sm text-gray-400 mt-1 flex items-center justify-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-gray-300 shrink-0" />{SCHOOL_ADDRESS}
@@ -82,7 +84,7 @@ export function ReceiptCopy({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-10 py-6">
+      <div className="grid grid-cols-2 gap-8 py-4">
         <div>
           <ReceiptRow icon={User} label="Student Name" value={context.studentName} />
           <ReceiptRow icon={User} label="Father's Name" value={context.fatherName || '—'} />
@@ -112,13 +114,13 @@ export function ReceiptCopy({
         </div>
       </div>
 
-      <div className="flex items-end justify-between pt-8 mt-2 border-t border-dashed border-gray-200">
-        <div className="w-56">
+      <div className="flex items-end justify-between pt-4 border-t border-dashed border-gray-200">
+        <div className="w-44">
           <div className="border-t-2 border-gray-800 mb-2" />
           <p className="text-[11px] text-gray-400">Student/Guardian Signature</p>
         </div>
-        <StampSeal className="w-20 h-20 shrink-0" />
-        <div className="w-56 text-right">
+        <StampSeal className="w-14 h-14 shrink-0" />
+        <div className="w-44 text-right">
           <div className="border-t-2 border-gray-800 mb-2" />
           <p className="text-[11px] text-gray-400">Accountant Stamp/Signature</p>
         </div>
@@ -274,11 +276,19 @@ function WhatsAppReceiptStatusRow({ paymentId, studentId }: { paymentId: string;
   }
 
   if (status.status === 'SKIPPED') {
+    // Only a missing number should send the accountant to the student record —
+    // any other skip reason (working hours, channel off, test allowlist…) has
+    // nothing to do with the phone number, so offer a re-send instead.
+    const missingPhone = /no (whatsapp|phone)/i.test(status.errorMessage ?? '');
     return (
       <div className="flex items-center justify-between gap-2 text-xs text-amber-600 bg-amber-50 rounded-lg px-2.5 py-1.5">
         <span className="flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Fee collected — {status.errorMessage || 'WhatsApp receipt not sent'}</span>
-        {studentId && (
-          <a href={`/students/${studentId}`} className="font-semibold underline shrink-0">Add Parent WhatsApp Number</a>
+        {missingPhone ? (
+          studentId && <a href={`/students/${studentId}`} className="font-semibold underline shrink-0">Add Parent WhatsApp Number</a>
+        ) : (
+          <button onClick={() => retry()} disabled={retrying} className="flex items-center gap-1 font-semibold underline shrink-0 disabled:opacity-50">
+            {retrying ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Send now
+          </button>
         )}
       </div>
     );
@@ -334,6 +344,30 @@ export function FeeReceiptSuccessScreen({
   const { mutateAsync: updateStudent } = useUpdateStudent(context.studentId ?? '');
   const [email, setEmail] = useState(context.email ?? '');
   const paymentDate = new Date().toISOString().slice(0, 10);
+  const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1');
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const autoPrinted = useRef(false);
+
+  // Print = save a PDF copy first (automatic, no extra click), then open print.
+  // With Chrome started in kiosk-printing mode (see scripts/setup-receipt-printing.ps1)
+  // the print goes straight to the default printer with no dialog.
+  const printAndSave = useCallback(async () => {
+    if (paymentIds?.[0]) {
+      setSaveState('saving');
+      try {
+        await downloadReceiptPdf(paymentIds[0], `Receipt-${receiptNumber || context.studentName}`);
+        setSaveState('saved');
+      } catch { setSaveState('idle'); }
+    }
+    window.print();
+  }, [paymentIds, receiptNumber, context.studentName]);
+
+  useEffect(() => {
+    if (autoPrint && !autoPrinted.current) {
+      autoPrinted.current = true;
+      void printAndSave();
+    }
+  }, [autoPrint, printAndSave]);
 
   async function handleSendEmail() {
     const toEmail = email.trim();
@@ -354,7 +388,7 @@ export function FeeReceiptSuccessScreen({
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center px-6 text-center py-10">
+    <div className="w-full max-w-6xl mx-auto px-6 py-4">
       {/*
         Both copies print on a single standard A4 sheet — the parent/student
         copy on the top half, the school copy on the bottom half, separated
@@ -383,22 +417,86 @@ export function FeeReceiptSuccessScreen({
         }
       `}</style>
 
-      <div className="w-20 h-20 rounded-full bg-emerald-100 flex items-center justify-center mb-5 print:hidden">
-        <CheckCircle2 className="w-10 h-10 text-emerald-600" />
-      </div>
-      <h2 className="text-2xl font-bold text-gray-900 print:hidden">Payment Collected!</h2>
-      {receiptNumber && <p className="text-xs text-gray-400 mt-1 print:hidden">Receipt No: {receiptNumber} · Amount: {fmt(total)}</p>}
-
-      {paymentIds && paymentIds.length > 0 && (
-        <div className="print:hidden w-full mt-3 max-w-4xl space-y-1.5">
-          {paymentIds.map((id) => (
-            <WhatsAppReceiptStatusRow key={id} paymentId={id} studentId={context.studentId} />
-          ))}
-        </div>
-      )}
-
-      <div className="print:hidden w-full mt-5 max-w-4xl">
+      {/* Everything fits one screen: receipt on the left, status + actions on the right. */}
+      <div className="print:hidden grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
         <ReceiptCopy context={context} lineItems={lineItems} total={total} paymentMode={paymentMode} receiptNumber={receiptNumber} copyLabel="School Copy" />
+
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-gray-900 leading-tight">Payment Collected!</h2>
+              {receiptNumber && <p className="text-xs text-gray-400">Receipt No: {receiptNumber} · {fmt(total)}</p>}
+            </div>
+          </div>
+
+          {paymentIds && paymentIds.length > 0 && (
+            <div className="space-y-1.5">
+              {paymentIds.map((id) => (
+                <WhatsAppReceiptStatusRow key={id} paymentId={id} studentId={context.studentId} />
+              ))}
+            </div>
+          )}
+
+          <button
+            onClick={printAndSave}
+            className="h-12 bg-emerald-700 text-white font-semibold rounded-xl text-sm hover:bg-emerald-800 transition-colors flex items-center justify-center gap-2"
+          >
+            <Printer className="w-4 h-4" /> Print &amp; Save Receipt (2 copies)
+          </button>
+          <p className="text-[11px] text-gray-400 -mt-1.5">
+            {saveState === 'saved' ? 'PDF copy saved to Downloads. ' : saveState === 'saving' ? 'Saving PDF copy… ' : ''}
+            Print saves a PDF copy automatically.
+          </p>
+          <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+            <input
+              type="checkbox" checked={autoPrint}
+              onChange={(e) => { setAutoPrint(e.target.checked); localStorage.setItem(AUTO_PRINT_KEY, e.target.checked ? '1' : '0'); }}
+              className="w-4 h-4 accent-emerald-700"
+            />
+            Print automatically after every payment
+          </label>
+          <button
+            onClick={() => (paymentIds?.[0] ? downloadReceiptPdf(paymentIds[0], `Receipt-${receiptNumber || context.studentName}`) : window.print())}
+            className="h-10 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl text-sm hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
+          >
+            <Download className="w-4 h-4" /> Download Receipt only
+          </button>
+
+          {/* Email receipt */}
+          <div className="bg-white border border-gray-200 rounded-xl p-3">
+            <label className="text-xs font-semibold text-gray-500 mb-1.5 flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> Email Receipt</label>
+            <div className="flex gap-2">
+              <input
+                type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                placeholder="parent@email.com"
+                className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-gray-200"
+              />
+              <button
+                onClick={handleSendEmail}
+                disabled={!email.trim() || sending}
+                className="h-9 px-3.5 bg-gray-800 hover:bg-gray-900 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0"
+              >
+                {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send'}
+              </button>
+            </div>
+            {isSuccess ? (
+              <p className="text-xs text-emerald-600 mt-1.5">Receipt sent — email saved on the student's record.</p>
+            ) : context.email ? (
+              <p className="text-xs text-gray-400 mt-1.5">Pre-filled from the student's saved email.</p>
+            ) : null}
+            {error && <p className="text-xs text-red-500 mt-1.5">{error instanceof Error ? error.message : 'Failed to send'}</p>}
+          </div>
+
+          <button
+            onClick={onDone}
+            className="h-10 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl text-sm hover:bg-gray-50 transition-colors"
+          >
+            Collect Another Payment
+          </button>
+        </div>
       </div>
 
       {/* Both copies, only rendered for print — stacked as the top and bottom halves of one A4 page, split by a dashed cut-line. */}
@@ -410,55 +508,6 @@ export function FeeReceiptSuccessScreen({
         <div className="print-page">
           <PrintReceiptCopy context={context} lineItems={lineItems} total={total} paymentMode={paymentMode} receiptNumber={receiptNumber} copyLabel="School Copy" />
         </div>
-      </div>
-
-      <div className="flex flex-col gap-3 mt-6 w-full max-w-4xl print:hidden">
-        <div className="flex gap-3">
-          <button
-            onClick={() => window.print()}
-            className="flex-1 h-12 bg-emerald-700 text-white font-semibold rounded-xl text-sm hover:bg-emerald-800 transition-colors flex items-center justify-center gap-2"
-          >
-            <Printer className="w-4 h-4" /> Print / Save Receipt (2 copies)
-          </button>
-          <button
-            onClick={() => (paymentIds?.[0] ? downloadReceiptPdf(paymentIds[0], `Receipt-${receiptNumber || context.studentName}`) : window.print())}
-            className="h-12 px-5 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl text-sm hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
-          >
-            <Download className="w-4 h-4" /> Download Receipt
-          </button>
-        </div>
-
-        {/* Email receipt */}
-        <div className="bg-white border border-gray-200 rounded-xl p-3.5">
-          <label className="text-xs font-semibold text-gray-500 mb-1.5 flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> Email Receipt</label>
-          <div className="flex gap-2">
-            <input
-              type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              placeholder="parent@email.com"
-              className="flex-1 h-10 px-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-gray-200"
-            />
-            <button
-              onClick={handleSendEmail}
-              disabled={!email.trim() || sending}
-              className="h-10 px-3.5 bg-gray-800 hover:bg-gray-900 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0"
-            >
-              {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Send'}
-            </button>
-          </div>
-          {isSuccess ? (
-            <p className="text-xs text-emerald-600 mt-1.5">Receipt sent — this email is now saved on the student's record.</p>
-          ) : context.email ? (
-            <p className="text-xs text-gray-400 mt-1.5">Pre-filled from the student's saved email. Change it to update.</p>
-          ) : null}
-          {error && <p className="text-xs text-red-500 mt-1.5">{error instanceof Error ? error.message : 'Failed to send'}</p>}
-        </div>
-
-        <button
-          onClick={onDone}
-          className="h-12 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl text-sm hover:bg-gray-50 transition-colors"
-        >
-          Collect Another Payment
-        </button>
       </div>
     </div>
   );

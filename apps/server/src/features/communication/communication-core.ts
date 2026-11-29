@@ -39,6 +39,10 @@ export interface SendOneInput {
    *  a document header (see META_TEMPLATE_MAP#hasDocumentHeader) — e.g. the
    *  fee receipt PDF. Ignored for channels/templates that don't support it. */
   attachment?: { buffer: Buffer; mimeType: string; filename: string };
+  /** Transactional sends (a fee receipt the parent is waiting for) go out at
+   *  any hour — the working-hours window only exists to stop bulk/marketing
+   *  style messages waking parents at night. */
+  ignoreWorkingHours?: boolean;
 }
 
 /** IST HH:mm "now", string-comparable against SchoolSettings' HH:mm fields —
@@ -188,7 +192,7 @@ export async function sendOne(input: SendOneInput): Promise<INotificationLog> {
   }
 
   const nowHHmm = nowIstHHmm();
-  if (nowHHmm < cs.workingHoursStart || nowHHmm > cs.workingHoursEnd) {
+  if (!input.ignoreWorkingHours && (nowHHmm < cs.workingHoursStart || nowHHmm > cs.workingHoursEnd)) {
     return notificationLogRepository.create({
       ...baseLog,
       status: 'SKIPPED',

@@ -103,6 +103,7 @@ export const feeReceiptNotificationService = {
       recipient: { ...baseRecipient, templateData },
       createdBy: ctx.displayName,
       sourceId: paymentId,
+      ignoreWorkingHours: true,
       attachment: { buffer: pdfBuffer, mimeType: 'application/pdf', filename: `Receipt-${payment.receiptNumber || paymentId}.pdf` },
     });
 
@@ -138,7 +139,7 @@ export const feeReceiptNotificationService = {
     const paymentId = payment._id.toString();
     const log = await notificationLogRepository.findBySource(ctx.schoolId, NOTIFICATION_TYPE, paymentId);
     if (!log) throw new NotFoundError('WhatsApp receipt notification');
-    if (log.status !== 'FAILED') throw new ValidationError('Only a failed WhatsApp delivery can be retried');
+    if (log.status !== 'FAILED' && log.status !== 'SKIPPED') throw new ValidationError('Only a failed or skipped WhatsApp delivery can be retried');
 
     const settings = await schoolSettingsService.getSettings(ctx.schoolId);
     if (log.retryCount >= settings.communicationSettings.retryCount) {

@@ -1433,6 +1433,12 @@ export const router = createBrowserRouter([
                   { path: 'admin/qr-management', element: <QrManagementPage /> },
                   { path: 'admin/payroll', element: <PayrollPage /> },
                   { path: 'admin/payroll/:id', element: <PayrollDetailPage /> },
+                  // Academic Plan (syllabus tracking) — same screens the principal and
+                  // coordinator use, read-only here. The API already allows 'admin'.
+                  { path: 'admin/academic-plan', element: <PrincipalAcademicPlanPage basePath="/admin/academic-plan" homePath="/administration" /> },
+                  { path: 'admin/academic-plan/teacher/:teacherId', element: <PrincipalAcademicPlanTeacherPage basePath="/admin/academic-plan" /> },
+                  { path: 'admin/academic-plan/:teacherId/:cls/:section/:subject', element: <PrincipalAcademicPlanDetailPage /> },
+                  { path: 'admin/weak-students', element: <WeakStudentsOverviewPage backPath="/admin/academic-plan" /> },
                 ],
               },
 
