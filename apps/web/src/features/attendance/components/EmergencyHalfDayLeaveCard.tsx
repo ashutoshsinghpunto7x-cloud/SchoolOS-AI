@@ -80,7 +80,7 @@ export function EmergencyHalfDayLeaveCard({
       if (!selectedStudent) throw new Error('Select a student first.');
       const trimmedReason = reason.trim();
       if (!trimmedReason) throw new Error('Enter the emergency reason.');
-      return attendanceApi.markSingle({
+      return attendanceApi.markHalfDay({
         studentId: selectedStudent._id,
         class: selectedStudent.class,
         section: selectedStudent.section,

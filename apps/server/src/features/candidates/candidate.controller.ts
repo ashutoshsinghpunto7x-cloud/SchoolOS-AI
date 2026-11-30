@@ -5,6 +5,16 @@ import { buildAuthContext } from '../../lib/auth-context';
 import { ValidationError } from '../../middlewares/errorHandler';
 
 export const candidateController = {
+  async getResume(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!);
+      const file = await candidateService.getResumeFile(String(req.params.fileId), ctx);
+      res.setHeader('Content-Type', file.contentType);
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.send(file.buffer);
+    } catch (err) { next(err); }
+  },
+
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       if (!req.file) throw new ValidationError('No resume uploaded. Send it in a "file" form field.');

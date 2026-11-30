@@ -23,6 +23,14 @@ export const attendanceApi = {
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },
 
+  /** Emergency half-day — the only attendance write the Front Desk may make. */
+  markHalfDay: async (payload: MarkAttendancePayload): Promise<Attendance> => {
+    try {
+      const res = await apiClient.post<{ data: Attendance }>(`${BASE}/half-day`, payload);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
   bulkMark: async (payload: BulkAttendancePayload): Promise<Attendance[]> => {
     try {
       const res = await apiClient.post<{ data: Attendance[] }>(`${BASE}/bulk`, payload);

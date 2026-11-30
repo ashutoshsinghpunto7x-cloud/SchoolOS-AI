@@ -23,6 +23,25 @@ export interface CreateCandidateFormInput {
   resume: File;
 }
 
+/** Opens a résumé. R2 urls open directly; `gridfs:<id>` (stored in MongoDB when
+ *  R2 isn't configured) needs an authenticated fetch, so it's opened via a blob. */
+export async function openResume(resumeUrl: string): Promise<void> {
+  if (!resumeUrl.startsWith('gridfs:')) {
+    window.open(resumeUrl, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  const win = window.open('', '_blank');
+  try {
+    const res = await apiClient.get<Blob>(`${BASE}/resume/${resumeUrl.slice(7)}`, { responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    if (win) win.location.href = url; else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    win?.close();
+    throw new Error(extractErrorMessage(err));
+  }
+}
+
 export const candidateApi = {
   create: async (input: CreateCandidateFormInput): Promise<Candidate> => {
     try {

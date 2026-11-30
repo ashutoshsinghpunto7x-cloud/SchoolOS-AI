@@ -18,6 +18,7 @@ const canDecide = authorize('admin', 'principal');
 router.get('/check-duplicate', canAccessCandidates, candidateController.checkDuplicate);
 router.post('/',               canAccessCandidates, documentUploadMiddleware, candidateController.create);
 router.get('/',                canAccessCandidates, candidateController.list);
+router.get('/resume/:fileId', canAccessCandidates, candidateController.getResume);
 router.get('/:id',             canAccessCandidates, candidateController.getById);
 router.patch('/:id/forward',        canAccessCandidates, candidateController.forward);
 router.patch('/:id/reject',         canAccessCandidates, candidateController.reject);

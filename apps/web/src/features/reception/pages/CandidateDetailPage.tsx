@@ -6,6 +6,7 @@ import {
 import type { InterviewRecommendation } from '@schoolos/types';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
+import { openResume } from '../api/candidate.api';
 import { useCandidate, useSetCandidateFinalDecision } from '../hooks/useCandidates';
 import { useInterviewsByCandidate, useSetInterviewStatus, useSubmitInterviewFeedback } from '../hooks/useInterviews';
 import { ScheduleInterviewModal } from '../components/ScheduleInterviewModal';
@@ -83,9 +84,9 @@ export function CandidateDetailPage() {
                   {candidate.department && ` · ${candidate.department}`}
                 </p>
               </div>
-              <a href={candidate.resumeUrl} target="_blank" rel="noopener noreferrer" className="h-9 px-3 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+              <button type="button" onClick={() => openResume(candidate.resumeUrl).catch((e) => alert(e.message))} className="h-9 px-3 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50">
                 View Résumé
-              </a>
+              </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-5 text-sm">
               <div><p className="text-xs text-gray-400">Mobile</p><p className="font-semibold text-gray-800">{candidate.mobile}</p></div>

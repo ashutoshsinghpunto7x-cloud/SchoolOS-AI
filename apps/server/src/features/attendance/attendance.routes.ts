@@ -18,6 +18,7 @@ const canWriteAttendance = authorize('admin', 'principal', 'teacher');
 
 // Static routes first — must come before /:id to avoid param conflicts
 router.post('/bulk',                             canWriteAttendance, attendanceController.bulkMark);
+router.post('/half-day', authorize('admin', 'principal', 'teacher', 'reception'), attendanceController.markHalfDay);
 router.get('/summary',                           attendanceController.getSummary);
 router.get('/class-overview',                    attendanceController.getClassOverview);
 router.get('/teacher-overview',                  attendanceController.getTeacherOverview);

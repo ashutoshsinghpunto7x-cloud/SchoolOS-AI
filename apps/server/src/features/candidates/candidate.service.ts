@@ -11,7 +11,11 @@ import {
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
-import { uploadToR2 } from '../../lib/r2-storage';
+import { uploadToR2, r2Storage } from '../../lib/r2-storage';
+import { saveImage, readImage } from '../../lib/image-store';
+
+const RESUME_BUCKET = 'candidate_resumes';
+const GRIDFS_PREFIX = 'gridfs:';
 import { userRepository } from '../users/user.repository';
 import { notificationService } from '../notifications/notification.service';
 
@@ -30,10 +34,27 @@ async function notifyRole(role: 'admin' | 'principal', schoolId: string, title: 
 }
 
 export const candidateService = {
+  /** Streams a GridFS-stored résumé (the R2 fallback). Tenant-checked by readImage. */
+  async getResumeFile(fileId: string, ctx: AuthContext): Promise<{ buffer: Buffer; contentType: string }> {
+    const file = await readImage(fileId, ctx.schoolId, RESUME_BUCKET);
+    if (!file) throw new NotFoundError('Resume');
+    return file;
+  },
+
   async createCandidate(rawInput: unknown, ctx: AuthContext, file: Express.Multer.File): Promise<ICandidate> {
     const data = createCandidateSchema.parse(rawInput);
 
-    const { key, url } = await uploadToR2(file.buffer, file.mimetype, 'candidates/resumes', ctx.schoolId);
+    // Prefer Cloudflare R2; when it isn't configured (no creds yet) fall back to
+    // MongoDB GridFS so résumé upload keeps working instead of returning a 500.
+    let key: string;
+    let url: string;
+    if (r2Storage.isConfigured()) {
+      ({ key, url } = await uploadToR2(file.buffer, file.mimetype, 'candidates/resumes', ctx.schoolId));
+    } else {
+      const fileId = await saveImage(file.buffer, { schoolId: ctx.schoolId, contentType: file.mimetype }, RESUME_BUCKET);
+      key = `${GRIDFS_PREFIX}${fileId}`;
+      url = key;
+    }
 
     const candidate = await candidateRepository.create({
       schoolId:        ctx.schoolId,

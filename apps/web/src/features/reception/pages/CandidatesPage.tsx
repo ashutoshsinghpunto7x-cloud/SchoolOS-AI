@@ -8,6 +8,7 @@ import {
   useCandidates, useCreateCandidate, useCheckCandidateDuplicate,
   useForwardCandidate, useRejectCandidate, useMarkCandidateUnderReview,
 } from '../hooks/useCandidates';
+import { openResume } from '../api/candidate.api';
 
 const SOURCE_OPTIONS: { value: CandidateSource; label: string }[] = [
   { value: 'walk_in',    label: 'Walk-in' },
@@ -271,12 +272,12 @@ export function CandidatesPage() {
                       </td>
                       <td className="py-2.5 pr-3">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                          <a
-                            href={c.resumeUrl} target="_blank" rel="noopener noreferrer"
+                          <button
+                            type="button" onClick={() => openResume(c.resumeUrl).catch((e) => alert(e.message))}
                             className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
                           >
                             <Eye className="w-3 h-3" /> Resume
-                          </a>
+                          </button>
                           {c.status === 'new' && (
                             <>
                               <button

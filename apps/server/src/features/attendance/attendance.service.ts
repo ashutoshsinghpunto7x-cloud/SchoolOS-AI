@@ -121,6 +121,20 @@ export const attendanceService = {
     return record;
   },
 
+  /**
+   * Narrow write path for the Front Desk: record an emergency half-day
+   * departure for a student. Reception has no general attendance-write
+   * access, so this can only ever set status 'half_day', and only for today.
+   */
+  async markHalfDay(rawInput: unknown, ctx: AuthContext): Promise<IAttendance> {
+    const input = (rawInput && typeof rawInput === 'object' ? rawInput : {}) as Record<string, unknown>;
+    const data = singleAttendanceSchema.parse({ ...input, status: 'half_day' });
+    if (ctx.role === 'reception' && data.date !== attendanceRepository.todayString()) {
+      throw new ValidationError('Half-day leave can only be recorded for today.');
+    }
+    return this.markSingle(data, ctx);
+  },
+
   async bulkMark(rawInput: unknown, ctx: AuthContext): Promise<IAttendance[]> {
     const data = bulkAttendanceSchema.parse(rawInput);
 

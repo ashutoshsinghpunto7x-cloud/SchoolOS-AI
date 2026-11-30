@@ -13,6 +13,15 @@ export const attendanceController = {
     } catch (err) { next(err); }
   },
 
+  /** POST /attendance/half-day — emergency half-day (front desk allowed) */
+  async markHalfDay(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx    = buildAuthContext(req.user!);
+      const record = await attendanceService.markHalfDay(req.body, ctx);
+      sendCreated(res, record, 'Half-day leave recorded');
+    } catch (err) { next(err); }
+  },
+
   /** POST /attendance/bulk — bulk submit for a class */
   async bulkMark(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {

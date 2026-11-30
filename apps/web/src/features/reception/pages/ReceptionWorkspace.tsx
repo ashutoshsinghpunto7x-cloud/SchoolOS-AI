@@ -14,6 +14,7 @@ import { AttendanceSummaryCard } from '@/features/attendance/components/Attendan
 import { useVisitors } from '../hooks/useVisitors';
 import { useReceptionTasks } from '../hooks/useReceptionTasks';
 import { useFollowUps } from '@/features/enquiries/hooks/useFollowUps';
+import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
 import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEventsWidget';
 
 // ── Static data ──────────────────────────────────────────────────────────────
@@ -217,6 +218,10 @@ function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
             </span>
           </button>
         </div>
+
+        {/* Emergency half-day student leave — same record the principal and
+            class teachers see on their dashboards */}
+        <EmergencyHalfDayLeaveCard />
 
         {/* 2-Column Action Lists */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
