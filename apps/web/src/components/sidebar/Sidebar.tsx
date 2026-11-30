@@ -62,7 +62,7 @@ const NAV_ITEMS_RECEPTION = [
 ] as const;
 
 const NAV_ITEMS_ALL = [
-  { label: 'Reception',      icon: LayoutDashboard, path: '/reception' },
+  { label: 'Front Desk',      icon: LayoutDashboard, path: '/reception' },
   { label: 'Students',       icon: GraduationCap,   path: '/students' },
   { label: 'Teachers',       icon: Users,            path: '/teachers' },
   { label: 'Attendance',     icon: CalendarCheck,    path: '/attendance' },
@@ -370,7 +370,7 @@ export const Sidebar = ({ isOpen, onClose, overlayOnDesktop }: SidebarProps) => 
         ) : user?.role === 'reception' ? (
           <>
             <p className="px-3 pb-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-              Reception Portal
+              Front Desk Portal
             </p>
             {NAV_ITEMS_RECEPTION.map((item) => (
               <SidebarNavItem

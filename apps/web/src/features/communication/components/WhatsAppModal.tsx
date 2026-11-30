@@ -18,7 +18,7 @@ Please feel free to call us anytime or reply to this message.
 
 Warm Regards,
 Anita Sharma
-Reception · FNIC`;
+Front Desk · FNIC`;
 
 interface WhatsAppModalProps {
   student: Student;

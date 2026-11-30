@@ -18,7 +18,7 @@ import {
 const ROLE_OPTIONS: Array<{ label: string; value: UserRole }> = [
   { label: 'All Teachers', value: 'teacher' },
   { label: 'All Accountants', value: 'accountant' },
-  { label: 'All Reception', value: 'reception' },
+  { label: 'All Front Desk', value: 'reception' },
   { label: 'All Admins', value: 'admin' },
 ];
 
@@ -29,7 +29,7 @@ const RECIPIENT_FILTERS: Array<{ label: string; value: RecipientFilter }> = [
   { label: 'All', value: 'all' },
   { label: 'Teachers', value: 'teacher' },
   { label: 'Accountant', value: 'accountant' },
-  { label: 'Reception', value: 'reception' },
+  { label: 'Front Desk', value: 'reception' },
   { label: 'Management', value: 'management' },
 ];
 function matchesRecipientFilter(role: UserRole, filter: RecipientFilter): boolean {

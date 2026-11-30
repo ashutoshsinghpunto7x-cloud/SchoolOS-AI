@@ -17,7 +17,7 @@ import { goBackOrFallback } from '@/lib/navigation';
 import fnicLogo from '@/assets/illustrations/fnic-logo.jpg';
 
 const WORKSPACE_LABELS: Record<string, string> = {
-  '/reception': 'Reception',
+  '/reception': 'Front Desk',
   '/students': 'Students',
   '/communication': 'Communication',
   '/ai-assistant': 'AI Assistant',
@@ -306,7 +306,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
   const ROLE_LABELS: Record<string, string> = {
     incharge: 'Incharge',
     principal: 'Principal & Director',
-    reception: 'Reception',
+    reception: 'Front Desk',
     admin: 'Administrator',
     teacher: 'Teacher',
     accountant: 'Accountant',

@@ -19,7 +19,7 @@ export const NotFound = () => {
           to="/reception"
           className="px-6 py-3 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-sm"
         >
-          Go to Reception
+          Go to Front Desk
         </Link>
       </div>
     </div>

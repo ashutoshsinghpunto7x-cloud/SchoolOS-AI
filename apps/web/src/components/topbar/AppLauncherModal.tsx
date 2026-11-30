@@ -252,7 +252,7 @@ export const ADMIN_SECTIONS: SubMenuGroup[] = [
     id: 'reception',
     title: 'Front Desk & AI',
     items: [
-      { id: 'visitor_log', label: 'Reception Workspace', path: '/reception' },
+      { id: 'visitor_log', label: 'Front Desk Workspace', path: '/reception' },
       { id: 'front_office', label: 'Visitor Log', path: '/reception/visitors' },
       { id: 'messages', label: 'Messages', path: '/messages' },
       { id: 'announcements', label: 'AI Assistant', path: '/ai-assistant' },
@@ -266,7 +266,7 @@ export const RECEPTION_SECTIONS: SubMenuGroup[] = [
     title: 'Front Desk & Visitors',
     items: [
       { id: 'visitor_log', label: 'Visitor Log', path: '/reception/visitors' },
-      { id: 'front_office', label: 'Reception Dashboard', path: '/reception' },
+      { id: 'front_office', label: 'Front Desk Dashboard', path: '/reception' },
       { id: 'candidate_interviews', label: 'CVs / Resumes', path: '/reception/candidates' },
       { id: 'messages', label: 'My Tasks', path: '/reception/tasks' },
     ],
