@@ -21,8 +21,10 @@ router.get('/student/:studentId', canAccessCommunications, communicationControll
 router.get('/:id', canAccessCommunications, communicationController.getById);
 
 router.post('/call', canAccessCommunications, communicationController.initiateCall);
+router.post('/bulk-call', canAccessCommunications, communicationController.bulkCall);
 router.post('/note', canAccessCommunications, communicationController.createNote);
 router.post('/whatsapp', canAccessCommunications, communicationController.sendWhatsApp);
+router.post('/bulk-whatsapp', canAccessCommunications, communicationController.bulkWhatsApp);
 
 router.patch('/:id', canAccessCommunications, communicationController.update);
 

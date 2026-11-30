@@ -16,6 +16,24 @@ export const sendWhatsAppSchema = z.object({
   message: z.string({ required_error: 'Message is required' }).min(1).max(4096),
 });
 
+export const bulkBroadcastAudienceSchema = z.enum(['all_parents', 'class_parents', 'absent_today']);
+
+export const bulkWhatsAppSchema = z.object({
+  audience: bulkBroadcastAudienceSchema.default('all_parents'),
+  className: z.string().trim().max(20).optional(),
+  section: z.string().trim().max(10).optional(),
+  message: z.string({ required_error: 'Message is required' }).trim().min(1).max(4096),
+});
+
+export const bulkCallSchema = z.object({
+  audience: bulkBroadcastAudienceSchema.default('all_parents'),
+  className: z.string().trim().max(20).optional(),
+  section: z.string().trim().max(10).optional(),
+  script: z.string().trim().min(1).max(4096).default('Hello, this is an important call from the school administration.'),
+  voiceUrl: z.string().trim().max(2048).optional(),
+  voiceId: z.string().trim().max(256).optional(),
+});
+
 // Called by n8n to update a communication record
 export const webhookCallbackSchema = z.object({
   communicationId: z.string().min(1),

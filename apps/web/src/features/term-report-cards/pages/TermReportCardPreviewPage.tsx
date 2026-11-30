@@ -12,6 +12,7 @@ import {
   useUpdateTermReportCard, useUpdateTermReportCardSkills, usePublishTermReportCard,
 } from '../hooks/useTermReportCard';
 import { TermReportCardDocument } from '../components/TermReportCardDocument';
+import { ScaledDocumentViewport, ZoomControls } from '@/components/exam-paper/ScaledDocumentViewport';
 
 export function TermReportCardPreviewPage() {
   const { cls = '', academicYear = '', studentId = '' } = useParams();
@@ -19,6 +20,7 @@ export function TermReportCardPreviewPage() {
   const { user } = useAuth();
   const canPublish = user?.role === 'admin' || isPrincipalRole(user?.role);
   const [printing, setPrinting] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const [remarkDraft, setRemarkDraft] = useState<string | null>(null);
   const [editingMarks, setEditingMarks] = useState(false);
   const [editingAttendance, setEditingAttendance] = useState(false);
@@ -93,17 +95,15 @@ export function TermReportCardPreviewPage() {
         `}</style>
       )}
 
-      <div className="print:hidden sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-100 px-5 py-3 flex items-center gap-3 flex-wrap">
-        <button onClick={() => navigate(-1)} type="button" className="flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
+      <div className="print:hidden sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-100 px-3 sm:px-5 py-3 flex items-center gap-2 sm:gap-3 flex-wrap">
+        <button onClick={() => navigate(-1)} type="button" className="hidden md:flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-[140px]">
           <p className="text-sm font-bold text-gray-900 truncate">{student.fullName} · {academicYear}</p>
         </div>
 
-        <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
-          <Printer className="w-3.5 h-3.5" /> Print / Save PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
         {(resolvedCard.status === 'draft' || resolvedCard.isStale) && (
           <button
             type="button"
@@ -135,6 +135,7 @@ export function TermReportCardPreviewPage() {
             <CheckCircle2 className="w-3.5 h-3.5" /> Published
           </span>
         )}
+        </div>
       </div>
 
       {resolvedCard.warnings.length > 0 && (
@@ -227,14 +228,19 @@ export function TermReportCardPreviewPage() {
         </div>
       </div>
 
-      <div className="py-8 overflow-x-auto">
-        <div className="shadow-sm mx-auto" style={{ width: 'fit-content' }}>
-          <TermReportCardDocument
-            reportCard={resolvedCard} template={template} student={student} schoolSettings={schoolSettings}
-            qrDataUri={qr?.dataUri} hideWarnings={false}
-          />
-        </div>
+      <div className="print:hidden max-w-6xl mx-auto px-3 sm:px-5 mt-4 flex items-center justify-end gap-2 flex-wrap">
+        <ZoomControls zoom={zoom} onChange={setZoom} />
+        <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3 sm:px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
+          <Printer className="w-3.5 h-3.5" /> Print / Save PDF
+        </button>
       </div>
+
+      <ScaledDocumentViewport zoom={zoom} onZoomChange={setZoom}>
+        <TermReportCardDocument
+          reportCard={resolvedCard} template={template} student={student} schoolSettings={schoolSettings}
+          qrDataUri={qr?.dataUri} hideWarnings={false}
+        />
+      </ScaledDocumentViewport>
 
       {printing && (
         <div id={printAreaId} className="hidden print:block">

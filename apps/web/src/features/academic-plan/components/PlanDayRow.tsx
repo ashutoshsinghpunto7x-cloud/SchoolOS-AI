@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, RotateCcw, ClipboardCheck, Coffee, Loader2, Pencil, GripVertical, Check, X } from 'lucide-react';
+import { BookOpen, RotateCcw, ClipboardCheck, Coffee, Loader2, Pencil, GripVertical, Check, X, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useChapters } from '@/features/question-bank/hooks/useQuestionBank';
 import { TickBox } from './TickBox';
@@ -49,7 +49,9 @@ export function PlanDayRow({
   tick?: { checked: boolean; saving?: boolean; onToggle?: () => void };
 }) {
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [draggedOver, setDraggedOver] = useState(false);
+  const [lifting, setLifting] = useState(false);
   const [chapterId, setChapterId] = useState(day.chapterId ?? '');
   const [topicTitle, setTopicTitle] = useState(day.topicTitle ?? '');
   const { data: chapters } = useChapters(cls ?? '', subject ?? '');
@@ -83,98 +85,190 @@ export function PlanDayRow({
     setEditing(false);
   }
 
+  const subLabel = condensed
+    ? (day.blockType === 'teach' && day.topicTitle && day.topicTitle !== title ? day.topicTitle : undefined)
+    : (day.blockType === 'teach' && day.chapterName && day.topicTitle !== day.chapterName ? day.chapterName : undefined);
+
+  const detailItems: { label: string; value: string }[] = [
+    ...(day.chapterName && day.chapterName !== title ? [{ label: 'Chapter', value: day.chapterName }] : []),
+    ...(day.topicTitle && day.topicTitle !== title ? [{ label: 'Topic', value: day.topicTitle }] : []),
+    ...(day.periodLabel ? [{ label: 'Period', value: day.periodLabel }] : []),
+    ...(day.classWork ? [{ label: 'Class-work', value: day.classWork }] : []),
+    ...(day.homeWork ? [{ label: 'Home-work', value: day.homeWork }] : []),
+    ...(day.teachingAid ? [{ label: 'Teaching aid', value: day.teachingAid }] : []),
+    ...(day.note ? [{ label: 'Note', value: day.note }] : []),
+    ...(day.remarks ? [{ label: 'Remarks', value: day.remarks }] : []),
+  ];
+
+  const compactSummary = [
+    subLabel,
+    day.classWork ? `CW: ${day.classWork}` : undefined,
+    day.homeWork ? `HW: ${day.homeWork}` : undefined,
+    !subLabel && !day.classWork && !day.homeWork ? day.note : undefined,
+  ].filter(Boolean).join(' · ');
+
   return (
     <div
       draggable={draggable}
-      onDragStart={(e) => { if (draggable) e.dataTransfer.setData('text/plain', day.date); }}
+      onDragStart={(e) => {
+        if (draggable) {
+          setLifting(true);
+          e.dataTransfer.setData('text/plain', day.date);
+        }
+      }}
+      onDragEnd={() => setLifting(false)}
       onDragOver={(e) => { if (onMove) { e.preventDefault(); setDraggedOver(true); } }}
       onDragLeave={() => setDraggedOver(false)}
       onDrop={(e) => {
         if (!onMove) return;
         e.preventDefault();
         setDraggedOver(false);
+        setLifting(false);
         const fromDate = e.dataTransfer.getData('text/plain');
         if (fromDate && fromDate !== day.date) onMove(fromDate);
       }}
       className={cn(
-        'bg-white teacher-glass-card rounded-2xl border shadow-sm px-4 py-4 transition-colors',
-        draggedOver ? 'border-[#254A9A] border-2' : 'border-gray-100 dark:border-transparent',
+        'bg-white teacher-glass-card rounded-2xl border px-3.5 py-3.5 transition-all duration-150',
+        lifting
+          ? 'shadow-lg ring-2 ring-[#254A9A]/25 border-[#254A9A]/40 scale-[1.015] -translate-y-0.5 relative z-10'
+          : draggedOver
+            ? 'border-[#254A9A] border-2 shadow-sm'
+            : 'border-gray-100 dark:border-transparent shadow-sm',
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5">
         {tick && day.blockType !== 'buffer' && (
-          <span className="mt-2 mx-0.5 flex">
+          <span className="mt-1.5 flex shrink-0">
             <TickBox {...tick} label={`${tick.onToggle ? 'Mark done' : 'Done'}: ${title}, ${formatDate(day.date)}`} />
           </span>
         )}
-        {draggable && (
-          <GripVertical className="w-4 h-4 text-gray-300 dark:text-white/20 mt-2.5 shrink-0 cursor-grab" />
-        )}
-        <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center shrink-0', meta.bg)}>
-          <Icon className={cn('w-4.5 h-4.5', meta.text)} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={cn('text-[11px] font-bold uppercase tracking-wide', meta.text)}>{meta.label}</span>
-            {showDate && <span className="text-[11px] text-gray-400 dark:text-white/30">{formatDate(day.date)}</span>}
-            {day.carriedFromDate && (
-              <span className="text-[11px] text-amber-600 dark:text-amber-300 font-medium">carried forward</span>
-            )}
-            {day.manuallyEdited && (
-              <span className="text-[11px] text-[#254A9A] font-medium">edited</span>
-            )}
-          </div>
-
-          {editing ? (
-            <div className="mt-2 flex flex-col gap-2">
-              <select
-                value={chapterId}
-                onChange={(e) => setChapterId(e.target.value)}
-                className="h-9 px-2.5 rounded-lg border border-gray-200 dark:border-white/10 dark:bg-white/5 text-sm text-gray-900 dark:text-white"
-              >
-                <option value="">No chapter (free text only)</option>
-                {(chapters ?? []).map((c) => (
-                  <option key={c._id} value={c._id}>{c.chapterName}</option>
-                ))}
-              </select>
-              <input
-                type="text"
-                value={topicTitle}
-                onChange={(e) => setTopicTitle(e.target.value)}
-                placeholder="Topic / lesson title"
-                className="h-9 px-2.5 rounded-lg border border-gray-200 dark:border-white/10 dark:bg-white/5 text-sm text-gray-900 dark:text-white"
-              />
-              <div className="flex items-center gap-2 mt-0.5">
-                <button type="button" onClick={saveEdit} disabled={isSaving}
-                  className="h-8 px-3 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60">
-                  {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Save
-                </button>
-                <button type="button" onClick={() => setEditing(false)}
-                  className="h-8 px-3 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-white/60 flex items-center gap-1.5">
-                  <X className="w-3.5 h-3.5" /> Cancel
-                </button>
+        {editing ? (
+          <div className="flex-1 min-w-0 flex items-start gap-2.5">
+            <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', meta.bg)}>
+              <Icon className={cn('w-4 h-4', meta.text)} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={cn('text-[11px] font-bold uppercase tracking-wide', meta.text)}>{meta.label}</span>
+                {showDate && <span className="text-[11px] text-gray-400 dark:text-white/30">{formatDate(day.date)}</span>}
+              </div>
+              <div className="mt-2 flex flex-col gap-2">
+                <select
+                  value={chapterId}
+                  onChange={(e) => setChapterId(e.target.value)}
+                  className="h-9 px-2.5 rounded-lg border border-gray-200 dark:border-white/10 dark:bg-white/5 text-sm text-gray-900 dark:text-white"
+                >
+                  <option value="">No chapter (free text only)</option>
+                  {(chapters ?? []).map((c) => (
+                    <option key={c._id} value={c._id}>{c.chapterName}</option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={topicTitle}
+                  onChange={(e) => setTopicTitle(e.target.value)}
+                  placeholder="Topic / lesson title"
+                  className="h-9 px-2.5 rounded-lg border border-gray-200 dark:border-white/10 dark:bg-white/5 text-sm text-gray-900 dark:text-white"
+                />
+                <div className="flex items-center gap-2 mt-0.5">
+                  <button type="button" onClick={saveEdit} disabled={isSaving}
+                    className="h-8 px-3 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60">
+                    {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Save
+                  </button>
+                  <button type="button" onClick={() => setEditing(false)}
+                    className="h-8 px-3 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-white/60 flex items-center gap-1.5">
+                    <X className="w-3.5 h-3.5" /> Cancel
+                  </button>
+                </div>
               </div>
             </div>
-          ) : (
-            <>
-              <p className="text-sm font-bold text-gray-900 dark:text-white mt-0.5 truncate">{title}</p>
-              {!condensed && day.chapterName && day.blockType === 'teach' && day.topicTitle !== day.chapterName && (
-                <p className="text-xs text-gray-400 dark:text-white/40 mt-0.5">{day.chapterName}</p>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="flex-1 min-w-0 flex items-start gap-2.5 text-left cursor-pointer"
+          >
+            <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', meta.bg)}>
+              <Icon className={cn('w-4 h-4', meta.text)} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className={cn('text-[11px] font-bold uppercase tracking-wide', meta.text)}>{meta.label}</span>
+                {showDate && <span className="text-[11px] text-gray-400 dark:text-white/30">· {formatDate(day.date)}</span>}
+                {day.carriedFromDate && (
+                  <span className="text-[11px] text-amber-600 dark:text-amber-300 font-medium">· carried forward</span>
+                )}
+                {day.manuallyEdited && (
+                  <span className="text-[11px] text-[#254A9A] font-medium">· edited</span>
+                )}
+                {(tick?.checked ?? day.status === 'completed') && (
+                  <span className="text-[11px] font-bold text-[#20C997]">· Done</span>
+                )}
+              </div>
+              <p className={cn(
+                'text-sm font-bold text-gray-900 dark:text-white mt-0.5',
+                expanded ? 'whitespace-normal break-words' : 'truncate',
+              )}>
+                {title}
+              </p>
+              {!expanded && compactSummary && (
+                <p className="text-xs text-gray-400 dark:text-white/40 mt-0.5 truncate">{compactSummary}</p>
               )}
-              {!condensed && day.note && <p className="text-xs text-gray-400 dark:text-white/40 mt-1 italic">{day.note}</p>}
-            </>
-          )}
-        </div>
-        {editable && !editing && (
-          <button type="button" onClick={startEdit} aria-label="Edit this day"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-50 dark:text-white/40 dark:hover:bg-white/5 shrink-0">
-            <Pencil className="w-4 h-4" />
+            </div>
           </button>
         )}
-        {(tick?.checked ?? day.status === 'completed') && (
-          <span className="text-[11px] font-bold text-[#20C997] shrink-0">Done</span>
+        {!editing && (
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              aria-label={expanded ? 'Collapse details' : 'Expand details'}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-50 dark:text-white/40 dark:hover:bg-white/5"
+            >
+              <ChevronDown className={cn('w-4 h-4 transition-transform duration-150', expanded && 'rotate-180')} />
+            </button>
+            {editable && (
+              <button type="button" onClick={startEdit} aria-label="Edit this day"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-50 dark:text-white/40 dark:hover:bg-white/5">
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {draggable && (
+              <span
+                role="button"
+                tabIndex={0}
+                title="Hold & drag to reorder"
+                aria-label="Drag to reorder"
+                onPointerDown={() => setLifting(true)}
+                onPointerUp={() => setLifting(false)}
+                onPointerCancel={() => setLifting(false)}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 hover:text-[#1B2A4E] hover:bg-gray-100 dark:text-white/25 dark:hover:bg-white/5 cursor-grab active:cursor-grabbing touch-none"
+              >
+                <GripVertical className="w-4 h-4" />
+              </span>
+            )}
+          </div>
         )}
       </div>
+
+      {expanded && !editing && (
+        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-white/10 space-y-1 text-xs text-gray-500 dark:text-white/60">
+          {detailItems.length > 0 ? (
+            detailItems.map((d) => (
+              <p key={d.label} className="leading-relaxed">
+                <span className="font-semibold text-gray-500 dark:text-white/70">{d.label}: </span>
+                <span>{d.value}</span>
+              </p>
+            ))
+          ) : (
+            <p className="text-gray-400 dark:text-white/40 italic">
+              {day.blockType === 'teach' ? 'Teaching period — no extra notes added.' : `${meta.label} period.`}
+            </p>
+          )}
+        </div>
+      )}
 
       {onSetStatus && day.blockType !== 'buffer' && day.status !== 'completed' && !editing && (
         <div className="flex items-center gap-2 mt-3 flex-wrap">

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Loader2, Pencil, Trash2, ChevronDown, AlertTriangle, LayoutGrid,
@@ -122,8 +122,8 @@ export const TimetableGridPage = () => {
                   type="button"
                   onClick={() => setShowStatusMenu((v) => !v)}
                   disabled={statusPending}
-                  className="h-9 px-4 rounded-xl bg-[#7C5CFF]/10 hover:bg-[#7C5CFF]/20 border border-[#7C5CFF]/25
-                             flex items-center gap-1.5 text-sm font-semibold text-[#B9A9FF] transition-colors
+                  className="h-9 px-4 rounded-xl bg-[#EEF1F8] hover:bg-[#DCE4F5] border border-[#254A9A]/25
+                             flex items-center gap-1.5 text-sm font-semibold text-[#1B2A4E] transition-colors
                              disabled:opacity-50"
                 >
                   {statusPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronDown className="w-4 h-4" />}

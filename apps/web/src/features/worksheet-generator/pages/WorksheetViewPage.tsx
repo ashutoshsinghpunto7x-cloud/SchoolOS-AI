@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, Printer, Trash2, Loader2, Pencil, Check, X } from 'lucide-react';
 import { useWorksheet, useDeleteWorksheet, useUpdateWorksheet } from '../hooks/useWorksheetGenerator';
 import { PrintPortal } from '@/components/exam-paper/PrintPortal';
+import { ScaledDocumentViewport, ZoomControls } from '@/components/exam-paper/ScaledDocumentViewport';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import { WorksheetDocument } from '../components/WorksheetDocument';
 import { SendToFrontDeskButton } from '@/features/print-requests/components/SendToFrontDeskButton';
@@ -21,6 +22,7 @@ export function WorksheetViewPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [printing, setPrinting] = useState(false);
+  const [zoom, setZoom] = useState(1);
 
   const { data: worksheet, isLoading } = useWorksheet(id);
   const { data: schoolSettings } = useSchoolSettings();
@@ -119,28 +121,33 @@ export function WorksheetViewPage() {
   const worksheetDocument = <WorksheetDocument worksheet={worksheet} schoolSettings={schoolSettings} />;
 
   return (
-    <div className="min-h-screen bg-[#F0F1F5] dark:bg-transparent">
-      <div className="print:hidden sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-100 px-5 py-3 flex items-center gap-3">
-        <button onClick={() => navigate(-1)} type="button" className="flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </button>
-        <p className="flex-1 min-w-0 truncate text-sm font-bold text-gray-900">{worksheet.title}</p>
-        <span className="text-[10px] font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{labelize(worksheet.worksheetType)}</span>
-        <button type="button" onClick={startEdit} className="h-9 px-3 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-          <Pencil className="w-3.5 h-3.5" /> Edit
-        </button>
-        <SendToFrontDeskButton kind="worksheet" refId={id} />
-        <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
-          <Printer className="w-3.5 h-3.5" /> Print
-        </button>
-        <button type="button" onClick={handleDelete} disabled={deleteWorksheet.isPending} className="h-9 px-3 rounded-lg bg-red-50 text-red-600 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60">
-          <Trash2 className="w-3.5 h-3.5" /> Delete
-        </button>
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#F0F1F5] dark:bg-transparent pb-24">
+      <div className="print:hidden sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-100 px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button onClick={() => navigate(-1)} type="button" className="hidden md:flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 shrink-0">
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+          <p className="min-w-0 truncate text-sm font-bold text-gray-900">{worksheet.title}</p>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 shrink-0">{labelize(worksheet.worksheetType)}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ZoomControls zoom={zoom} onChange={setZoom} />
+          <button type="button" onClick={startEdit} className="h-9 px-2.5 sm:px-3 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 flex items-center gap-1.5 shrink-0">
+            <Pencil className="w-3.5 h-3.5" /> Edit
+          </button>
+          <SendToFrontDeskButton kind="worksheet" refId={id} />
+          <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3 sm:px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0">
+            <Printer className="w-3.5 h-3.5" /> Print
+          </button>
+          <button type="button" onClick={handleDelete} disabled={deleteWorksheet.isPending} className="h-9 px-2.5 sm:px-3 rounded-lg bg-red-50 text-red-600 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60 shrink-0">
+            <Trash2 className="w-3.5 h-3.5" /> Delete
+          </button>
+        </div>
       </div>
 
-      <div className="py-8 overflow-x-auto">
-        <div className="shadow-sm mx-auto" style={{ width: 'fit-content' }}>{worksheetDocument}</div>
-      </div>
+      <ScaledDocumentViewport zoom={zoom} onZoomChange={setZoom}>
+        {worksheetDocument}
+      </ScaledDocumentViewport>
 
       {printing && (
         <PrintPortal onDone={() => setPrinting(false)}>{worksheetDocument}</PrintPortal>

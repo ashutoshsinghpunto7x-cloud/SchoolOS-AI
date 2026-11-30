@@ -2,6 +2,9 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowLeft, Loader2, Search, ChevronDown } from 'lucide-react';
+import { goBackOrFallback } from '@/lib/navigation';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { getHomePathForRole } from '@/features/auth/utils/roleHome';
 import { usePeriodSlots } from '../hooks/useTimetable';
 import {
   useTeacherTimetableFor, useGetOrCreateTeacherTimetable, useUpdateTeacherTimetableStatus,
@@ -26,6 +29,8 @@ interface Stamp {
 
 export const TeacherTimetableBuilderPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const fallbackHome = user?.role ? getHomePathForRole(user.role) : '/timetable';
 
   const [teacherSearch, setTeacherSearch] = useState('');
   const [pickerOpen, setPickerOpen]       = useState(false);
@@ -135,8 +140,8 @@ export const TeacherTimetableBuilderPage = () => {
     <div className="min-h-screen w-full bg-[var(--tt-bg)] flex flex-col gap-5 px-6 py-6">
       <button
         type="button"
-        onClick={() => navigate('/principal')}
-        className="flex items-center gap-1.5 text-sm text-[var(--tt-text-muted)] hover:text-[var(--tt-text-primary)] transition-colors w-fit"
+        onClick={() => goBackOrFallback(navigate, fallbackHome)}
+        className="flex items-center gap-1.5 text-sm text-[var(--tt-text-muted)] hover:text-[var(--tt-text-primary)] transition-colors w-fit cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         Back

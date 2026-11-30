@@ -2,12 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Check, Keyboard, Mic, Square, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  CompanionBuddy,
-  SIRI_ORB_SIZE,
-  SiriMiniOrb,
-  useStaticOrbBottom,
-} from './CompanionBuddy';
+import { SiriMiniOrb } from './CompanionBuddy';
 import { companionConfigFor, findCompanionRoute } from './companionConfigs';
 import { useVoice, type VoiceLang } from '@/features/principal-assistant/hooks/useVoice';
 import { useCreateExpenseRecord } from '@/features/accountant-workspace/hooks/useExpense';
@@ -59,7 +54,6 @@ export const AccountantAssistantWidget = () => {
   const { pathname } = useLocation();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const orbBottom = useStaticOrbBottom(BUDDY_CONFIG);
   const createExpense = useCreateExpenseRecord();
 
   const [open, setOpen] = useState(false);
@@ -105,6 +99,15 @@ export const AccountantAssistantWidget = () => {
     setOpen(false);
     reset();
   }, [voice, reset]);
+
+  useEffect(() => {
+    const onToggle = () => {
+      if (open) close();
+      else { reset(); setOpen(true); }
+    };
+    window.addEventListener('schoolos:toggle-assistant', onToggle);
+    return () => window.removeEventListener('schoolos:toggle-assistant', onToggle);
+  }, [open, close, reset]);
 
   const setAmount = (n: number) => {
     setDraft((d) => (d ? { ...d, amount: n } : d));
@@ -529,16 +532,6 @@ export const AccountantAssistantWidget = () => {
         </div>
       )}
       <style>{`@keyframes accBar{0%,100%{height:5px}50%{height:18px}}`}</style>
-      <CompanionBuddy
-        config={BUDDY_CONFIG}
-        open={open}
-        thinking={stage === 'saving' || voice.listening}
-        label="SchoolOS Assistant"
-        onActivate={() => {
-          if (open) close();
-          else { reset(); setOpen(true); }
-        }}
-      />
     </>
   );
 };

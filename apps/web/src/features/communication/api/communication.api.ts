@@ -56,4 +56,32 @@ export const communicationApi = {
     handle(
       apiClient.post<ApiResponse<Communication>>('/communications/whatsapp', { studentId, message })
     ),
+
+  bulkWhatsApp: (payload: {
+    audience: 'all_parents' | 'class_parents' | 'absent_today';
+    className?: string;
+    section?: string;
+    message: string;
+  }) =>
+    handle(
+      apiClient.post<ApiResponse<{ jobId: string; totalRecipients: number; provider: string }>>(
+        '/communications/bulk-whatsapp',
+        payload,
+      ),
+    ),
+
+  bulkCall: (payload: {
+    audience: 'all_parents' | 'class_parents' | 'absent_today';
+    className?: string;
+    section?: string;
+    script: string;
+    voiceUrl?: string;
+    voiceId?: string;
+  }) =>
+    handle(
+      apiClient.post<ApiResponse<{ jobId: string; totalRecipients: number; provider: string }>>(
+        '/communications/bulk-call',
+        payload,
+      ),
+    ),
 };

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Plus, Loader2, CalendarClock, AlertTriangle, Settings } from 'lucide-react';
+import { Plus, Loader2, CalendarClock, AlertTriangle, Settings, LayoutGrid, Users } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
 import { BackLink } from '@/components/workspace/BackLink';
@@ -34,14 +34,39 @@ export const TimetableWorkspace = () => {
 
   return (
     <div className="min-h-screen w-full bg-[#FBF8F3] flex flex-col gap-6 px-6 py-6 font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      {isPrincipal && <BackLink to="/principal" label="Principal Dashboard" />}
+      {(isPrincipal || isAdmin) && (
+        <BackLink
+          to={isPrincipal ? '/principal' : '/administration'}
+          label={isPrincipal ? 'Principal Dashboard' : 'Admin Dashboard'}
+        />
+      )}
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-[#1B2A4E]">Timetable</h1>
-          <p className="text-sm text-[#55607A] mt-0.5">Manage class schedules and teacher assignments</p>
+          <p className="text-sm text-[#55607A] mt-0.5">Manage class schedules, master school grid, and teacher assignments</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => navigate('/timetable/school')}
+            className="flex items-center gap-1.5 h-10 px-4 rounded-xl border border-[#E8E2D6] bg-white
+                       text-sm font-semibold text-[#1B2A4E] hover:bg-[#F3EEE3]/60 transition-colors cursor-pointer"
+          >
+            <LayoutGrid className="w-4 h-4 text-[#254A9A]" />
+            Master Grid
+          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate('/timetable/teacher-builder')}
+              className="flex items-center gap-1.5 h-10 px-4 rounded-xl border border-[#E8E2D6] bg-white
+                         text-sm font-semibold text-[#1B2A4E] hover:bg-[#F3EEE3]/60 transition-colors cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-[#254A9A]" />
+              Teacher Timetables
+            </button>
+          )}
           {isAdmin && (
             <button
               type="button"
@@ -149,8 +174,8 @@ export const TimetableWorkspace = () => {
                 onClick={() => navigate(`/timetable/${tt._id}`)}
                 whileHover={{ y: -3 }}
                 transition={{ duration: 0.15, ease: 'easeOut' }}
-                className="text-left bg-[var(--tt-card)] rounded-[20px] border border-[var(--tt-border)] shadow-sm
-                           hover:border-[#7C5CFF]/30 transition-colors duration-200 p-5"
+                className="text-left bg-white rounded-[20px] border border-[#E8E2D6] shadow-xs
+                           hover:border-[#254A9A]/40 hover:shadow-md transition-all duration-200 p-5 cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div>

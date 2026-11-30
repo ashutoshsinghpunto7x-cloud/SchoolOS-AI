@@ -2,6 +2,7 @@ import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { chatSchema } from './principal-assistant.validation';
 import { recordUsage, UNSUPPORTED_INTENT, IntentDefinition } from './intent-router';
 import { routeMessage } from './unified-router';
+import { matchDeterministicRoute, formatDeterministicData, REASONING_INTENTS } from './deterministic-router';
 import { NAVIGATION_TARGETS, findNavigationTarget } from './navigation.targets';
 import { attendanceIntents } from './principal-assistant.intents';
 import { principalAssistantData } from './principal-assistant.data';
@@ -227,10 +228,6 @@ export const principalAssistantService = {
       };
     }
 
-    if (!openaiProvider.isAvailable()) {
-      throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
-    }
-
     // Step -1 — a one-word reply to our own "students, teachers, or both?"
     // follow-up (typed or tapped as a quick-reply chip) is answered directly,
     // deterministically, and without another LLM round trip.
@@ -252,7 +249,9 @@ export const principalAssistantService = {
     const today = attendanceRepository.todayString();
     const resolution = resolveFollowUp(message, state, today);
     message = resolution.message;
-    if (!resolution.deterministic && !resolution.topicChanged) {
+    // Fast deterministic check BEFORE any LLM rewrite so direct DB queries never wait on an LLM call.
+    const preWriteDeterministic = matchDeterministicRoute(message, ctx.role);
+    if (!preWriteDeterministic && !resolution.deterministic && !resolution.topicChanged && openaiProvider.isAvailable()) {
       message = await rewriteFollowUpWithLlm(message, history, state, ctx);
     }
     // A topic switch drops the old entities, so the new question can't inherit a stale student or class.
@@ -307,13 +306,20 @@ export const principalAssistantService = {
       }
     }
     const forcedStudent = forcedIntent !== null;
+    const deterministicDecision = forcedStudent
+      ? ({ kind: 'intent', id: forcedIntent } as const)
+      : (preWriteDeterministic ?? matchDeterministicRoute(message, ctx.role));
 
-    // Step 0 — ONE routing call decides: open a screen, perform an action
-    // (preview/approve), answer a data question, or unsupported.
+    if (!deterministicDecision && !openaiProvider.isAvailable()) {
+      throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
+    }
+
+    // Step 0 — Zero-LLM deterministic route first; otherwise ONE routing call decides:
+    // open a screen, perform an action (preview/approve), answer a data question, or unsupported.
     let routing: Awaited<ReturnType<typeof routeMessage>>;
     try {
-      routing = forcedStudent
-        ? { decision: { kind: 'intent', id: forcedIntent }, usage: { content: '', model: 'none', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 } } as unknown as Awaited<ReturnType<typeof routeMessage>>
+      routing = deterministicDecision
+        ? { decision: deterministicDecision, usage: { content: '', model: 'deterministic-db', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 } } as unknown as Awaited<ReturnType<typeof routeMessage>>
         : await routeMessage(message, {
         navigation: NAVIGATION_TARGETS.map((t) => ({ id: t.id, description: `${t.label} — ${t.description}` })),
         actions: principalAssistantActionService.listActions(),
@@ -328,7 +334,7 @@ export const principalAssistantService = {
         'AI_UNAVAILABLE',
       );
     }
-    if (!forcedStudent) recordUsage(routing.usage, ctx.schoolId);
+    if (!deterministicDecision) recordUsage(routing.usage, ctx.schoolId);
     const { kind, id: routedId } = routing.decision;
 
     const baseOutcome = { message, topicChanged: resolution.topicChanged };
@@ -360,6 +366,31 @@ export const principalAssistantService = {
     const unsupported = HAS_DEVANAGARI.test(message) ? UNSUPPORTED_REPLY_HI : UNSUPPORTED_REPLY;
 
     if (intentId === UNSUPPORTED_INTENT) {
+      const isDestructive = /\b(delete|wipe|drop|erase|destroy)\b.*\b(all|database|records|everyone|students?|teachers?)\b/i.test(message);
+      if (!isDestructive && openaiProvider.isAvailable()) {
+        try {
+          const aiReply = await openaiProvider.complete({
+            tier: 'reasoning',
+            systemPrompt:
+              'You are the SchoolOS AI Copilot assisting a school leader or teacher. ' +
+              'Answer general school-related questions (drafting circulars/notices, academic planning advice, teaching strategies, school policy templates, or explaining how to use SchoolOS) concisely and helpfully in the same language (English, Hindi, or Hinglish) as the user. ' +
+              'CRITICAL: Never invent or guess live database counts (attendance numbers, fee amounts, student marks). If the user is asking for live school records that were not matched, politely tell them which specific class, student, or report to name.',
+            userPrompt: message,
+            temperature: 0.3,
+            maxTokens: 450,
+          });
+          recordUsage(aiReply, ctx.schoolId);
+          const text = ensureReply(aiReply.content);
+          await remember(ctx, stateForTurn, { ...baseOutcome, reply: text, intentId: null });
+          return {
+            type: 'text',
+            reply: text,
+            quickReplies: HAS_DEVANAGARI.test(message) ? UNSUPPORTED_CHIPS_HI : UNSUPPORTED_CHIPS,
+          };
+        } catch (err) {
+          logger.warn('[PrincipalAssistant] General school AI fallback failed', { err: (err as Error).message });
+        }
+      }
       logger.info('[PrincipalAssistant] Unsupported intent', { schoolId: ctx.schoolId });
       return { type: 'text', reply: unsupported, quickReplies: HAS_DEVANAGARI.test(message) ? UNSUPPORTED_CHIPS_HI : UNSUPPORTED_CHIPS };
     }
@@ -432,24 +463,32 @@ export const principalAssistantService = {
         return { type: 'text', reply: direct };
       }
 
-      // Step 3 — OpenAI formats the pre-computed data into a natural-language answer.
+      // Step 3 — Zero-LLM deterministic formatting for simple DB answers; otherwise tiered OpenAI formatting.
+      const deterministicText = formatDeterministicData(intentId, data, HAS_DEVANAGARI.test(message));
       const userPrompt = `Data (JSON):\n${JSON.stringify(data, null, 2)}\n\nPrincipal's question: ${message}`;
       let reply: string;
       let totalTokens = routerUsage.totalTokens;
-      try {
-        const result = await openaiProvider.complete({
-          systemPrompt: buildFormattingSystemPrompt(),
-          userPrompt,
-          temperature: 0.4,
-          maxTokens: 600,
-        });
-        recordUsage(result, ctx.schoolId);
-        totalTokens += result.totalTokens;
-        reply = ensureReply(result.content);
-        if (reply === FALLBACK_REPLY) reply = plainFallback(data);
-      } catch (err) {
-        logger.error('[PrincipalAssistant] Formatting failed — returning plain data', { schoolId: ctx.schoolId, err: (err as Error).message });
+      if (deterministicText) {
+        reply = deterministicText;
+      } else if (!openaiProvider.isAvailable()) {
         reply = plainFallback(data);
+      } else {
+        try {
+          const result = await openaiProvider.complete({
+            tier: REASONING_INTENTS.has(intentId) ? 'reasoning' : 'fast',
+            systemPrompt: buildFormattingSystemPrompt(),
+            userPrompt,
+            temperature: 0.4,
+            maxTokens: 600,
+          });
+          recordUsage(result, ctx.schoolId);
+          totalTokens += result.totalTokens;
+          reply = ensureReply(result.content);
+          if (reply === FALLBACK_REPLY) reply = plainFallback(data);
+        } catch (err) {
+          logger.error('[PrincipalAssistant] Formatting failed — returning plain data', { schoolId: ctx.schoolId, err: (err as Error).message });
+          reply = plainFallback(data);
+        }
       }
 
       logger.info('[PrincipalAssistant] Chat answered', {

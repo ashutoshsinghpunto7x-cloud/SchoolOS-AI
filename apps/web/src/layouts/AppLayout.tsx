@@ -91,7 +91,7 @@ function AppLayoutInner() {
       <NotificationNudge />
       <ReminderWatcher />
       <HighPriorityMessageGate />
-      {(user?.role === 'principal' || user?.role === 'incharge') && <PrincipalAssistantWidget />}
+      {(user?.role === 'principal' || user?.role === 'incharge' || user?.role === 'admin') && <PrincipalAssistantWidget />}
       <RoleCompanion />
       <FeedbackWidget />
       <WhatsNewPopup />

@@ -1308,6 +1308,9 @@ export const router = createBrowserRouter([
                 element: <ProtectedRoute allowedRoles={['admin', 'principal']} />,
                 children: [
                   { path: 'timetable/teacher-builder', element: <TeacherTimetableBuilderPage /> },
+                  { path: 'administration/academic-plan', element: <PrincipalAcademicPlanPage basePath="/administration/academic-plan" homePath="/administration" /> },
+                  { path: 'administration/academic-plan/teacher/:teacherId', element: <PrincipalAcademicPlanTeacherPage basePath="/administration/academic-plan" /> },
+                  { path: 'administration/academic-plan/:teacherId/:cls/:section/:subject', element: <PrincipalAcademicPlanDetailPage /> },
                   { path: 'school-posts', element: <SchoolPostsPage /> },
                 ],
               },

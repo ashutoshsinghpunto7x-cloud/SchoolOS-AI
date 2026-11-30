@@ -598,18 +598,18 @@ export function TeacherDashboard() {
             { label: 'Apply Leave', onClick: () => setShowApplyLeave(true), d: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z' },
           ].map((q, i) => (
             <Fragment key={q.label}>
-              {/* Winter/phone layout: first 7 shortcuts + a "More" tile; the rest expand on tap. */}
-              {winterOn && i === 7 && (
+              {/* Winter/phone layout: first 7 shortcuts + a "More" tile when collapsed. */}
+              {winterOn && i === 7 && !moreQuick && (
                 <button
                   type="button"
-                  onClick={() => setMoreQuick((v) => !v)}
-                  aria-expanded={moreQuick}
+                  onClick={() => setMoreQuick(true)}
+                  aria-expanded={false}
                   className="tw-q group flex sm:hidden flex-col items-center gap-1.5 text-[11px] text-[#1B2A4E] font-medium cursor-pointer min-h-[44px]"
                 >
-                  <span className="tw-q-ic relative w-[56px] h-[56px] rounded-full bg-[#EEF1F8] flex items-center justify-center text-[#254A9A] text-lg font-bold">
-                    {moreQuick ? '−' : '•••'}
+                  <span className="tw-q-ic relative w-[52px] h-[52px] rounded-full bg-[#EEF1F8] flex items-center justify-center text-[#254A9A] text-lg font-bold">
+                    •••
                   </span>
-                  <span className="text-center leading-tight">{moreQuick ? 'Less' : 'More'}</span>
+                  <span className="text-center leading-tight">More</span>
                 </button>
               )}
               <button
@@ -629,6 +629,19 @@ export function TeacherDashboard() {
               </button>
             </Fragment>
           ))}
+          {winterOn && moreQuick && (
+            <button
+              type="button"
+              onClick={() => setMoreQuick(false)}
+              aria-expanded={true}
+              className="tw-q group flex sm:hidden flex-col items-center gap-1.5 text-[11px] text-[#1B2A4E] font-medium cursor-pointer min-h-[44px]"
+            >
+              <span className="tw-q-ic relative w-[52px] h-[52px] rounded-full bg-[#EEF1F8] flex items-center justify-center text-[#254A9A] text-lg font-bold">
+                −
+              </span>
+              <span className="text-center leading-tight">Less</span>
+            </button>
+          )}
         </div>
 
         {/* 3 Key Metrics */}

@@ -42,6 +42,7 @@ const envSchema = z.object({
   // AI — OpenAI
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  OPENAI_REASONING_MODEL: z.string().default('gpt-4o'),
   // Caps how many OpenAI calls this server instance has in flight at once, across every
   // concurrent teacher/job — the actual defense against a burst of extraction jobs blowing
   // through the org's shared tokens-per-minute budget (a per-job concurrency cap alone doesn't

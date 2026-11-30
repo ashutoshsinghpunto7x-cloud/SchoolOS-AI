@@ -199,58 +199,60 @@ export function QuestionBankPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FBF8F3] dark:bg-transparent pb-24">
-      <div className="sticky top-0 z-10 bg-white/90 dark:bg-black/40 backdrop-blur border-b border-gray-100 dark:border-white/10 px-5 py-3 flex items-center gap-3">
-        <h1 className="text-sm font-bold text-gray-900 dark:text-white flex-1">Question Bank</h1>
-        {groups && groups.length > 0 && (
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#FBF8F3] dark:bg-transparent pb-24">
+      <div className="sticky top-0 z-10 bg-white/90 dark:bg-black/40 backdrop-blur border-b border-gray-100 dark:border-white/10 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-sm font-bold text-gray-900 dark:text-white shrink-0">Question Bank</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {groups && groups.length > 0 && (
+            <button
+              type="button" onClick={toggleSelectMode}
+              className={`h-9 px-2.5 sm:px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shrink-0 ${selectMode ? 'bg-gray-100 dark:bg-white/10 border-gray-200 dark:border-white/10 text-gray-700 dark:text-white' : 'bg-white dark:bg-white/10 border-gray-200 dark:border-white/10 text-gray-700 dark:text-white'}`}
+            >
+              {selectMode ? <X className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
+              {selectMode ? 'Cancel' : 'Select'}
+            </button>
+          )}
           <button
-            type="button" onClick={toggleSelectMode}
-            className={`h-9 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 ${selectMode ? 'bg-gray-100 dark:bg-white/10 border-gray-200 dark:border-white/10 text-gray-700 dark:text-white' : 'bg-white dark:bg-white/10 border-gray-200 dark:border-white/10 text-gray-700 dark:text-white'}`}
+            type="button" onClick={() => navigate('/teacher/question-bank/papers')}
+            className="h-9 px-2.5 sm:px-3 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-700 dark:text-white flex items-center gap-1.5 shrink-0"
           >
-            {selectMode ? <X className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
-            {selectMode ? 'Cancel' : 'Select'}
+            <Files className="w-3.5 h-3.5" /> Papers
           </button>
-        )}
-        <button
-          type="button" onClick={() => navigate('/teacher/question-bank/papers')}
-          className="h-9 px-3 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-700 dark:text-white flex items-center gap-1.5"
-        >
-          <Files className="w-3.5 h-3.5" /> Papers
-        </button>
-        <button
-          type="button" onClick={() => navigate('/teacher/question-bank/generate')}
-          className="h-9 px-3 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-700 dark:text-white flex items-center gap-1.5"
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5" /> Generate Paper
-        </button>
-        <button
-          type="button" onClick={() => navigate('/teacher/question-bank/upload')}
-          className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5"
-        >
-          <Upload className="w-3.5 h-3.5" /> Upload
-        </button>
+          <button
+            type="button" onClick={() => navigate('/teacher/question-bank/generate')}
+            className="h-9 px-2.5 sm:px-3 rounded-lg bg-white dark:bg-white/10 border border-gray-200 dark:border-white/10 text-xs font-semibold text-gray-700 dark:text-white flex items-center gap-1.5 shrink-0"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Generate Paper
+          </button>
+          <button
+            type="button" onClick={() => navigate('/teacher/question-bank/upload')}
+            className="h-9 px-3 sm:px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+          >
+            <Upload className="w-3.5 h-3.5" /> Upload
+          </button>
+        </div>
       </div>
 
       {selectMode && (
-        <div className="sticky top-[57px] z-10 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-100 dark:border-amber-500/20 px-5 py-2.5 flex items-center gap-3">
-          <p className="flex-1 text-xs font-medium text-amber-800 dark:text-amber-300">{selected.size} chapter(s) selected</p>
+        <div className="sticky top-[57px] z-10 bg-amber-50 dark:bg-amber-500/10 border-b border-amber-100 dark:border-amber-500/20 px-4 sm:px-5 py-2.5 flex flex-wrap items-center gap-2">
+          <p className="flex-1 min-w-[120px] text-xs font-medium text-amber-800 dark:text-amber-300">{selected.size} chapter(s) selected</p>
           <button
             type="button" onClick={handleMergeSelected} disabled={selected.size < 2 || mergeGroups.isPending}
             title={selected.size < 2 ? 'Select 2 or more chapters to merge' : undefined}
-            className="h-8 px-3 rounded-lg bg-white dark:bg-white/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+            className="h-8 px-3 rounded-lg bg-white dark:bg-white/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 shrink-0"
           >
             <Merge className="w-3.5 h-3.5" /> Merge selected
           </button>
           <button
             type="button" onClick={handleDeleteSelected} disabled={selected.size === 0 || deleteGroups.isPending}
-            className="h-8 px-3 rounded-lg bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+            className="h-8 px-3 rounded-lg bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" /> Delete selected
           </button>
         </div>
       )}
 
-      <div className="max-w-4xl mx-auto px-5 py-5 space-y-4">
+      <div className="max-w-4xl mx-auto px-4 sm:px-5 py-4 sm:py-5 space-y-4">
         <div className="flex gap-2 flex-wrap">
           <input value={cls} onChange={(e) => setCls(e.target.value)} placeholder="Class"
             className="h-9 w-24 px-3 rounded-lg border border-gray-200 dark:border-white/10 dark:bg-white/5 dark:text-white text-sm" />

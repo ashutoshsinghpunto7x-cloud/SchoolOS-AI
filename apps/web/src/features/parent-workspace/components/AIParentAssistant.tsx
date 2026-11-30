@@ -297,7 +297,7 @@ export function AIParentAssistant({ open, onClose, childId, childName }: AIParen
             role="dialog"
             aria-labelledby={titleId}
             style={{ bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }}
-            className="fixed right-4 sm:right-6 z-50 w-[378px] max-w-[calc(100vw-32px)] h-[512px] max-h-[calc(100vh-140px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"
+            className="fixed right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-36px)] h-[min(68dvh,540px)] sm:h-[540px] max-h-[calc(100vh-110px)] rounded-[22px] border border-[#E8E2D6] bg-white shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"
           >
             <div className="flex-1 min-h-0 bg-white rounded-[20px] flex flex-col overflow-hidden">
             {/* Header */}

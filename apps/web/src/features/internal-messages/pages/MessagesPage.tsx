@@ -1,7 +1,6 @@
 import { useMemo, useState, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { StaffChatPanel, useChatUnread } from '../components/StaffChatPanel';
-import { MessagesSquare, ArrowLeft, Mail, Send, Loader2, BookmarkPlus, Trash2, Inbox, PenSquare, CheckCircle2, Search, X } from 'lucide-react';
+import { MessagesSquare, Mail, Send, Loader2, BookmarkPlus, Trash2, Inbox, PenSquare, CheckCircle2, ChevronDown, Search, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
 import type { InternalMessagePriority, StaffDirectoryEntry, UserRole } from '@schoolos/types';
@@ -40,7 +39,6 @@ function matchesRecipientFilter(role: UserRole, filter: RecipientFilter): boolea
 }
 
 export const MessagesPage = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const canCompose = isPrincipalRole(user?.role) || user?.role === 'admin';
   const isTeacher = user?.role === 'teacher';
@@ -49,62 +47,71 @@ export const MessagesPage = () => {
   const [tab, setTab] = useState<'inbox' | 'compose' | 'chat'>(
     () => (new URLSearchParams(window.location.search).get('tab') === 'chat' ? 'chat' : 'inbox'),
   );
+  const isChatTab = tab === 'chat' && canChat;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto pb-24 lg:pb-6">
-      {isTeacher && (
-        <button
-          onClick={() => navigate('/teacher')}
-          className="flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors mb-3 -ml-1 p-1"
-          type="button"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back
-        </button>
-      )}
-      <div className="flex items-center gap-3 mb-1">
-        <Mail className="w-6 h-6 text-[#1B2A4E]" />
-        <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
-      </div>
-      <p className="text-sm text-gray-500 mb-6">
-        {canCompose ? 'Send messages to staff and view your inbox.' : 'Messages from your school administration.'}
-      </p>
-
-      {(canCompose || canChat) && (
-        <div className="flex items-center gap-2 mb-5">
-          <button
-            onClick={() => setTab('inbox')}
-            className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
-              tab === 'inbox' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-            }`}
-          >
-            <Inbox className="w-3.5 h-3.5" /> Inbox
-          </button>
-          {canCompose && (
-            <button
-              onClick={() => setTab('compose')}
-              className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
-                tab === 'compose' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              <PenSquare className="w-3.5 h-3.5" /> Compose
-            </button>
-          )}
-          {canChat && (
-            <button
-              onClick={() => setTab('chat')}
-              className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
-                tab === 'chat' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              <MessagesSquare className="w-3.5 h-3.5" /> Chat
-              {chatUnread > 0 && <span className="text-[11px] font-bold bg-red-500 text-white rounded-full px-1.5">{chatUnread}</span>}
-            </button>
-          )}
+    <div
+      className={
+        isChatTab
+          ? 'w-full max-w-5xl mx-auto flex flex-col h-[calc(100dvh-128px)] md:h-[calc(100dvh-100px)] px-0 sm:px-4 pt-2 sm:pt-4 pb-0'
+          : 'px-3.5 pt-3 pb-24 lg:p-6 max-w-4xl mx-auto lg:pb-6'
+      }
+    >
+      <div className={isChatTab ? 'px-3 pb-2 flex items-center justify-between gap-2 shrink-0 flex-wrap' : 'mb-4'}>
+        <div className="flex items-center gap-2">
+          <Mail className={isChatTab ? 'w-5 h-5 text-[#1B2A4E]' : 'w-5 h-5 sm:w-6 sm:h-6 text-[#1B2A4E]'} />
+          <h1 className={isChatTab ? 'text-lg font-bold text-gray-900' : 'text-xl sm:text-2xl font-bold text-gray-900'}>Messages</h1>
         </div>
-      )}
+        {!isChatTab && (
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5 mb-3">
+            {canCompose ? 'Send messages to staff and view your inbox.' : 'Messages from your school administration.'}
+          </p>
+        )}
 
-      {tab === 'chat' && canChat ? <StaffChatPanel /> : tab === 'compose' && canCompose ? <ComposePanel /> : <InboxPanel />}
+        {(canCompose || canChat) && (
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setTab('inbox')}
+              className={`px-3 py-1 rounded-full text-xs sm:text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
+                tab === 'inbox' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <Inbox className="w-3.5 h-3.5" /> Inbox
+            </button>
+            {canCompose && (
+              <button
+                onClick={() => setTab('compose')}
+                className={`px-3 py-1 rounded-full text-xs sm:text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
+                  tab === 'compose' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                <PenSquare className="w-3.5 h-3.5" /> Compose
+              </button>
+            )}
+            {canChat && (
+              <button
+                onClick={() => setTab('chat')}
+                className={`px-3 py-1 rounded-full text-xs sm:text-sm font-semibold border transition-colors flex items-center gap-1.5 ${
+                  tab === 'chat' ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                <MessagesSquare className="w-3.5 h-3.5" /> Chat
+                {chatUnread > 0 && <span className="text-[11px] font-bold bg-red-500 text-white rounded-full px-1.5">{chatUnread}</span>}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {isChatTab ? (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <StaffChatPanel />
+        </div>
+      ) : tab === 'compose' && canCompose ? (
+        <ComposePanel />
+      ) : (
+        <InboxPanel />
+      )}
     </div>
   );
 };
@@ -112,50 +119,97 @@ export const MessagesPage = () => {
 function InboxPanel() {
   const { data, isLoading } = useInternalMessages();
   const markRead = useMarkMessageRead();
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 text-blue-500 animate-spin" />
+        <Loader2 className="w-6 h-6 text-[#254A9A] animate-spin" />
       </div>
     );
   }
 
   if (!data || data.messages.length === 0) {
-    return <div className="bg-white rounded-2xl border border-gray-200 py-16 text-center text-sm text-gray-400">No messages yet.</div>;
+    return <div className="bg-white rounded-2xl border border-[#E8E2D6] py-16 text-center text-sm text-[#7B859D]">No messages yet.</div>;
   }
 
+  const toggle = (id: string, isRead: boolean) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+    if (!isRead) markRead.mutate(id);
+  };
+
   return (
-    <div className="space-y-2">
-      {data.messages.map((m) => (
-        <div
-          key={m._id}
-          onClick={() => !m.isRead && markRead.mutate(m._id)}
-          className={`bg-white rounded-xl border p-4 cursor-pointer transition-colors ${
-            m.isRead ? 'border-gray-100' : 'border-blue-200 bg-blue-50/30'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                {m.priority === 'high' && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-red-50 text-red-600 border border-red-100">
-                    High Priority
+    <div className="space-y-2.5">
+      {data.messages.map((m) => {
+        const isExpanded = expandedId === m._id;
+        return (
+          <div
+            key={m._id}
+            className={`bg-white rounded-2xl border transition-all overflow-hidden ${
+              isExpanded
+                ? 'border-[#254A9A]/40 shadow-sm'
+                : m.isRead
+                  ? 'border-[#E8E2D6] hover:border-[#1B2A4E]/25'
+                  : 'border-blue-200 bg-blue-50/30 hover:border-blue-300'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => toggle(m._id, m.isRead)}
+              aria-expanded={isExpanded}
+              className="w-full text-left p-4 flex items-start justify-between gap-3 cursor-pointer"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  {!m.isRead && (
+                    <span className="w-2 h-2 rounded-full bg-[#254A9A] shrink-0" aria-label="Unread" />
+                  )}
+                  {m.priority === 'high' && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-red-50 text-red-600 border border-red-100 shrink-0">
+                      High Priority
+                    </span>
+                  )}
+                  <h3 className={`font-bold text-[#1B2A4E] text-sm m-0 ${isExpanded ? '' : 'truncate'}`}>
+                    {m.subject}
+                  </h3>
+                </div>
+                {!isExpanded && (
+                  <p className="text-sm text-[#55607A] line-clamp-2 m-0">{m.body}</p>
+                )}
+                <p className="text-xs text-[#7B859D] mt-1.5 m-0">
+                  From {m.senderName} · {new Date(m.createdAt).toLocaleString()}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                {m.priority === 'high' && m.acknowledgedAt && (
+                  <span title="Acknowledged">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                   </span>
                 )}
-                <h3 className="font-bold text-gray-900 text-sm truncate">{m.subject}</h3>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#7B859D] transition-transform duration-200 ${
+                    isExpanded ? 'rotate-180 text-[#1B2A4E]' : ''
+                  }`}
+                />
               </div>
-              <p className="text-sm text-gray-600 line-clamp-2">{m.body}</p>
-              <p className="text-xs text-gray-400 mt-1.5">From {m.senderName} · {new Date(m.createdAt).toLocaleString()}</p>
-            </div>
-            {m.priority === 'high' && m.acknowledgedAt && (
-              <span title="Acknowledged" className="flex-shrink-0 mt-0.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              </span>
+            </button>
+
+            {isExpanded && (
+              <div className="px-4 pb-4 pt-3 border-t border-[#EFEAE0] bg-[#FBF8F3]/50">
+                <p className="text-sm text-[#1B2A4E] leading-relaxed whitespace-pre-line m-0">
+                  {m.body}
+                </p>
+                {m.priority === 'high' && m.acknowledgedAt && (
+                  <p className="text-xs text-emerald-700 font-medium mt-3 m-0 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Acknowledged on {new Date(m.acknowledgedAt).toLocaleString()}
+                  </p>
+                )}
+              </div>
             )}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

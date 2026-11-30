@@ -26,11 +26,18 @@ export function PlanMonthView({ weeks, onSelectWeek, tickFor }: {
             {total > 0 && <TickBox {...tick} label={`Mark the week of ${week.rangeLabel} done`} />}
             <button type="button" onClick={() => onSelectWeek(week.weekStart)} className="flex-1 min-w-0 text-left flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-bold text-gray-400 dark:text-white/30 uppercase tracking-wide mb-1">
-                Week of {week.rangeLabel}{total > 0 ? ` · ${done}/${total} done` : ''}
-              </p>
+              <div className="flex items-center gap-2 mb-1">
+                <p className="text-[11px] font-bold text-gray-400 dark:text-white/30 uppercase tracking-wide">
+                  Week of {week.rangeLabel}
+                </p>
+                {total > 0 && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF1F8] text-[#1B2A4E] dark:bg-white/10 dark:text-white/80">
+                    {done}/{total}
+                  </span>
+                )}
+              </div>
               {labels.length > 0 ? (
-                <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{labels.join(' · ')}</p>
+                <p className="text-sm font-bold text-gray-900 dark:text-white line-clamp-2 leading-snug">{labels.join(' · ')}</p>
               ) : (
                 <div className="flex items-center gap-1.5 text-gray-400 dark:text-white/30">
                   <CalendarX2 className="w-3.5 h-3.5" />

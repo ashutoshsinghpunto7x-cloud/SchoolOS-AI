@@ -7,15 +7,7 @@ import { usePrincipalAssistant } from '../hooks/usePrincipalAssistant';
 import { useVoice, type VoiceLang } from '../hooks/useVoice';
 import { ChatMessage } from './ChatMessage';
 import { PLAN_SUGGESTIONS } from '@/features/academic-plan/assistant/usePlanAssistant';
-import {
-  CompanionBuddy,
-  SIRI_ORB_SIZE,
-  SiriMiniOrb,
-  useStaticOrbBottom,
-} from '@/features/companion/CompanionBuddy';
-import { companionConfigFor } from '@/features/companion/companionConfigs';
-
-const BUDDY_CONFIG = companionConfigFor('principal')!;
+import { SiriMiniOrb } from '@/features/companion/CompanionBuddy';
 
 const SUGGESTIONS = [
   "Today's attendance",
@@ -56,9 +48,14 @@ function writeStored(key: string, value: string): void {
 export const PrincipalAssistantWidget = () => {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const orbBottom = useStaticOrbBottom(BUDDY_CONFIG);
 
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onToggle = () => setOpen((v) => !v);
+    window.addEventListener('schoolos:toggle-assistant', onToggle);
+    return () => window.removeEventListener('schoolos:toggle-assistant', onToggle);
+  }, []);
   const [input, setInput] = useState('');
   const [speakReplies, setSpeakReplies] = useState(() => readStored(STORAGE_SPEAK) === '1');
   const [lang, setLang] = useState<VoiceLang>(() => (readStored(STORAGE_LANG) === 'hi-IN' ? 'hi-IN' : 'en-IN'));
@@ -163,12 +160,9 @@ export const PrincipalAssistantWidget = () => {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
-          style={{ bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }}
           className={cn(
-            // Phone: compact sheet (short while empty, capped at ~55% of the screen once chatting) so an
-            // accidental tap on the orb never covers the dashboard. Tablet/desktop keep the full panel.
-            'fixed right-3 sm:right-6 z-50 w-[400px] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-32px)] sm:h-[560px] max-h-[calc(100dvh-120px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
-            messages.length === 0 ? 'h-auto' : 'h-[min(55dvh,420px)]',
+            // Thinner, taller chatbox anchored below the topbar AI launcher.
+            'fixed top-[58px] md:top-[82px] right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-24px)] h-[min(72dvh,540px)] sm:h-[540px] max-h-[calc(100dvh-100px)] rounded-[22px] border border-[#E8E2D6] bg-white shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
           )}
         >
           <div className="flex-1 min-h-0 bg-white rounded-[20px] flex flex-col overflow-hidden">
@@ -292,7 +286,7 @@ export const PrincipalAssistantWidget = () => {
             {voice.voiceError && <p className="text-[12px] text-red-600 m-0">{voice.voiceError}</p>}
           </div>
 
-          {/* Minimalist Pill Input */}
+          {/* Minimalist Pill Input with Accessible Mic & Sound Wave */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -300,35 +294,64 @@ export const PrincipalAssistantWidget = () => {
             }}
             className="p-3 bg-white border-t border-[#EFEAE0] shrink-0"
           >
-            <div className="flex items-center gap-1 bg-[#FBF8F3] border border-[#E8E2D6] focus-within:border-[#1B2A4E]/40 focus-within:bg-white rounded-full pl-4 pr-1.5 py-1 transition-colors shadow-[inset_0_1px_2px_rgba(27,42,78,0.04)]">
-              <input
-                type="text"
-                autoFocus
-                value={voice.listening ? voice.interim : input}
-                onChange={(e) => setInput(e.target.value)}
-                readOnly={voice.listening}
-                placeholder={voice.listening ? 'Listening…' : 'Message assistant…'}
-                disabled={isLoading}
-                aria-label="Message the assistant"
-                className="flex-1 min-w-0 bg-transparent py-1 text-[13px] text-[#1B2A4E] placeholder:text-[#8A93A8] outline-none"
-              />
+            <div className="flex items-center gap-2 bg-[#FBF8F3] border border-[#E8E2D6] focus-within:bg-white rounded-full p-1.5 transition-colors shadow-[inset_0_1px_2px_rgba(27,42,78,0.04)]">
               {voice.supported && (
                 <button
                   type="button"
                   onClick={onMic}
                   disabled={isLoading}
-                  aria-label="Voice input"
+                  aria-label={voice.listening ? 'Stop listening' : 'Speak a command'}
                   aria-pressed={voice.listening}
                   className={cn(
-                    'w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-colors shadow-sm',
+                    'h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-all',
                     voice.listening
-                      ? 'bg-red-500 text-white animate-pulse'
-                      : 'bg-[#1B2A4E] text-white hover:bg-[#2A3C6A]',
+                      ? 'w-12 bg-gradient-to-r from-[#254A9A] to-[#D9822B] text-white shadow-sm'
+                      : 'w-10 bg-[#EEF1F8] text-[#1B2A4E] hover:bg-[#DCE4F5] active:scale-95',
                   )}
                 >
-                  {voice.listening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-6 h-6" />}
+                  {voice.listening ? (
+                    <span className="inline-flex items-center justify-center gap-[3px]" aria-hidden="true">
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                    </span>
+                  ) : (
+                    <Mic className="w-5 h-5" strokeWidth={2} />
+                  )}
                 </button>
               )}
+              <input
+                type="text"
+                autoFocus
+                value={
+                  voice.listening
+                    ? voice.interim || (lang === 'hi-IN' ? 'सुन रहा हूँ…' : 'Listening…')
+                    : isLoading
+                      ? (lang === 'hi-IN' ? 'समझ रहा हूँ…' : 'Understanding…')
+                      : input
+                }
+                onChange={(e) => setInput(e.target.value)}
+                readOnly={voice.listening || isLoading}
+                placeholder={
+                  voice.listening
+                    ? (lang === 'hi-IN' ? 'सुन रहा हूँ…' : 'Listening…')
+                    : isLoading
+                      ? (lang === 'hi-IN' ? 'समझ रहा हूँ…' : 'Understanding…')
+                      : 'Message or tap mic…'
+                }
+                aria-label="Message the assistant"
+                className={cn(
+                  'flex-1 min-w-0 bg-transparent py-1.5 text-[13.5px] outline-none focus:outline-none focus:ring-0',
+                  !voice.supported && 'pl-2.5',
+                  voice.listening && !voice.interim
+                    ? 'text-[#254A9A] font-medium animate-pulse'
+                    : isLoading
+                      ? 'text-[#55607A] font-medium animate-pulse'
+                      : 'text-[#1B2A4E] placeholder:text-[#8A93A8]',
+                )}
+              />
               {isLoading ? (
                 <button
                   type="button"
@@ -344,7 +367,12 @@ export const PrincipalAssistantWidget = () => {
                   type="submit"
                   disabled={!input.trim() || voice.listening}
                   aria-label="Send"
-                  className="w-9 h-9 rounded-full bg-[#1B2A4E] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-25 transition-opacity"
+                  className={cn(
+                    'w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors',
+                    input.trim() && !voice.listening
+                      ? 'bg-[#1B2A4E] hover:bg-[#15223E] text-white cursor-pointer'
+                      : 'bg-[#E5E7EB] text-[#9CA3AF] cursor-default',
+                  )}
                 >
                   <ArrowUp className="w-4 h-4" strokeWidth={2.2} />
                 </button>
@@ -354,13 +382,6 @@ export const PrincipalAssistantWidget = () => {
           </div>
         </div>
       )}
-      <CompanionBuddy
-        config={BUDDY_CONFIG}
-        open={open}
-        thinking={isLoading}
-        label="SchoolOS Assistant"
-        onActivate={() => setOpen((v) => !v)}
-      />
     </>
   );
 };

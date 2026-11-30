@@ -11,6 +11,9 @@ export interface LLMCompletionInput {
   jsonResponse?: boolean;
   /** Optional image (data URI) to attach for vision-capable models. */
   imageDataUri?: string;
+  /** Optional explicit model name or complexity tier ('fast' => gpt-4o-mini, 'reasoning' => gpt-4o). */
+  model?: string;
+  tier?: 'fast' | 'reasoning';
 }
 
 export interface LLMCompletionOutput {

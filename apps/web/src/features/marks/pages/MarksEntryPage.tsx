@@ -78,7 +78,7 @@ const WORKFLOW_BADGE: Record<MarksWorkflowStatus, { label: string; className: st
 // actions (Approve/Request Correction/Publish/Lock/Reopen) to move a batch
 // back to an editable status rather than bypassing the workflow.
 function rowIsEditable(status: MarksWorkflowStatus | null, role?: string): boolean {
-  if (status === null || status === 'draft' || status === 'needs_correction' || status === 'reopened') return true;
+  if (status === null || status === 'draft' || status === 'submitted' || status === 'needs_correction' || status === 'reopened') return true;
   return role === 'teacher' && status !== 'locked';
 }
 
@@ -242,19 +242,21 @@ function StudentRow({
             </p>
           ) : null}
         </div>
-        {row.workflowStatus && (
-          <span className={cn('text-[10px] font-bold px-2 py-1 rounded-full shrink-0', WORKFLOW_BADGE[row.workflowStatus].className)}>
-            {WORKFLOW_BADGE[row.workflowStatus].label}
-          </span>
-        )}
-        <select
-          value={rowStatus}
-          disabled={!canEdit}
-          onChange={(e) => onChangeStatus(row.studentId, e.target.value as ComponentStatus)}
-          className="text-xs font-semibold rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-white/70 px-2 py-1.5 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20"
-        >
-          {statusOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          <select
+            value={rowStatus}
+            disabled={!canEdit}
+            onChange={(e) => onChangeStatus(row.studentId, e.target.value as ComponentStatus)}
+            className="text-xs font-semibold rounded-lg border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-white/70 px-2 py-1.5 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20"
+          >
+            {statusOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          {row.workflowStatus && (
+            <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', WORKFLOW_BADGE[row.workflowStatus].className)}>
+              {WORKFLOW_BADGE[row.workflowStatus].label}
+            </span>
+          )}
+        </div>
         {!selectMode && deletable && (
           <button
             type="button"
@@ -615,21 +617,21 @@ function SimpleMarksEntryPage() {
       });
       setDirty(false);
       draft.markSubmitted();
-      toast.success('Draft saved', { description: `${ready.length} of ${rows.length} students saved` });
+      toast.success('Draft saved', { description: `${ready.length} of ${rows.length} students saved`, duration: 2000 });
     } catch (err) {
-      toast.error('Could not save marks', { description: err instanceof Error ? err.message : 'Check your connection and try again.' });
+      toast.error('Could not save marks', { description: err instanceof Error ? err.message : 'Check your connection and try again.', duration: 2000 });
     }
   }
 
   async function handleSubmit() {
     if (!cls || !section || !examId || !subjectName) return;
-    if (dirty) { toast.error('Save your changes before submitting'); return; }
+    if (dirty) { toast.error('Save your changes before submitting', { duration: 2000 }); return; }
     try {
       const result = await submitForReview({ examId, class: cls, section, subjectName });
       draft.markSubmitted();
-      toast.success(`Submitted for review`, { description: `${result.updated} record(s) sent to your admin/principal` });
+      toast.success(`Submitted for review`, { description: `${result.updated} record(s) sent to your admin/principal`, duration: 2000 });
     } catch (err) {
-      toast.error('Could not submit', { description: err instanceof Error ? err.message : 'Check your connection and try again.' });
+      toast.error('Could not submit', { description: err instanceof Error ? err.message : 'Check your connection and try again.', duration: 2000 });
     }
   }
 
@@ -724,10 +726,10 @@ function SimpleMarksEntryPage() {
     // first few students (no scrollbar, no error) since it's the descendant that
     // absorbs that shrink. shrink-0 forces this div to its natural content size so
     // `main`'s overflow-y-auto has something real to scroll.
-    <div className="min-h-screen shrink-0 bg-[#F8FAFC] dark:bg-[#0B0518] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden shrink-0 bg-[#F8FAFC] dark:bg-[#0B0518] flex flex-col">
       <div className="bg-white dark:bg-[#0F0821] border-b border-gray-100 dark:border-white/5 px-4 py-4">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => navigate(`${basePath}/marks`)} className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button type="button" onClick={() => navigate(`${basePath}/marks`)} className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
             <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-white/70" />
           </button>
           <div className="flex-1 min-w-0">
@@ -737,11 +739,13 @@ function SimpleMarksEntryPage() {
             {table && <p className="text-xs text-gray-400 dark:text-white/40 truncate">{table.exam.name}</p>}
           </div>
           <DraftStatusIndicator status={draft.status} lastSavedAt={draft.lastSavedAt} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 mt-3">
           <button
             type="button"
             onClick={() => setShowAiModal(true)}
             disabled={!table || editableRows.length === 0}
-            className="h-9 px-3 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-violet-600 to-pink-500 hover:from-violet-700 hover:to-pink-600 disabled:opacity-40 flex items-center gap-1.5 shrink-0 transition-colors"
+            className="h-9 px-3 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#1B2A4E] to-[#254A9A] hover:from-[#152240] hover:to-[#1E3D82] disabled:opacity-40 flex items-center gap-1.5 shrink-0 transition-colors"
             title="Fill marks from a photo or voice note"
           >
             <Sparkles className="w-3.5 h-3.5" /> AI Fill
@@ -769,7 +773,7 @@ function SimpleMarksEntryPage() {
         </div>
 
         {summary && (
-          <div className="flex gap-2 mt-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-4">
             <KpiPill label="Total" value={summary.totalStudents} />
             <KpiPill label="Completed" value={localCompleted} tone="ok" />
             <KpiPill label="Pending" value={localPending} tone={localPending > 0 ? 'warn' : undefined} />
@@ -923,17 +927,17 @@ function SimpleMarksEntryPage() {
                   it that same bottom-16 offset just floats the bar above dead space. */}
               <div className={cn('h-24', !isPrincipalOrAdmin && 'max-lg:h-[136px]')} aria-hidden="true" />
               <div className={cn(
-                'fixed inset-x-0 z-30 px-4 py-3 bg-[#F8FAFC] dark:bg-[#0B0518] border-t border-gray-200/60 dark:border-white/5 flex gap-2.5',
+                'fixed inset-x-0 z-30 px-3 sm:px-4 py-3 bg-[#F8FAFC] dark:bg-[#0B0518] border-t border-gray-200/60 dark:border-white/5 flex gap-2',
                 isPrincipalOrAdmin ? 'bottom-0' : 'bottom-16 lg:bottom-0',
               )}>
                 <button
                   type="button"
                   onClick={handleSaveDraft}
                   disabled={isSaving || !dirty}
-                  className="flex-1 h-12 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-white/80 text-sm font-bold flex items-center justify-center gap-2 hover:bg-gray-50 dark:hover:bg-white/10 disabled:opacity-50 transition-colors"
+                  className="flex-1 min-w-0 h-12 px-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-white/80 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-gray-50 dark:hover:bg-white/10 disabled:opacity-50 transition-colors"
                 >
-                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save Draft
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Save className="w-4 h-4 shrink-0" />}
+                  <span className="truncate">Save Draft</span>
                 </button>
                 <button
                   type="button"
@@ -943,13 +947,13 @@ function SimpleMarksEntryPage() {
                     unfilledCount > 0 ? `${unfilledCount} student(s) have missing marks`
                     : hasInvalid ? 'Fix invalid marks first'
                     : dirty ? 'Save your changes first'
-                    : !allEditable ? 'Some students are already submitted/approved — use Review Actions above, or ask to reopen'
+                    : !allEditable ? 'Some students are already locked — ask to reopen'
                     : undefined
                   }
-                  className="flex-1 h-12 rounded-xl bg-gradient-to-r from-violet-600 to-pink-500 text-white text-sm font-bold flex items-center justify-center gap-2 hover:from-violet-700 hover:to-pink-600 disabled:opacity-40 transition-colors"
+                  className="flex-1 min-w-0 h-12 px-3 rounded-xl bg-gradient-to-r from-[#1B2A4E] to-[#254A9A] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 hover:from-[#152240] hover:to-[#1E3D82] disabled:opacity-40 transition-colors"
                 >
-                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  Submit for Review
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Send className="w-4 h-4 shrink-0" />}
+                  <span className="truncate">Submit for Review</span>
                 </button>
               </div>
             </>
@@ -1166,16 +1170,16 @@ function CompoundMarksEntryPage({ cls, section, subjectName, examId, skills, exa
       }
       await queryClient.invalidateQueries({ queryKey: marksKeys.all });
       setDirty(false);
-      toast.success('Draft saved', { description: `Marks saved across ${skills.length} skills` });
+      toast.success('Draft saved', { description: `Marks saved across ${skills.length} skills`, duration: 2000 });
     } catch (err) {
-      toast.error('Could not save marks', { description: err instanceof Error ? err.message : 'Check your connection and try again.' });
+      toast.error('Could not save marks', { description: err instanceof Error ? err.message : 'Check your connection and try again.', duration: 2000 });
     } finally {
       setIsSaving(false);
     }
   }
 
   async function handleSubmit() {
-    if (dirty) { toast.error('Save your changes before submitting'); return; }
+    if (dirty) { toast.error('Save your changes before submitting', { duration: 2000 }); return; }
     setIsSubmitting(true);
     try {
       let updated = 0;
@@ -1184,9 +1188,9 @@ function CompoundMarksEntryPage({ cls, section, subjectName, examId, skills, exa
         updated += result.updated;
       }
       await queryClient.invalidateQueries({ queryKey: marksKeys.all });
-      toast.success('Submitted for review', { description: `${updated} record(s) sent to your admin/principal` });
+      toast.success('Submitted for review', { description: `${updated} record(s) sent to your admin/principal`, duration: 2000 });
     } catch (err) {
-      toast.error('Could not submit', { description: err instanceof Error ? err.message : 'Check your connection and try again.' });
+      toast.error('Could not submit', { description: err instanceof Error ? err.message : 'Check your connection and try again.', duration: 2000 });
     } finally {
       setIsSubmitting(false);
     }
@@ -1248,7 +1252,7 @@ function CompoundMarksEntryPage({ cls, section, subjectName, examId, skills, exa
     // shrink-0: see SimpleMarksEntryPage's identical root div for why this is required —
     // without it, `main`'s flex-col layout crushes this page down to viewport height and
     // the rows list's overflow-hidden silently eats everything past the first few rows.
-    <div className="min-h-screen shrink-0 bg-[#F8FAFC] dark:bg-[#0B0518] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden shrink-0 bg-[#F8FAFC] dark:bg-[#0B0518] flex flex-col">
       <div className="bg-white dark:bg-[#0F0821] border-b border-gray-100 dark:border-white/5 px-4 py-4">
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => navigate(`${basePath}/marks`)} className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
@@ -1265,7 +1269,7 @@ function CompoundMarksEntryPage({ cls, section, subjectName, examId, skills, exa
           </div>
         </div>
 
-        <div className="flex gap-2 mt-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="grid grid-cols-3 gap-2 mt-4">
           <KpiPill label="Total" value={totalStudents} />
           <KpiPill label="Completed" value={localCompleted} tone="ok" />
           <KpiPill label="Pending" value={unfilledCount} tone={unfilledCount > 0 ? 'warn' : undefined} />
@@ -1418,17 +1422,17 @@ function CompoundMarksEntryPage({ cls, section, subjectName, examId, skills, exa
                   role-aware: only the teacher portal has a mobile bottom nav to clear. */}
               <div className={cn('h-24', !isPrincipalOrAdmin && 'max-lg:h-[136px]')} aria-hidden="true" />
               <div className={cn(
-                'fixed inset-x-0 z-30 px-4 py-3 bg-[#F8FAFC] dark:bg-[#0B0518] border-t border-gray-200/60 dark:border-white/5 flex gap-2.5',
+                'fixed inset-x-0 z-30 px-3 sm:px-4 py-3 bg-[#F8FAFC] dark:bg-[#0B0518] border-t border-gray-200/60 dark:border-white/5 flex gap-2',
                 isPrincipalOrAdmin ? 'bottom-0' : 'bottom-16 lg:bottom-0',
               )}>
                 <button
                   type="button"
                   onClick={handleSaveDraft}
                   disabled={isSaving || !dirty}
-                  className="flex-1 h-12 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-white/80 text-sm font-bold flex items-center justify-center gap-2 hover:bg-gray-50 dark:hover:bg-white/10 disabled:opacity-50 transition-colors"
+                  className="flex-1 min-w-0 h-12 px-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-gray-700 dark:text-white/80 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-gray-50 dark:hover:bg-white/10 disabled:opacity-50 transition-colors"
                 >
-                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save Draft
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Save className="w-4 h-4 shrink-0" />}
+                  <span className="truncate">Save Draft</span>
                 </button>
                 <button
                   type="button"
@@ -1438,13 +1442,13 @@ function CompoundMarksEntryPage({ cls, section, subjectName, examId, skills, exa
                     unfilledCount > 0 ? `${unfilledCount} student(s) have missing marks`
                     : hasInvalid ? 'Fix invalid marks first'
                     : dirty ? 'Save your changes first'
-                    : !allEditable ? 'Some students are already submitted/approved — use Review Actions above, or ask to reopen'
+                    : !allEditable ? 'Some students are already locked — ask to reopen'
                     : undefined
                   }
-                  className="flex-1 h-12 rounded-xl bg-gradient-to-r from-violet-600 to-pink-500 text-white text-sm font-bold flex items-center justify-center gap-2 hover:from-violet-700 hover:to-pink-600 disabled:opacity-40 transition-colors"
+                  className="flex-1 min-w-0 h-12 px-3 rounded-xl bg-gradient-to-r from-[#1B2A4E] to-[#254A9A] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 hover:from-[#152240] hover:to-[#1E3D82] disabled:opacity-40 transition-colors"
                 >
-                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  Submit for Review
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Send className="w-4 h-4 shrink-0" />}
+                  <span className="truncate">Submit for Review</span>
                 </button>
               </div>
             </>

@@ -66,18 +66,18 @@ export function StaffChatPanel() {
   const list = (rooms.data?.rooms ?? []).filter((r) => r.title.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden grid md:grid-cols-[280px_1fr] min-h-[480px]">
+    <div className="h-full min-h-0 flex-1 bg-white rounded-none sm:rounded-2xl border-y sm:border border-gray-200 overflow-hidden grid grid-cols-1 md:grid-cols-[280px_1fr]">
       {/* Room list: hidden on mobile while a conversation is open */}
-      <div className={`border-r border-gray-100 ${activeKey ? 'hidden md:block' : 'block'}`}>
+      <div className={`min-h-0 flex-col border-r border-gray-100 ${activeKey ? 'hidden md:flex' : 'flex'}`}>
         {!isTeacher && (
-          <div className="p-3 border-b border-gray-100">
+          <div className="p-3 border-b border-gray-100 shrink-0">
             <input
               value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search teachers"
               className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />
           </div>
         )}
-        <ul className="max-h-[560px] overflow-y-auto">
+        <ul className="flex-1 min-h-0 overflow-y-auto">
           {list.map((r) => (
             <li key={r.roomKey}>
               <button
@@ -106,32 +106,33 @@ export function StaffChatPanel() {
       </div>
 
       {/* Conversation */}
-      <div className={`flex-col ${activeKey ? 'flex' : 'hidden md:flex'}`}>
+      <div className={`min-h-0 flex-col ${activeKey ? 'flex' : 'hidden md:flex'}`}>
         {!active ? (
           <div className="flex-1 flex items-center justify-center text-sm text-gray-400 p-8">Select a chat to start talking.</div>
         ) : (
           <>
-            <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
+            <div className="px-4 py-2.5 border-b border-gray-100 flex items-center gap-2 shrink-0 bg-white">
               <button type="button" onClick={() => setActiveKey(null)} className="md:hidden p-1 -ml-1 text-gray-500" aria-label="Back to chats">
                 <ArrowLeft className="w-4 h-4" />
               </button>
-              <div>
-                <div className="text-sm font-bold text-gray-900">{active.title}</div>
-                <div className="text-xs text-gray-400">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-gray-900 truncate">{active.title}</div>
+                <div className="text-xs text-gray-400 truncate">
                   {active.type === 'group'
                     ? 'Everyone: principal, admin and all teachers'
                     : isTeacher ? 'Private with school administration' : 'Private thread with this teacher'}
                 </div>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-2 max-h-[420px] bg-gray-50/50">
+            <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2 bg-gray-50/50 flex flex-col">
+              <div className="mt-auto" />
               {messages.isLoading && <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 text-blue-500 animate-spin" /></div>}
               {messageCount === 0 && <p className="text-center text-sm text-gray-400 py-8">No messages yet. Say hello.</p>}
               {messages.data?.messages.map((m) => {
                 const mine = m.senderUserId === user?.userId;
                 return (
                   <div key={m._id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${mine ? 'bg-[#1B2A4E] text-white rounded-br-sm' : 'bg-white border border-gray-200 text-gray-900 rounded-bl-sm'}`}>
+                    <div className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm ${mine ? 'bg-[#1B2A4E] text-white rounded-br-sm' : 'bg-white border border-gray-200 text-gray-900 rounded-bl-sm'}`}>
                       {!mine && <div className="text-[11px] font-semibold text-blue-700 mb-0.5">{m.senderName}</div>}
                       <div className="whitespace-pre-wrap break-words">{m.body}</div>
                       <div className={`text-[10px] mt-1 text-right ${mine ? 'text-white/60' : 'text-gray-400'}`}>{fmtTime(m.createdAt)}</div>
@@ -141,15 +142,15 @@ export function StaffChatPanel() {
               })}
               <div ref={bottomRef} />
             </div>
-            <form onSubmit={onSubmit} className="p-3 border-t border-gray-100 flex items-end gap-2">
+            <form onSubmit={onSubmit} className="shrink-0 p-2.5 sm:p-3 border-t border-gray-100 bg-white flex items-end gap-2">
               <textarea
                 value={draft} onChange={(e) => setDraft(e.target.value)} rows={1} maxLength={2000} placeholder="Type a message"
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
-                className="flex-1 resize-none px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                className="flex-1 min-w-0 resize-none px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20"
               />
               <button
                 type="submit" disabled={!draft.trim() || send.isPending}
-                className="h-10 px-4 rounded-xl bg-[#1B2A4E] text-white text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                className="h-10 px-4 rounded-xl bg-[#1B2A4E] text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-50"
               >
                 {send.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send
               </button>

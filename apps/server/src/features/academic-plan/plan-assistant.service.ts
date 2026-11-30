@@ -195,7 +195,13 @@ const modelReplySchema = z.object({
   operations: z.array(z.record(z.unknown())).catch([]),
 });
 
-async function askModel(systemPrompt: string, input: InterpretInput, schoolId: string, maxTokens: number) {
+async function askModel(
+  systemPrompt: string,
+  input: InterpretInput,
+  schoolId: string,
+  maxTokens: number,
+  tier: 'fast' | 'reasoning' = 'fast',
+) {
   const conversation = [
     ...input.history.map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.content}`),
     `User: ${input.message}`,
@@ -204,7 +210,7 @@ async function askModel(systemPrompt: string, input: InterpretInput, schoolId: s
   let result;
   try {
     result = await openaiProvider.complete({
-      systemPrompt, userPrompt: conversation, temperature: 0, maxTokens, jsonResponse: true,
+      tier, systemPrompt, userPrompt: conversation, temperature: 0, maxTokens, jsonResponse: true,
     });
   } catch (err) {
     logger.error('[PlanAssistant] AI call failed', { schoolId, err: (err as Error).message });
@@ -253,15 +259,74 @@ async function run(
   });
 }
 
+const READ_ONLY_PLAN_QUERY =
+  /^\s*(?:what(?:'s|\s+is)\s+planned|show\s+(?:my\s+)?plan|what\s+am\s+i\s+teaching|lessons?\s+planned|aaj\s+kya\s+padhana\s+hai|is\s+hafte\s+ka\s+plan)\b/i;
+const MUTATING_PLAN_WORDS =
+  /\b(change|move|swap|shift|replace|set|mark|complete|done|add|update|edit|postpone|reschedule|badlo|hatao)\b/i;
+
+function answerReadOnlyPlanFromDb(
+  candidates: Candidate[],
+  input: InterpretInput,
+  dateKeyOf: (d: Date) => string,
+): InterpretResult | null {
+  if (!candidates.length || MUTATING_PLAN_WORDS.test(input.message) || !READ_ONLY_PLAN_QUERY.test(input.message)) {
+    return null;
+  }
+  const q = input.message.toLowerCase();
+  const today = input.today;
+  const dateAt = (offset: number) => {
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString().slice(0, 10);
+  };
+  const isTomorrow = /\b(tomorrow|kal)\b/i.test(q);
+  const isWeek = /\b(week|hafte)\b/i.test(q);
+  const mondayOffset = -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7);
+  const fromKey = isWeek ? dateAt(mondayOffset) : isTomorrow ? dateAt(1) : today;
+  const toKey = isWeek ? dateAt(mondayOffset + 6) : fromKey;
+  const heading = isWeek ? 'Planned for this week' : isTomorrow ? 'Planned for tomorrow' : 'Planned for today';
+
+  const lines: string[] = [];
+  for (const { plan } of candidates.slice(0, 6)) {
+    const matching = plan.days
+      .map((d) => ({ key: dateKeyOf(new Date(d.date)), d }))
+      .filter(({ key, d }) => key >= fromKey && key <= toKey && d.blockType !== 'buffer')
+      .sort((a, b) => a.key.localeCompare(b.key));
+    if (!matching.length) continue;
+    const summary = matching
+      .map(({ key, d }) => {
+        const title = [d.chapterName ?? d.examName, d.topicTitle].filter(Boolean).join(' — ') || d.blockType;
+        const done = d.status === 'completed' ? ' (Done)' : '';
+        return isWeek ? `${weekdayOf(key)}: ${title}${done}` : `${title}${done}`;
+      })
+      .join('; ');
+    lines.push(`• ${classLabel(plan)}: ${summary}`);
+  }
+
+  if (!lines.length) {
+    return {
+      type: 'answer',
+      message: `${heading}: No teaching periods are scheduled in that window.`,
+    };
+  }
+  return {
+    type: 'answer',
+    message: `${heading}:\n${lines.join('\n')}`,
+  };
+}
+
 export const planAssistantService = {
   async interpret(rawInput: unknown, ctx: AuthContext): Promise<InterpretResult> {
     const input = interpretSchema.parse(rawInput);
-    if (!openaiProvider.isAvailable()) {
-      throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
-    }
     const role = ctx.role === 'teacher' ? 'teacher' : 'principal';
 
     const candidates = await listCandidates(input.target, ctx);
+    const fastDbAnswer = answerReadOnlyPlanFromDb(candidates, input, dateKeyFor(input.tzOffsetMinutes));
+    if (fastDbAnswer) return fastDbAnswer;
+
+    if (!openaiProvider.isAvailable()) {
+      throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
+    }
     let candidate = candidates.length === 1 ? candidates[0] : undefined;
 
     if (candidates.length === 0) {
@@ -304,7 +369,7 @@ export const planAssistantService = {
     const chapters = await loadChapters(plan, ctx.schoolId);
     const context = describePlan(candidate, chapters, input.today, dateKeyFor(input.tzOffsetMinutes));
     const pending = input.pendingOperations?.length ? JSON.stringify(input.pendingOperations) : null;
-    const reply = await askModel(buildPlanEditPrompt(role, context, pending, input.message), input, ctx.schoolId, 3000);
+    const reply = await askModel(buildPlanEditPrompt(role, context, pending, input.message), input, ctx.schoolId, 3000, 'reasoning');
 
     if (!reply) return rephrase(input.message);
     if (reply.action === 'not_plan') return { type: 'not_plan' };

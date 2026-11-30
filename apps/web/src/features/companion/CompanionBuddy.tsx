@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import type { CompanionConfig } from './companionConfigs';
 import './companionBuddy.css';
 
-export const SIRI_ORB_SIZE = 54;
+export const SIRI_ORB_SIZE = 44;
 
 /** Tracks the static bottom offset (in px) so both the orb and its popover stay aligned. */
 export function useStaticOrbBottom(config: CompanionConfig): number {

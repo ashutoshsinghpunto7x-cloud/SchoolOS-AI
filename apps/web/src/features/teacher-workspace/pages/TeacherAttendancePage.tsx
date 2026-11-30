@@ -1224,8 +1224,8 @@ export function TeacherAttendancePage() {
                 className={cn(
                   'flex-1 h-11 font-bold rounded-xl text-sm transition-all',
                   isAllPresent
-                    ? 'bg-[#EEF1F8] dark:bg-[#A855F7]/15 hover:bg-[#A855F7]/20 dark:hover:bg-[#A855F7]/25 text-[#1B2A4E] dark:text-violet-300'
-                    : 'text-white bg-gradient-to-r from-violet-600 to-pink-500 hover:from-violet-700 hover:to-pink-600 shadow-md shadow-violet-500/20',
+                    ? 'bg-[#EEF1F8] dark:bg-[#254A9A]/20 hover:bg-[#E2E8F5] dark:hover:bg-[#254A9A]/30 text-[#1B2A4E] dark:text-blue-200'
+                    : 'text-white bg-gradient-to-r from-[#1B2A4E] to-[#254A9A] hover:from-[#152240] hover:to-[#1E3D82] shadow-md shadow-[#1B2A4E]/15',
                 )}
               >
                 {isAllPresent ? 'Unmark All' : 'All Present'}
@@ -1239,7 +1239,7 @@ export function TeacherAttendancePage() {
                 <span
                   className={cn(
                     'relative w-9 h-5 rounded-full transition-colors shrink-0',
-                    swipeMode ? 'bg-[#A855F7]' : 'bg-gray-200 dark:bg-white/10',
+                    swipeMode ? 'bg-[#1B2A4E]' : 'bg-gray-200 dark:bg-white/10',
                   )}
                 >
                   <span
@@ -1435,7 +1435,7 @@ export function TeacherAttendancePage() {
               <div className="relative w-full h-14 rounded-2xl overflow-hidden bg-gray-100 dark:bg-white/5 shadow-none dark:border dark:border-white/10">
                 {/* Liquid fill */}
                 <motion.div
-                  className="absolute inset-y-0 left-0 bg-gradient-to-r from-violet-600 to-pink-500"
+                  className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#1B2A4E] to-[#254A9A]"
                   initial={false}
                   animate={{ width: `${completionPercent}%` }}
                   transition={{ type: 'spring', stiffness: 140, damping: 22 }}

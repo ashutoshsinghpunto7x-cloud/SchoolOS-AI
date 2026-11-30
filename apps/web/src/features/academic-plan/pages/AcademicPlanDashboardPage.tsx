@@ -208,7 +208,7 @@ export function AcademicPlanDashboardPage() {
         </div>
 
         <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
-          <div className="flex items-center gap-1 bg-gray-100 dark:bg-white/5 rounded-xl p-1 w-fit">
+          <div className="flex items-center gap-1 bg-white dark:bg-white/5 border border-[#E8E2D6] dark:border-white/10 rounded-xl p-1 max-w-full overflow-x-auto [scrollbar-width:none]">
             {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
               <button
                 key={t}
@@ -216,8 +216,8 @@ export function AcademicPlanDashboardPage() {
                 onClick={() => setTab(t)}
                 className={
                   tab === t
-                    ? 'h-8 px-4 rounded-lg bg-white dark:bg-white/10 text-gray-900 dark:text-white text-xs font-bold shadow-sm '
-                    : 'h-8 px-4 rounded-lg text-gray-500 dark:text-white/40 text-xs font-semibold'
+                    ? 'h-8 px-3.5 rounded-lg bg-[#1B2A4E] text-white text-xs font-bold shadow-xs whitespace-nowrap shrink-0 cursor-pointer'
+                    : 'h-8 px-3.5 rounded-lg text-[#55607A] dark:text-white/60 hover:text-[#1B2A4E] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer'
                 }
               >
                 {TAB_LABELS[t]}

@@ -85,4 +85,24 @@ export const communicationController = {
       next(err);
     }
   },
+
+  async bulkWhatsApp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      const result = await communicationService.bulkWhatsApp(req.body, ctx);
+      sendCreated(res, result, `WhatsApp broadcast queued for ${result.totalRecipients} parents`);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async bulkCall(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      const result = await communicationService.bulkCall(req.body, ctx);
+      sendCreated(res, result, `Voice call broadcast queued for ${result.totalRecipients} parents`);
+    } catch (err) {
+      next(err);
+    }
+  },
 };

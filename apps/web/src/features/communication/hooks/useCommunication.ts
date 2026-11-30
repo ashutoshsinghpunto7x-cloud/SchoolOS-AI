@@ -46,6 +46,28 @@ export const useCommunicationById = (id: string | null) =>
 export const useInitiateCall = () =>
   useMutation({ mutationFn: (studentId: string) => communicationApi.initiateCall(studentId) });
 
+export const useBulkWhatsApp = () =>
+  useMutation({
+    mutationFn: (payload: {
+      audience: 'all_parents' | 'class_parents' | 'absent_today';
+      className?: string;
+      section?: string;
+      message: string;
+    }) => communicationApi.bulkWhatsApp(payload),
+  });
+
+export const useBulkCall = () =>
+  useMutation({
+    mutationFn: (payload: {
+      audience: 'all_parents' | 'class_parents' | 'absent_today';
+      className?: string;
+      section?: string;
+      script: string;
+      voiceUrl?: string;
+      voiceId?: string;
+    }) => communicationApi.bulkCall(payload),
+  });
+
 export const useCreateNote = (studentId: string) => {
   const qc = useQueryClient();
   return useMutation({

@@ -37,7 +37,7 @@ function EditableCell({
       placeholder={placeholder}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => { if (draft.trim() !== (value ?? '').trim()) onSave(draft.trim()); }}
-      className="w-full min-w-[110px] text-xs rounded-md border border-transparent hover:border-gray-200 focus:border-[#254A9A] focus:outline-none bg-transparent px-1.5 py-1 resize-y text-gray-800 dark:text-white/80"
+      className="w-full min-w-0 text-xs rounded-lg border border-gray-200/80 dark:border-white/10 hover:border-gray-300 focus:border-[#254A9A] focus:outline-none bg-white dark:bg-white/5 px-2 py-1.5 resize-y text-gray-800 dark:text-white/80"
     />
   );
 }
@@ -68,12 +68,81 @@ export function NotebookDailyView({
   tickFor: RowTick;
 }) {
   return (
-    <div id="planner-print" className="bg-white dark:bg-transparent rounded-2xl border border-gray-100 dark:border-white/10 p-4 overflow-x-auto">
+    <div id="planner-print" className="bg-white dark:bg-transparent rounded-2xl border border-gray-100 dark:border-white/10 p-3.5 sm:p-4">
       <style>{PRINT_CSS}</style>
       <div className="flex items-center justify-between mb-3 gap-3">
         <h2 className="text-sm font-bold text-[#1C2B4A] dark:text-white">Daily Planner · {title}</h2>
         <PrintButton />
       </div>
+
+      {/* Mobile card layout — easy to scan & edit without horizontal scrolling */}
+      <div className="md:hidden print:hidden space-y-2.5">
+        {days.map((cd) => {
+          const dateLabel = cd.date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+          if (!cd.planDay) {
+            return (
+              <div key={cd.dateKey} className="rounded-xl border border-dashed border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.03] px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-gray-500 dark:text-white/40">{dateLabel}</span>
+                <span className="text-xs text-gray-400 dark:text-white/30 italic">{cd.offLabel}</span>
+              </div>
+            );
+          }
+          const d = cd.planDay;
+          const locked = readOnly || d.blockType === 'assessment';
+          const topic = [d.chapterName ?? d.examName, d.topicTitle].filter(Boolean).join(' — ') || (d.blockType === 'buffer' ? 'Buffer / free period' : '—');
+          return (
+            <div key={cd.dateKey} className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-[#FAF9F6] dark:bg-white/[0.03] p-3 space-y-2.5">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  {d.blockType !== 'buffer' && (
+                    <span className="mt-0.5 shrink-0">
+                      <TickBox {...tickFor([d])} label={`Done: ${dateLabel}, ${topic}`} />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-bold text-[#254A9A] dark:text-blue-300">{dateLabel}</span>
+                      <span className="text-[11px] text-gray-400">· {subject}</span>
+                      {d.blockType !== 'teach' && (
+                        <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">{d.blockType}</span>
+                      )}
+                    </div>
+                    <p className="text-sm font-bold text-[#1B2A4E] dark:text-white mt-0.5 leading-snug">{topic}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 pt-1 border-t border-gray-200/60 dark:border-white/10">
+                <div className="grid grid-cols-3 gap-2 items-center">
+                  <span className="text-[11px] font-semibold text-gray-500">Period</span>
+                  <div className="col-span-2">
+                    <EditableCell rows={1} value={d.periodLabel} readOnly={locked} placeholder="e.g. I" onSave={(v) => onSaveDay(d, { periodLabel: v })} />
+                  </div>
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-gray-500 mb-1">Class-work</span>
+                  <EditableCell rows={2} value={d.classWork} readOnly={locked} placeholder="Add class-work…" onSave={(v) => onSaveDay(d, { classWork: v })} />
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-gray-500 mb-1">Home-work</span>
+                  <EditableCell rows={2} value={d.homeWork} readOnly={locked} placeholder="Add home-work…" onSave={(v) => onSaveDay(d, { homeWork: v })} />
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-gray-500 mb-1">Teaching Aid</span>
+                  <EditableCell rows={1} value={d.teachingAid} readOnly={locked} placeholder="Add teaching aid…" onSave={(v) => onSaveDay(d, { teachingAid: v })} />
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-gray-500 mb-1">Remarks</span>
+                  <EditableCell rows={1} value={d.remarks} readOnly={locked} placeholder="Add remarks…" onSave={(v) => onSaveDay(d, { remarks: v })} />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop & Print notebook table */}
+      <div className="hidden md:block print:block overflow-x-auto">
       <table className="w-full border-collapse min-w-[900px]">
         <thead>
           <tr>
@@ -121,6 +190,7 @@ export function NotebookDailyView({
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -163,7 +233,7 @@ export function NotebookMonthlyView({
     onSaveRow({ ...(saved(name) ?? {}), monthKey, chapterName: name, ...patch });
 
   return (
-    <div id="planner-print" className="bg-white dark:bg-transparent rounded-2xl border border-gray-100 dark:border-white/10 p-4 overflow-x-auto">
+    <div id="planner-print" className="bg-white dark:bg-transparent rounded-2xl border border-gray-100 dark:border-white/10 p-3.5 sm:p-4">
       <style>{PRINT_CSS}</style>
       <div className="flex items-center justify-between mb-3 gap-3">
         <h2 className="text-sm font-bold text-[#1C2B4A] dark:text-white">Monthly Planner for {monthLabel} · {title}</h2>
@@ -172,39 +242,94 @@ export function NotebookMonthlyView({
       {chapters.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">No lessons are scheduled in this month.</p>
       ) : (
-        <table className="w-full border-collapse min-w-[860px]">
-          <thead>
-            <tr>
-              {['Done', 'Subject', 'Topic', 'Teaching Method', 'Teaching Aid', 'C/W', 'H/W'].map((h) => <th key={h} className={TH}>{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
+        <>
+          {/* Mobile card layout — easy to scan & edit without horizontal scrolling */}
+          <div className="md:hidden print:hidden space-y-2.5">
             {chapters.map((c) => {
               const row = saved(c.chapterName);
+              const doneCount = c.days.filter((d) => tickFor([d]).checked).length;
               return (
-                <tr key={c.chapterName}>
-                  <td className={`${TD} text-center`}>
-                    <span className="inline-flex p-2"><TickBox {...tickFor(c.days)} label={`Done: ${c.chapterName}`} /></span>
-                    <p className="text-[10px] text-gray-500 mt-1">{c.days.filter((d) => tickFor([d]).checked).length}/{c.days.length}</p>
-                  </td>
-                  <td className={TD}>{subject}</td>
-                  <td className={TD}>
-                    <p className="font-semibold">{c.chapterName}</p>
-                    {c.topics.length > 0 && (
-                      <ul className="list-disc pl-4 mt-0.5 text-gray-600 dark:text-white/60">
-                        {c.topics.map((t) => <li key={t}>{t}</li>)}
-                      </ul>
-                    )}
-                  </td>
-                  <td className={TD}><EditableCell rows={4} value={row?.teachingMethod} readOnly={readOnly} placeholder="Teaching method" onSave={(v) => save(c.chapterName, { teachingMethod: v })} /></td>
-                  <td className={TD}><EditableCell rows={4} value={row?.teachingAid} readOnly={readOnly} placeholder="Teaching aid" onSave={(v) => save(c.chapterName, { teachingAid: v })} /></td>
-                  <td className={TD}><EditableCell rows={4} value={row?.classWork} readOnly={readOnly} placeholder="Class-work" onSave={(v) => save(c.chapterName, { classWork: v })} /></td>
-                  <td className={TD}><EditableCell rows={4} value={row?.homeWork} readOnly={readOnly} placeholder="Home-work" onSave={(v) => save(c.chapterName, { homeWork: v })} /></td>
-                </tr>
+                <div key={c.chapterName} className="rounded-xl border border-gray-200/80 dark:border-white/10 bg-[#FAF9F6] dark:bg-white/[0.03] p-3 space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 shrink-0">
+                      <TickBox {...tickFor(c.days)} label={`Done: ${c.chapterName}`} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-bold text-[#254A9A] dark:text-blue-300">{subject}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF1F8] text-[#1B2A4E] dark:bg-white/10 dark:text-white/80">
+                          {doneCount}/{c.days.length} done
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-[#1B2A4E] dark:text-white mt-0.5 leading-snug">{c.chapterName}</p>
+                      {c.topics.length > 0 && (
+                        <ul className="list-disc pl-4 mt-1 text-xs text-gray-600 dark:text-white/60 space-y-0.5">
+                          {c.topics.map((t) => <li key={t}>{t}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 pt-2 border-t border-gray-200/60 dark:border-white/10">
+                    <div>
+                      <span className="block text-[11px] font-semibold text-gray-500 mb-1">Teaching Method</span>
+                      <EditableCell rows={2} value={row?.teachingMethod} readOnly={readOnly} placeholder="Add teaching method…" onSave={(v) => save(c.chapterName, { teachingMethod: v })} />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold text-gray-500 mb-1">Teaching Aid</span>
+                      <EditableCell rows={2} value={row?.teachingAid} readOnly={readOnly} placeholder="Add teaching aid…" onSave={(v) => save(c.chapterName, { teachingAid: v })} />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold text-gray-500 mb-1">Class-work (C/W)</span>
+                      <EditableCell rows={2} value={row?.classWork} readOnly={readOnly} placeholder="Add class-work…" onSave={(v) => save(c.chapterName, { classWork: v })} />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold text-gray-500 mb-1">Home-work (H/W)</span>
+                      <EditableCell rows={2} value={row?.homeWork} readOnly={readOnly} placeholder="Add home-work…" onSave={(v) => save(c.chapterName, { homeWork: v })} />
+                    </div>
+                  </div>
+                </div>
               );
             })}
-          </tbody>
-        </table>
+          </div>
+
+          {/* Desktop & Print notebook table */}
+          <div className="hidden md:block print:block overflow-x-auto">
+          <table className="w-full border-collapse min-w-[860px]">
+            <thead>
+              <tr>
+                {['Done', 'Subject', 'Topic', 'Teaching Method', 'Teaching Aid', 'C/W', 'H/W'].map((h) => <th key={h} className={TH}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {chapters.map((c) => {
+                const row = saved(c.chapterName);
+                return (
+                  <tr key={c.chapterName}>
+                    <td className={`${TD} text-center`}>
+                      <span className="inline-flex p-2"><TickBox {...tickFor(c.days)} label={`Done: ${c.chapterName}`} /></span>
+                      <p className="text-[10px] text-gray-500 mt-1">{c.days.filter((d) => tickFor([d]).checked).length}/{c.days.length}</p>
+                    </td>
+                    <td className={TD}>{subject}</td>
+                    <td className={TD}>
+                      <p className="font-semibold">{c.chapterName}</p>
+                      {c.topics.length > 0 && (
+                        <ul className="list-disc pl-4 mt-0.5 text-gray-600 dark:text-white/60">
+                          {c.topics.map((t) => <li key={t}>{t}</li>)}
+                        </ul>
+                      )}
+                    </td>
+                    <td className={TD}><EditableCell rows={4} value={row?.teachingMethod} readOnly={readOnly} placeholder="Teaching method" onSave={(v) => save(c.chapterName, { teachingMethod: v })} /></td>
+                    <td className={TD}><EditableCell rows={4} value={row?.teachingAid} readOnly={readOnly} placeholder="Teaching aid" onSave={(v) => save(c.chapterName, { teachingAid: v })} /></td>
+                    <td className={TD}><EditableCell rows={4} value={row?.classWork} readOnly={readOnly} placeholder="Class-work" onSave={(v) => save(c.chapterName, { classWork: v })} /></td>
+                    <td className={TD}><EditableCell rows={4} value={row?.homeWork} readOnly={readOnly} placeholder="Home-work" onSave={(v) => save(c.chapterName, { homeWork: v })} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          </div>
+        </>
       )}
     </div>
   );

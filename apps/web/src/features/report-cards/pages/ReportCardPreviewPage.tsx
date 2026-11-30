@@ -12,6 +12,7 @@ import {
 } from '../hooks/useReportCard';
 import { ReportCardDocument } from '../components/ReportCardDocument';
 import { ReportCardMobileView } from '../components/ReportCardMobileView';
+import { ScaledDocumentViewport, ZoomControls } from '@/components/exam-paper/ScaledDocumentViewport';
 
 export function ReportCardPreviewPage() {
   const { examId = '', studentId = '' } = useParams();
@@ -23,6 +24,7 @@ export function ReportCardPreviewPage() {
   const canPublish = user?.role === 'admin' || isPrincipalRole(user?.role);
   const isLeadership = canPublish;
   const [view, setView] = useState<'desktop' | 'mobile'>('desktop');
+  const [zoom, setZoom] = useState(1);
   const [printing, setPrinting] = useState(false);
   const [remarkDraft, setRemarkDraft] = useState<string | null>(null);
   const [editingMarks, setEditingMarks] = useState(false);
@@ -120,9 +122,6 @@ export function ReportCardPreviewPage() {
           </button>
         </div>
 
-        <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
-          <Printer className="w-3.5 h-3.5" /> Print / Save PDF
-        </button>
         {resolvedCard.isStale && (
           <button
             type="button"
@@ -227,18 +226,26 @@ export function ReportCardPreviewPage() {
       )}
 
       {/* Document */}
-      <div className="py-8 overflow-x-auto">
-        {view === 'desktop' ? (
-          <div className="shadow-sm mx-auto" style={{ width: 'fit-content' }}>
-            <ReportCardDocument
-              reportCard={resolvedCard} student={student} exam={exam} schoolSettings={schoolSettings}
-              qrDataUri={qr?.dataUri} hideWarnings={false}
-            />
+      {view === 'desktop' ? (
+        <>
+          <div className="print:hidden max-w-3xl mx-auto px-3 sm:px-5 mt-4 flex items-center justify-end gap-2 flex-wrap">
+            <ZoomControls zoom={zoom} onChange={setZoom} />
+            <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
+              <Printer className="w-3.5 h-3.5" /> Print / Save PDF
+            </button>
           </div>
-        ) : (
+          <ScaledDocumentViewport zoom={zoom} onZoomChange={setZoom}>
+          <ReportCardDocument
+            reportCard={resolvedCard} student={student} exam={exam} schoolSettings={schoolSettings}
+            qrDataUri={qr?.dataUri} hideWarnings={false}
+          />
+          </ScaledDocumentViewport>
+        </>
+      ) : (
+        <div className="py-6 px-3">
           <ReportCardMobileView reportCard={resolvedCard} student={student} exam={exam} schoolSettings={schoolSettings} onDownload={() => setPrinting(true)} />
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Print-only copy — always the A4 document regardless of on-screen view */}
       {printing && (

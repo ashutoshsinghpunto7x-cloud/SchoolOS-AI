@@ -38,24 +38,24 @@ function ClassCard({ entry, accent, index, onPress }: {
       transition={{ duration: 0.4, delay: index * 0.06, ease: [0.16, 1, 0.3, 1] }}
       whileHover={{ scale: 1.02, y: -2 }}
       whileTap={{ scale: 0.98 }}
-      className="w-full text-left relative flex items-center gap-4 bg-white dark:bg-[#150C29] rounded-[24px] shadow-[0_8px_24px_rgba(17,12,46,0.06)] dark:shadow-none dark:border dark:border-white/10 hover:shadow-[0_16px_36px_rgba(17,12,46,0.1)] dark:hover:border-[#1B2A4E]/20 transition-shadow duration-300 overflow-hidden pl-5 pr-4 py-5"
+      className="w-full text-left relative flex items-center gap-3 bg-white dark:bg-[#150C29] rounded-2xl shadow-[0_4px_14px_rgba(17,12,46,0.05)] dark:shadow-none dark:border dark:border-white/10 hover:shadow-[0_10px_24px_rgba(17,12,46,0.08)] dark:hover:border-[#1B2A4E]/20 transition-shadow duration-300 overflow-hidden pl-4 pr-3 py-2.5"
     >
       {/* Left accent strip */}
-      <span className={cn('absolute left-0 top-0 bottom-0 w-1.5 rounded-l-[24px]', accent.bar)} />
+      <span className={cn('absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl', accent.bar)} />
 
-      <div className={cn('w-14 h-14 rounded-2xl flex items-center justify-center shrink-0', accent.icon)}>
-        <BookOpen className="w-6 h-6" strokeWidth={2} />
+      <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center shrink-0', accent.icon)}>
+        <BookOpen className="w-4.5 h-4.5" strokeWidth={2} />
       </div>
 
       <div className="flex-1 min-w-0">
-        <h3 className="text-[19px] font-bold text-gray-900 dark:text-white tracking-tight truncate">
+        <h3 className="text-[15px] sm:text-[17px] font-bold text-gray-900 dark:text-white tracking-tight truncate">
           Class {entry.cls} – {entry.section}
         </h3>
       </div>
 
       <motion.span
         whileHover={{ rotate: -45 }}
-        className="w-10 h-10 rounded-full bg-gray-50 dark:bg-white/10 flex items-center justify-center shrink-0"
+        className="w-8 h-8 rounded-full bg-gray-50 dark:bg-white/10 flex items-center justify-center shrink-0"
       >
         <ArrowUpRight className="w-4 h-4 text-gray-500 dark:text-white/50" />
       </motion.span>
@@ -64,7 +64,7 @@ function ClassCard({ entry, accent, index, onPress }: {
 }
 
 function SkeletonCard() {
-  return <div className="h-28 rounded-[24px] bg-white dark:bg-[#150C29] shadow-sm dark:shadow-none animate-pulse" />;
+  return <div className="h-14 rounded-2xl bg-white dark:bg-[#150C29] shadow-sm dark:shadow-none animate-pulse" />;
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────────
@@ -127,15 +127,15 @@ export function TeacherClassesPage() {
         </button>
 
         {/* Hero */}
-        <div className="relative mb-6 overflow-visible">
+        <div className="relative mb-3.5 overflow-visible">
           {/* Decorative floating blur circles */}
           <div className="absolute -top-6 right-6 w-28 h-28 rounded-full bg-[#254A9A]/10 blur-2xl pointer-events-none" />
           <div className="absolute top-10 right-24 w-14 h-14 rounded-full bg-[#20C997]/10 blur-xl pointer-events-none" />
 
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <h1 className="text-[32px] sm:text-[44px] font-bold text-gray-900 dark:text-white tracking-tight leading-none">My Classes</h1>
-              <p className="text-base sm:text-lg text-gray-500 dark:text-white/50 mt-2">
+              <h1 className="text-[24px] sm:text-[36px] font-bold text-gray-900 dark:text-white tracking-tight leading-none">My Classes</h1>
+              <p className="text-sm sm:text-base text-gray-500 dark:text-white/50 mt-1.5">
                 {classes.length} class{classes.length !== 1 ? 'es' : ''} assigned to you
               </p>
             </div>
@@ -150,12 +150,12 @@ export function TeacherClassesPage() {
               initial={{ opacity: 0, scale: 0.9, rotate: -4 }}
               animate={{ opacity: 1, scale: 1, rotate: 0 }}
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="shrink-0 dark:bg-white dark:rounded-[24px] dark:p-2 dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+              className="shrink-0 dark:bg-white dark:rounded-[20px] dark:p-1.5 dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
             >
               <img
                 src={bagIllustration}
                 alt=""
-                className="w-32 sm:w-44 h-auto select-none pointer-events-none mix-blend-multiply dark:mix-blend-normal"
+                className="w-20 sm:w-32 h-auto select-none pointer-events-none mix-blend-multiply dark:mix-blend-normal"
                 draggable={false}
               />
             </motion.div>
@@ -163,7 +163,7 @@ export function TeacherClassesPage() {
         </div>
 
         {/* Class cards */}
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2.5">
           {isLoading ? (
             <>
               <SkeletonCard />

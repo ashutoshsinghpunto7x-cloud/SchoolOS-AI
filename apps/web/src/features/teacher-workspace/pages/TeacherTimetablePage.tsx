@@ -47,7 +47,7 @@ function EntryCard({
     <div
       className={`relative flex items-center gap-4 rounded-2xl border px-4 py-4 shadow-sm transition-all ${
         isCurrentPeriod
-          ? 'bg-gradient-to-r from-[#1B2A4E] to-[#DB2777] border-transparent text-white shadow-lg shadow-violet-500/20'
+          ? 'bg-gradient-to-r from-[#1B2A4E] to-[#254A9A] border-transparent text-white shadow-lg shadow-[#1B2A4E]/20'
           : `bg-white dark:bg-[#150C29] ${color.border} dark:border-white/10`
       }`}
     >
@@ -64,15 +64,15 @@ function EntryCard({
       </div>
 
       {/* Divider */}
-      <div className={`w-px h-10 shrink-0 ${isCurrentPeriod ? 'bg-white/30' : 'bg-gray-100 dark:bg-white/10'}`} />
+      <div className={`w-px h-8 shrink-0 ${isCurrentPeriod ? 'bg-white/30' : 'bg-gray-100 dark:bg-white/10'}`} />
 
-      {/* Subject + class */}
-      <div className="flex-1 min-w-0">
+      {/* Subject + class side by side */}
+      <div className="flex-1 min-w-0 flex items-baseline gap-2 flex-wrap">
         <p className={`text-sm font-bold truncate ${isCurrentPeriod ? 'text-white' : 'text-gray-900 dark:text-white'}`}>
           {entry.subjectName}
         </p>
         {(entry.class || entry.section) && (
-          <p className={`text-xs mt-0.5 ${isCurrentPeriod ? 'text-white/70' : 'text-gray-500 dark:text-white/50'}`}>
+          <p className={`text-xs shrink-0 ${isCurrentPeriod ? 'text-white/75' : 'text-gray-500 dark:text-white/50'}`}>
             Class {entry.class ?? '—'} – {entry.section ?? '—'}
           </p>
         )}
@@ -86,7 +86,9 @@ function EntryCard({
               isCurrentPeriod ? 'bg-white/20 text-white' : `${color.bg} dark:bg-white/10 ${color.text} dark:text-white/70`
             }`}
           >
-            Rm {entry.roomNumber}
+            {/^room\b/i.test(entry.roomNumber.trim())
+              ? entry.roomNumber.trim()
+              : `Room ${entry.roomNumber.trim()}`}
           </span>
         ) : null}
       </div>
@@ -145,21 +147,21 @@ export function TeacherTimetablePage() {
     <div className="min-h-screen bg-[#FBF8F3] dark:bg-[#0B0518] relative overflow-x-hidden">
       {/* Background decoration */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-violet-200/40 dark:bg-[#254A9A]/10 blur-3xl" />
-        <div className="absolute top-1/2 -left-12 w-48 h-48 rounded-full bg-pink-200/35 dark:bg-pink-500/10 blur-3xl" />
-        <div className="absolute bottom-20 right-0 w-40 h-40 rounded-full bg-indigo-200/30 dark:bg-indigo-500/10 blur-3xl" />
-        <svg className="absolute top-[18%] right-[15%] w-6 h-6 text-violet-300/50 dark:text-violet-400/60" viewBox="0 0 24 24" fill="currentColor">
+        <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-[#254A9A]/10 dark:bg-[#254A9A]/15 blur-3xl" />
+        <div className="absolute top-1/2 -left-12 w-48 h-48 rounded-full bg-[#D9822B]/10 dark:bg-[#D9822B]/10 blur-3xl" />
+        <div className="absolute bottom-20 right-0 w-40 h-40 rounded-full bg-[#1B2A4E]/10 dark:bg-indigo-500/10 blur-3xl" />
+        <svg className="absolute top-[18%] right-[15%] w-6 h-6 text-[#254A9A]/25 dark:text-blue-400/50" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z" />
         </svg>
-        <svg className="absolute top-[48%] left-[10%] w-4 h-4 text-pink-300/50 dark:text-pink-400/60" viewBox="0 0 24 24" fill="currentColor">
+        <svg className="absolute top-[48%] left-[10%] w-4 h-4 text-[#D9822B]/30 dark:text-amber-400/50" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z" />
         </svg>
-        <svg className="absolute bottom-[30%] right-[10%] w-5 h-5 text-fuchsia-300/40 dark:text-fuchsia-400/60" viewBox="0 0 24 24" fill="currentColor">
+        <svg className="absolute bottom-[30%] right-[10%] w-5 h-5 text-[#254A9A]/20 dark:text-blue-300/40" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z" />
         </svg>
-        <div className="absolute top-[10%] left-[6%] w-3 h-3 rounded-full bg-violet-400/30 dark:bg-violet-400/40" />
-        <div className="absolute top-[35%] right-[8%] w-2.5 h-2.5 rounded-full bg-pink-400/35 dark:bg-pink-400/40" />
-        <div className="absolute bottom-[50%] left-[4%] w-2 h-2 rounded-full bg-indigo-400/35 dark:bg-indigo-400/40" />
+        <div className="absolute top-[10%] left-[6%] w-3 h-3 rounded-full bg-[#254A9A]/20 dark:bg-blue-400/35" />
+        <div className="absolute top-[35%] right-[8%] w-2.5 h-2.5 rounded-full bg-[#D9822B]/25 dark:bg-amber-400/35" />
+        <div className="absolute bottom-[50%] left-[4%] w-2 h-2 rounded-full bg-[#1B2A4E]/20 dark:bg-indigo-400/35" />
         {/* Ringed planet — dark theme only, echoes the reference design */}
         <svg className="hidden dark:block absolute bottom-[6%] right-[4%] w-24 h-24 opacity-70" viewBox="0 0 100 100" fill="none">
           <circle cx="50" cy="50" r="22" fill="#6D28D9" />
@@ -169,37 +171,37 @@ export function TeacherTimetablePage() {
 
       {/* Header */}
       <div
-        className="relative px-5 pt-10 pb-6 overflow-hidden"
-        style={{ background: 'linear-gradient(160deg, #2C4177 0%, #254A9A 55%, #DB2777 100%)' }}
+        className="relative mx-3 sm:mx-auto max-w-2xl mt-3 rounded-2xl px-4 pt-3.5 pb-4 overflow-hidden shadow-sm"
+        style={{ background: 'linear-gradient(160deg, #1B2A4E 0%, #254A9A 60%, #3B63C4 100%)' }}
       >
-        <div className="absolute top-0 right-0 w-48 h-48 rounded-full bg-white/5 -translate-y-12 translate-x-12" />
-        <div className="absolute bottom-0 left-0 w-32 h-32 rounded-full bg-white/5 translate-y-8 -translate-x-8" />
+        <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-white/5 -translate-y-12 translate-x-12" />
+        <div className="absolute bottom-0 left-0 w-28 h-28 rounded-full bg-white/5 translate-y-8 -translate-x-8" />
 
-        <div className="relative flex items-center gap-3 mb-4">
+        <div className="relative flex items-center gap-3 mb-3">
           <button
             onClick={() => navigate('/teacher')}
-            className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 transition-colors"
           >
-            <ArrowLeft className="w-5 h-5 text-white" />
+            <ArrowLeft className="w-4 h-4 text-white" />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-bold text-white">My Timetable</h1>
-            <p className="text-sm text-white/60">{DAY_FULL[activeDay]}</p>
+            <h1 className="text-base font-bold text-white leading-tight">My Timetable</h1>
+            <p className="text-xs text-white/70">{DAY_FULL[activeDay]}</p>
           </div>
           {/* Decorative book illustration (inline SVG) */}
-          <svg viewBox="0 0 80 64" className="w-20 h-16 opacity-70 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="4" y="12" width="32" height="44" rx="4" fill="#C4B5FD" />
-            <rect x="8" y="16" width="24" height="36" rx="2" fill="#EDE9FE" />
-            <rect x="12" y="22" width="16" height="2" rx="1" fill="#8B5CF6" />
-            <rect x="12" y="28" width="12" height="2" rx="1" fill="#A78BFA" />
-            <rect x="12" y="34" width="14" height="2" rx="1" fill="#A78BFA" />
-            <rect x="44" y="8" width="32" height="44" rx="4" fill="#F9A8D4" />
-            <rect x="48" y="12" width="24" height="36" rx="2" fill="#FDF2F8" />
-            <rect x="52" y="18" width="16" height="2" rx="1" fill="#EC4899" />
-            <rect x="52" y="24" width="12" height="2" rx="1" fill="#F472B6" />
-            <rect x="52" y="30" width="14" height="2" rx="1" fill="#F472B6" />
-            <circle cx="62" cy="10" r="6" fill="#FDE68A" />
-            <path d="M62 7v3l2 1" stroke="#92400E" strokeWidth="1.5" strokeLinecap="round" />
+          <svg viewBox="0 0 80 64" className="w-14 h-11 opacity-85 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="12" width="32" height="44" rx="4" fill="#BFDBFE" />
+            <rect x="8" y="16" width="24" height="36" rx="2" fill="#EFF6FF" />
+            <rect x="12" y="22" width="16" height="2" rx="1" fill="#254A9A" />
+            <rect x="12" y="28" width="12" height="2" rx="1" fill="#60A5FA" />
+            <rect x="12" y="34" width="14" height="2" rx="1" fill="#60A5FA" />
+            <rect x="44" y="8" width="32" height="44" rx="4" fill="#FDE68A" />
+            <rect x="48" y="12" width="24" height="36" rx="2" fill="#FFFBEB" />
+            <rect x="52" y="18" width="16" height="2" rx="1" fill="#D9822B" />
+            <rect x="52" y="24" width="12" height="2" rx="1" fill="#F59E0B" />
+            <rect x="52" y="30" width="14" height="2" rx="1" fill="#F59E0B" />
+            <circle cx="62" cy="10" r="6" fill="#FBBF24" />
+            <path d="M62 7v3l2 1" stroke="#1B2A4E" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </div>
 

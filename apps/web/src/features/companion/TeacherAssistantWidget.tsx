@@ -2,13 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUp, X, ChevronDown, ArrowRight, Phone, Mic, Square, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  CompanionBuddy,
-  SIRI_ORB_SIZE,
-  SiriMiniOrb,
-  useStaticOrbBottom,
-} from './CompanionBuddy';
-import { companionConfigFor } from './companionConfigs';
+import { SiriMiniOrb } from './CompanionBuddy';
 import { FAQ_CATEGORIES, TEACHER_FAQ, searchFaq, type FaqItem } from './teacherFaq';
 import { SUPPORT_PHONE } from '@/lib/support';
 import { useVoice, type VoiceLang } from '@/features/principal-assistant/hooks/useVoice';
@@ -16,8 +10,8 @@ import { PlanReplyCard } from '@/features/academic-plan/assistant/PlanReplyCard'
 import {
   usePlanAssistant, spokenPlanReply, PLAN_SUGGESTIONS, type PlanReply,
 } from '@/features/academic-plan/assistant/usePlanAssistant';
-
-const BUDDY_CONFIG = companionConfigFor('teacher')!;
+import { useTeacherWorkspace } from '@/features/teacher-workspace/hooks/useTeacherWorkspace';
+import { useMyLeaveRequests } from '@/features/leave-requests/hooks/useLeaveRequests';
 
 type Turn = { id: number; role: 'user' | 'assistant'; text: string; items?: FaqItem[]; plan?: PlanReply };
 
@@ -64,13 +58,111 @@ function FaqCard({ item, onOpen }: { item: FaqItem; onOpen: (path: string) => vo
   );
 }
 
+const TEACHER_NAV_SHORTCUTS: Array<{ pattern: RegExp; path: string; label: string }> = [
+  { pattern: /\b(open|go\s+to|show)\s+(?:my\s+)?attendance\b|^attendance$/i, path: '/teacher/attendance', label: 'Attendance' },
+  { pattern: /\b(open|go\s+to|show)\s+(?:my\s+)?timetable\b|^timetable$/i, path: '/teacher/timetable', label: 'My Timetable' },
+  { pattern: /\b(open|go\s+to|show)\s+(?:exam\s+)?marks\b|^(?:enter\s+)?(?:exam\s+)?marks$/i, path: '/teacher/marks', label: 'Marks Entry' },
+  { pattern: /\b(open|go\s+to|show)\s+(?:my\s+)?classes\b/i, path: '/teacher/classes', label: 'My Classes' },
+  { pattern: /\b(open|go\s+to|show)\s+(?:academic\s+plan|syllabus|planner)\b/i, path: '/teacher/academic-plan', label: 'Academic Plan' },
+  { pattern: /\b(open|go\s+to|show)\s+worksheets?\b/i, path: '/teacher/worksheet-generator', label: 'Worksheet Generator' },
+  { pattern: /\b(open|go\s+to|show|create)\s+(?:question\s+bank|question\s+paper)\b/i, path: '/teacher/question-bank', label: 'Question Bank' },
+  { pattern: /\b(open|go\s+to|show)\s+(?:homework|updates)\b/i, path: '/teacher/updates', label: 'Homework & Updates' },
+  { pattern: /\b(open|go\s+to|show)\s+messages\b/i, path: '/messages', label: 'Messages' },
+  { pattern: /\b(open|go\s+to|show)\s+calendar\b/i, path: '/calendar', label: 'Calendar' },
+];
+
+const PLAN_QUERY_HINT =
+  /\b(plan\w*|lesson\w*|syllabus|chapter\w*|topic\w*|this\s+week|next\s+week|tomorrow|homework|class[\s-]?work|teach\w*|mark\s+.*(?:done|complete)|postpone|move\s+.*lesson|swap)\b|पाठ|अध्याय|सिलेबस|योजना/i;
+
+function answerTeacherWorkspaceDb(
+  q: string,
+  ws: ReturnType<typeof useTeacherWorkspace>['data'],
+  myLeaves: ReturnType<typeof useMyLeaveRequests>['data'],
+): { text: string; items?: FaqItem[] } | null {
+  for (const nav of TEACHER_NAV_SHORTCUTS) {
+    if (nav.pattern.test(q)) {
+      return {
+        text: `You can open ${nav.label} directly below:`,
+        items: [{ id: `nav-${nav.path}`, category: 'Quick Action', question: nav.label, answer: `Tap below to open ${nav.label}.`, keywords: [], path: nav.path, pathLabel: nav.label }],
+      };
+    }
+  }
+
+  if (/\b(my\s+leaves?|leave\s+requests?|pending\s+leaves?|chh?utti)\b/i.test(q) && myLeaves) {
+    if (!myLeaves.length) return { text: 'You have no leave requests on record.' };
+    const pending = myLeaves.filter((l) => l.status === 'pending').length;
+    const approved = myLeaves.filter((l) => l.status === 'approved').length;
+    return {
+      text: `You have ${myLeaves.length} leave ${myLeaves.length === 1 ? 'request' : 'requests'} (${approved} approved, ${pending} pending).`,
+    };
+  }
+
+  if (!ws) return null;
+
+  if (/\b(next\s+period|current\s+period|next\s+class|abhi\s+kaun\s+si\s+class)\b/i.test(q)) {
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+    const current = ws.todayClasses.find((c) => nowMin >= toMin(c.startTime) && nowMin < toMin(c.endTime));
+    if (current) {
+      return {
+        text: `Your current period is ${current.subjectName} with Class ${current.class}–${current.section} (${current.startTime}–${current.endTime}).`,
+      };
+    }
+    const next = [...ws.todayClasses]
+      .filter((c) => toMin(c.startTime) > nowMin)
+      .sort((a, b) => toMin(a.startTime) - toMin(b.startTime))[0];
+    if (next) {
+      return {
+        text: `Your next period is ${next.subjectName} with Class ${next.class}–${next.section} at ${next.startTime}.`,
+      };
+    }
+    return { text: 'You have no remaining periods scheduled for today.' };
+  }
+
+  if (/\b(classes?\s+today|today'?s\s+(?:classes|schedule|timetable|periods)|my\s+timetable\s+today|aaj\s+(?:ki\s+)?(?:class|classes|timetable))\b/i.test(q)) {
+    if (!ws.todayClasses.length) {
+      return { text: 'You have 0 classes scheduled for today.' };
+    }
+    const lines = ws.todayClasses.map(
+      (c) => `• ${c.startTime}–${c.endTime}: ${c.subjectName} (Class ${c.class}–${c.section})`,
+    );
+    return {
+      text: `You have ${ws.todayClasses.length} ${ws.todayClasses.length === 1 ? 'class' : 'classes'} today:\n${lines.join('\n')}`,
+      items: [{ id: 'db-tt', category: 'Timetable', question: 'Open full timetable', answer: 'View your full weekly schedule.', keywords: [], path: '/teacher/timetable', pathLabel: 'My Timetable' }],
+    };
+  }
+
+  if (/\b(my\s+classes|assigned\s+classes|which\s+classes\s+do\s+i\s+teach|kitni\s+classes)\b/i.test(q)) {
+    const classSet = new Set<string>();
+    for (const d of ws.weekSchedule) {
+      for (const e of d.entries) classSet.add(`Class ${e.class}–${e.section} (${e.subjectName})`);
+    }
+    const list = [...classSet];
+    return {
+      text: list.length
+        ? `You teach ${list.length} class-subject ${list.length === 1 ? 'group' : 'groups'}:\n• ${list.join('\n• ')}`
+        : 'No classes are currently assigned to your timetable.',
+      items: [{ id: 'db-cls', category: 'Classes', question: 'Open My Classes', answer: 'View class rosters and details.', keywords: [], path: '/teacher/classes', pathLabel: 'My Classes' }],
+    };
+  }
+
+  return null;
+}
+
 export const TeacherAssistantWidget = () => {
   const navigate = useNavigate();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const orbBottom = useStaticOrbBottom(BUDDY_CONFIG);
+  const { data: workspace } = useTeacherWorkspace();
+  const { data: myLeaves } = useMyLeaveRequests();
 
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onToggle = () => setOpen((v) => !v);
+    window.addEventListener('schoolos:toggle-assistant', onToggle);
+    return () => window.removeEventListener('schoolos:toggle-assistant', onToggle);
+  }, []);
   const [view, setView] = useState<'chat' | 'faq'>('chat');
   const [input, setInput] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -144,8 +236,16 @@ export const TeacherAssistantWidget = () => {
     setInput('');
     addTurn({ role: 'user', text: q });
 
-    // On the Academic Plan screens, planner requests are handled first.
-    if (plan.active) {
+    // 1. Fast zero-LLM database & navigation answers from live TeacherWorkspace data
+    const liveAnswer = answerTeacherWorkspaceDb(q, workspace, myLeaves);
+    if (liveAnswer) {
+      addTurn({ role: 'assistant', text: liveAnswer.text, items: liveAnswer.items });
+      if (spoken || speakReplies) voice.speak(liveAnswer.text);
+      return;
+    }
+
+    // 2. Academic Plan requests (on the Academic Plan screen OR whenever the query mentions plans/lessons/topics)
+    if (plan.active || PLAN_QUERY_HINT.test(q)) {
       const reply = await plan.handle(q);
       if (reply) {
         addPlanReply(reply, spoken);
@@ -153,14 +253,15 @@ export const TeacherAssistantWidget = () => {
       }
     }
 
+    // 3. Local FAQ search
     const items = searchFaq(q);
     const answer = items.length
       ? items.length === 1
-        ? 'Here is how to do that:'
-        : 'Closest guides:'
-      : "Couldn't match that directly — try simpler keywords or switch to FAQ.";
+        ? items[0].answer
+        : 'Here are the closest guides:'
+      : "I can check your classes today, next period, leaves, academic plan, or open any teacher screen — try asking \"What are my classes today?\" or \"What is planned this week?\".";
     addTurn({ role: 'assistant', text: answer, items });
-    if (spoken || speakReplies) voice.speak(items.length === 1 ? items[0].answer : answer);
+    if (spoken || speakReplies) voice.speak(answer);
   };
   askRef.current = ask;
 
@@ -191,11 +292,8 @@ export const TeacherAssistantWidget = () => {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
-          style={{ bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }}
           className={cn(
-            // Phone: compact sheet (short while empty, ~55% of the screen once chatting or in FAQ).
-            'fixed right-3 sm:right-6 z-50 w-[370px] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-32px)] sm:h-[492px] max-h-[calc(100dvh-120px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
-            view === 'chat' && turns.length === 0 ? 'h-auto' : 'h-[min(55dvh,420px)]',
+            'fixed top-[58px] md:top-[82px] right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-24px)] h-[min(72dvh,540px)] sm:h-[540px] max-h-[calc(100dvh-100px)] rounded-[22px] border border-[#E8E2D6] dark:border-white/10 bg-white dark:bg-[#141722] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
           )}
         >
           <div className="flex-1 min-h-0 bg-white dark:bg-[#141722] rounded-[20px] flex flex-col overflow-hidden">
@@ -379,7 +477,7 @@ export const TeacherAssistantWidget = () => {
             )}
           </div>
 
-          {/* Minimalist Pill Input */}
+          {/* Minimalist Pill Input with Accessible Left Mic & Sound Wave */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -387,54 +485,99 @@ export const TeacherAssistantWidget = () => {
             }}
             className="p-2.5 bg-white dark:bg-[#141722] border-t border-[#EFEAE0] dark:border-white/10 shrink-0"
           >
-            <div className="flex items-center gap-1.5 bg-[#FBF8F3] dark:bg-white/5 border border-[#E8E2D6] dark:border-white/10 focus-within:border-[#1B2A4E]/40 focus-within:bg-white dark:focus-within:bg-white/10 rounded-full pl-3.5 pr-1.5 py-1 transition-colors">
-              <input
-                type="text"
-                autoFocus
-                value={voice.listening ? voice.interim : input}
-                onChange={(e) => setInput(e.target.value)}
-                readOnly={voice.listening}
-                placeholder={voice.listening ? 'Listening…' : plan.active ? 'Speak or type a plan change…' : 'Ask a question…'}
-                aria-label="Ask the assistant"
-                className="flex-1 min-w-0 bg-transparent py-1 text-[13px] text-[#1B2A4E] dark:text-white placeholder:text-[#8A93A8] outline-none"
-              />
+            <div className="flex items-center gap-2 bg-[#FBF8F3] dark:bg-white/5 border border-[#E8E2D6] dark:border-white/10 focus-within:bg-white dark:focus-within:bg-white/10 rounded-full p-1.5 transition-colors">
               {voice.supported && (
                 <button
                   type="button"
                   onClick={() => (voice.listening ? voice.stopListening() : voice.startListening())}
                   disabled={plan.busy}
-                  aria-label="Voice input"
+                  aria-label={voice.listening ? 'Stop listening' : 'Speak a command'}
                   aria-pressed={voice.listening}
                   className={cn(
-                    'w-7 h-7 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-colors',
+                    'h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-all',
                     voice.listening
-                      ? 'bg-red-500 text-white animate-pulse'
-                      : 'text-[#55607A] dark:text-white/70 hover:text-[#1B2A4E] hover:bg-[#EFEAE0] dark:hover:bg-white/10',
+                      ? 'w-12 bg-gradient-to-r from-[#254A9A] to-[#D9822B] text-white shadow-sm'
+                      : 'w-10 bg-[#EEF1F8] dark:bg-white/10 text-[#1B2A4E] dark:text-white hover:bg-[#DCE4F5] dark:hover:bg-white/20 active:scale-95',
                   )}
                 >
-                  {voice.listening ? <Square className="w-3 h-3 fill-current" /> : <Mic className="w-3.5 h-3.5" />}
+                  {voice.listening ? (
+                    <span className="inline-flex items-center justify-center gap-[3px]" aria-hidden="true">
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                      <span className="mic-wave-bar" />
+                    </span>
+                  ) : (
+                    <Mic className="w-5 h-5" strokeWidth={2} />
+                  )}
                 </button>
               )}
-              <button
-                type="submit"
-                disabled={!input.trim() || plan.busy || voice.listening}
-                aria-label="Send"
-                className="w-7 h-7 rounded-full bg-[#1B2A4E] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-25 transition-opacity"
-              >
-                <ArrowUp className="w-3.5 h-3.5" strokeWidth={2.2} />
-              </button>
+              <input
+                type="text"
+                autoFocus
+                value={
+                  voice.listening
+                    ? voice.interim || (lang === 'hi-IN' ? 'सुन रहा हूँ…' : 'Listening…')
+                    : plan.busy
+                      ? (lang === 'hi-IN' ? 'समझ रहा हूँ…' : 'Understanding…')
+                      : input
+                }
+                onChange={(e) => setInput(e.target.value)}
+                readOnly={voice.listening || plan.busy}
+                placeholder={
+                  voice.listening
+                    ? (lang === 'hi-IN' ? 'सुन रहा हूँ…' : 'Listening…')
+                    : plan.busy
+                      ? (lang === 'hi-IN' ? 'समझ रहा हूँ…' : 'Understanding…')
+                      : plan.active
+                        ? 'Change your plan or tap mic…'
+                        : 'Ask a question or tap mic…'
+                }
+                aria-label="Ask the assistant"
+                className={cn(
+                  'flex-1 min-w-0 bg-transparent py-1.5 text-[13.5px] outline-none focus:outline-none focus:ring-0',
+                  !voice.supported && 'pl-2.5',
+                  voice.listening && !voice.interim
+                    ? 'text-[#254A9A] dark:text-sky-300 font-medium animate-pulse'
+                    : plan.busy
+                      ? 'text-[#55607A] dark:text-white/70 font-medium animate-pulse'
+                      : 'text-[#1B2A4E] dark:text-white placeholder:text-[#8A93A8]',
+                )}
+              />
+              {plan.busy ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    plan.stop();
+                    voice.cancelSpeech();
+                  }}
+                  aria-label="Stop"
+                  title="Stop"
+                  className="w-9 h-9 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim() || voice.listening}
+                  aria-label="Send"
+                  className={cn(
+                    'w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors',
+                    input.trim() && !voice.listening
+                      ? 'bg-[#1B2A4E] hover:bg-[#15223E] text-white cursor-pointer'
+                      : 'bg-[#E5E7EB] dark:bg-white/10 text-[#9CA3AF] dark:text-white/30 cursor-default',
+                  )}
+                >
+                  <ArrowUp className="w-4 h-4" strokeWidth={2.2} />
+                </button>
+              )}
             </div>
           </form>
           </div>
         </div>
       )}
-      <CompanionBuddy
-        config={BUDDY_CONFIG}
-        open={open}
-        thinking={plan.busy}
-        label="SchoolOS Assistant"
-        onActivate={() => setOpen((v) => !v)}
-      />
     </>
   );
 };

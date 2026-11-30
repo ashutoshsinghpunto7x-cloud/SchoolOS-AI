@@ -42,14 +42,20 @@ export interface PlanInterpretPayload {
 }
 
 export const planAssistantApi = {
-  async interpret(payload: PlanInterpretPayload): Promise<PlanInterpretResult> {
+  async interpret(payload: PlanInterpretPayload, signal?: AbortSignal): Promise<PlanInterpretResult> {
     try {
       const res = await apiClient.post<{ data: PlanInterpretResult }>('/academic-plan/assistant/interpret', payload, {
         // Reading a whole year's plan can take longer than an ordinary request.
         timeout: 90_000,
+        signal,
       });
       return res.data.data;
     } catch (err) {
+      if (signal?.aborted) {
+        const abortErr = new Error('Cancelled');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
       throw new Error(extractErrorMessage(err));
     }
   },

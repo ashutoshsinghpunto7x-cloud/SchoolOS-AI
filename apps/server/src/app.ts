@@ -1,4 +1,5 @@
 import express, { Application } from 'express';
+import path from 'path';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
@@ -94,6 +95,9 @@ app.use(metricsMiddleware);
 
 // ── Rate Limiting ─────────────────────────────────────────────────────────────
 app.use('/api/', apiLimiter);
+
+// ── Pre-generated Voice Presets (public static audio for n8n / Vapi calls) ──
+app.use('/voices', express.static(path.resolve(__dirname, '../public/voices')));
 
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/v1', router);

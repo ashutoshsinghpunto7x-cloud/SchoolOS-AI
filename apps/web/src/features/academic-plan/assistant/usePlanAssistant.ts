@@ -66,6 +66,7 @@ export function usePlanAssistant() {
   const [statuses, setStatuses] = useState<Record<string, ProposalStatus>>({});
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
   const historyRef = useRef<PlanInterpretPayload['history']>([]);
   const pendingRef = useRef<{ id: string; proposal: PlanProposal; hindi: boolean } | null>(null);
 
@@ -125,7 +126,14 @@ export function usePlanAssistant() {
     }
   }, [queryClient, setStatus]);
 
-  /** Resolves to null when the message is not about the planner, so the caller handles it as usual. */
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    busyRef.current = false;
+    setBusy(false);
+  }, []);
+
+  /** Resolves to null when the message is not about the planner (or was stopped), so the caller handles it as usual. */
   const handle = useCallback(async (message: string): Promise<PlanReply | null> => {
     if (!targetKey) return null;
 
@@ -137,17 +145,23 @@ export function usePlanAssistant() {
     }
     if (busyRef.current) return null;
 
+    const controller = new AbortController();
+    abortRef.current = controller;
     busyRef.current = true;
     setBusy(true);
     try {
-      const result = await planAssistantApi.interpret({
-        message: message.slice(0, 1000),
-        target: JSON.parse(targetKey) as PlanAssistantTarget,
-        history: historyRef.current,
-        pendingOperations: pending?.proposal.operations,
-        today: localToday(),
-        tzOffsetMinutes: new Date().getTimezoneOffset(),
-      });
+      const result = await planAssistantApi.interpret(
+        {
+          message: message.slice(0, 1000),
+          target: JSON.parse(targetKey) as PlanAssistantTarget,
+          history: historyRef.current,
+          pendingOperations: pending?.proposal.operations,
+          today: localToday(),
+          tzOffsetMinutes: new Date().getTimezoneOffset(),
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return null;
       if (result.type === 'not_plan') return null;
 
       remember('user', message);
@@ -163,14 +177,18 @@ export function usePlanAssistant() {
       }
       return { kind: 'text', text: result.message, options: result.type === 'clarify' ? result.options : undefined };
     } catch (err) {
+      if (controller.signal.aborted || (err as Error)?.name === 'AbortError') {
+        return { kind: 'text', text: isHindi(message) ? 'रोक दिया गया।' : 'Stopped.' };
+      }
       return { kind: 'text', text: (err as Error).message };
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       busyRef.current = false;
       setBusy(false);
     }
   }, [targetKey, apply, cancel, setStatus]);
 
-  return { active: !!targetKey, busy, handle, statuses, apply, cancel };
+  return { active: !!targetKey, busy, handle, stop, statuses, apply, cancel };
 }
 
 /** What to read aloud for a reply. */

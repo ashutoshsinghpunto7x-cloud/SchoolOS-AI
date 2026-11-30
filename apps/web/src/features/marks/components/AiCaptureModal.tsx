@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera, ImagePlus, Mic, Square, X, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn as _cn } from '@/lib/utils';
 import { backgroundJobs, useBackgroundJob } from '@/lib/backgroundJobs';
 import { startMarksPhotoJob, type MarksPhotoJobMeta } from '../lib/marksPhotoJob';
 import { useExtractMarksFromVoice, useExtractMarksFromTranscript } from '../hooks/useMarks';
@@ -98,7 +98,7 @@ export function AiCaptureModal({ target, onApply, resumeJobId, onClose }: Props)
   useEffect(() => () => photoUrls.forEach((u) => URL.revokeObjectURL(u)), [photoUrls]);
   useEffect(() => (jobId ? backgroundJobs.hold(jobId) : undefined), [jobId]);
   const readingPhotos = job?.status === 'running';
-  const [tab, setTab] = useState<'photo' | 'voice'>('photo');
+  const [tab] = useState<'photo' | 'voice'>('photo');
   const [result, setResult] = useState<MarksExtractionResult | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -414,27 +414,6 @@ export function AiCaptureModal({ target, onApply, resumeJobId, onClose }: Props)
 
         {!result && (
           <>
-            <div className="flex gap-2 px-4 pt-3">
-              <button
-                type="button"
-                onClick={() => setTab('photo')}
-                disabled={recording}
-                className={cn('flex-1 h-9 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50', tab === 'photo' ? 'bg-[#1B2A4E] text-white' : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-white/60')}
-              >
-                Photo
-              </button>
-              {/* Voice tab temporarily disabled — dictation flow needs more work
-                  before it's ready for teachers. Re-enable by uncommenting. */}
-              {/* <button
-                type="button"
-                onClick={() => setTab('voice')}
-                disabled={recording}
-                className={cn('flex-1 h-9 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50', tab === 'voice' ? 'bg-[#1B2A4E] text-white' : 'bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-white/60')}
-              >
-                Voice
-              </button> */}
-            </div>
-
             <div className="p-4">
               {tab === 'photo' ? (
                 readingPhotos ? (

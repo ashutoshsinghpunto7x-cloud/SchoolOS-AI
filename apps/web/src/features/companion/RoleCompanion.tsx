@@ -2,12 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Search, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import {
-  CompanionBuddy,
-  SIRI_ORB_SIZE,
-  SiriMiniOrb,
-  useStaticOrbBottom,
-} from './CompanionBuddy';
+import { CompanionBuddy, SiriMiniOrb } from './CompanionBuddy';
 import {
   companionConfigFor,
   findCompanionRoute,
@@ -23,7 +18,6 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
   const navigate = useNavigate();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const orbBottom = useStaticOrbBottom(config);
 
   const currentRoute = useMemo(() => findCompanionRoute(config, pathname), [config, pathname]);
 
@@ -40,6 +34,12 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
       );
     });
   }, [config.routes, query]);
+
+  useEffect(() => {
+    const onToggle = () => setOpen((v) => !v);
+    window.addEventListener('schoolos:toggle-assistant', onToggle);
+    return () => window.removeEventListener('schoolos:toggle-assistant', onToggle);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -73,8 +73,7 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
-          style={{ bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }}
-          className="fixed right-4 sm:right-6 z-50 w-[362px] max-w-[calc(100vw-32px)] max-h-[min(482px,calc(100vh-120px))] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"
+          className="fixed top-[58px] md:top-[82px] right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-24px)] h-[min(72dvh,520px)] sm:h-[520px] max-h-[calc(100dvh-100px)] rounded-[22px] border border-[#E8E2D6] bg-white shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"
         >
           <div className="flex-1 min-h-0 bg-white rounded-[20px] flex flex-col overflow-hidden">
           <div className="px-4 py-3 bg-white border-b border-[#EFEAE0] flex items-center justify-between shrink-0">
@@ -158,13 +157,6 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
           </div>
         </div>
       )}
-
-      <CompanionBuddy
-        config={config}
-        open={open}
-        label="SchoolOS Assistant"
-        onActivate={() => setOpen((v) => !v)}
-      />
     </>
   );
 }
@@ -176,7 +168,7 @@ export const RoleCompanion = () => {
   const navigate = useNavigate();
   const role = user?.role;
   const config = companionConfigFor(role);
-  if (!config || role === 'principal' || role === 'incharge') return null;
+  if (!config || role === 'principal' || role === 'incharge' || role === 'admin') return null;
 
   if (role === 'parent') {
     return (

@@ -99,7 +99,12 @@ export const SchoolTimetablePage = () => {
 
   return (
     <div className="min-h-screen w-full bg-[var(--tt-bg)] flex flex-col gap-6 px-6 py-6">
-      {isPrincipal && <BackLink to="/principal" label="Principal Dashboard" />}
+      {(isPrincipal || isAdmin) && (
+        <BackLink
+          to={isPrincipal ? '/principal' : '/administration'}
+          label={isPrincipal ? 'Principal Dashboard' : 'Admin Dashboard'}
+        />
+      )}
 
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">

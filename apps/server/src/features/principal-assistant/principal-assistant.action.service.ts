@@ -2,7 +2,14 @@ import { classifyAction, extractActionParams, UNSUPPORTED_ACTION, ActionPreview 
 import { meetingAction } from './actions/meeting.action';
 import { timetableMoveAction } from './actions/timetable-move.action';
 import { assignTimetablePeriodAction } from './actions/timetable-assign.action';
-import { reviewLeaveAction, createEventAction, markTeacherAbsentAction, sendNoticeAction } from './actions/office.actions';
+import {
+  reviewLeaveAction,
+  createEventAction,
+  markTeacherAbsentAction,
+  sendNoticeAction,
+  sendWhatsAppBroadcastAction,
+  callParentsBroadcastAction,
+} from './actions/office.actions';
 import { reviewPurchaseAction, reviewExpenseAction, reviewMockTestAction, reviewChangeRequestAction } from './actions/approvals.actions';
 import { assignSubstituteAction, editEventAction, feeReminderAction } from './actions/operations.actions';
 import { reviewCandidateAction, assignReceptionTaskAction, markStudentExcusedAction } from './actions/people.actions';
@@ -18,6 +25,7 @@ import { logger } from '../../lib/logger';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const actionRegistry: import('./action-registry').ActionDefinition<any, any, any>[] = [
   meetingAction, timetableMoveAction, assignTimetablePeriodAction, reviewLeaveAction, createEventAction, markTeacherAbsentAction, sendNoticeAction,
+  sendWhatsAppBroadcastAction, callParentsBroadcastAction,
   reviewPurchaseAction, reviewExpenseAction, reviewMockTestAction, reviewChangeRequestAction,
   assignSubstituteAction, editEventAction, feeReminderAction,
   reviewCandidateAction, assignReceptionTaskAction, markStudentExcusedAction, sendStaffMessageAction,

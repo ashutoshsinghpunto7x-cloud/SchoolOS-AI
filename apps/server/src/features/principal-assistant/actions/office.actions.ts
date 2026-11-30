@@ -15,6 +15,7 @@ import { staffAttendanceService } from '../../staff-attendance/staff-attendance.
 import { notificationService } from '../../notifications/notification.service';
 import { teacherRepository } from '../../teachers/teacher.repository';
 import { attendanceRepository } from '../../attendance/attendance.repository';
+import { communicationService } from '../../communications/communication.service';
 import { escapeRegex } from '../query-params';
 
 // ── Principal-assistant actions beyond meetings ──────────────────────────────
@@ -274,4 +275,146 @@ Fields:
     return { sent, label: AUDIENCE_LABEL[params.audience] };
   },
   describeResult: (r): ActionResultSummary => ({ summary: `Notice sent to ${r.sent} recipient${r.sent === 1 ? '' : 's'} (${r.label.toLowerCase()}).`, notifiedCount: r.sent }),
+};
+
+// ── 5. Send a WhatsApp broadcast to parents via n8n / WhatsApp ───────────────
+
+const parentBroadcastAudienceSchema = z.enum(['all_parents', 'class_parents', 'absent_today']).default('all_parents');
+const PARENT_AUDIENCE_LABEL: Record<z.infer<typeof parentBroadcastAudienceSchema>, string> = {
+  all_parents: 'All parents',
+  class_parents: 'Parents of one class',
+  absent_today: "Parents of today's absent students",
+};
+
+const whatsAppBroadcastSchema = z.object({
+  audience: parentBroadcastAudienceSchema,
+  className: z.string().trim().max(20).default(''),
+  section: z.string().trim().max(5).default(''),
+  message: z.string().trim().max(2000).default(''),
+});
+type WhatsAppBroadcastParams = z.infer<typeof whatsAppBroadcastSchema>;
+
+export const sendWhatsAppBroadcastAction: ActionDefinition<
+  WhatsAppBroadcastParams,
+  { recipients: number },
+  { totalRecipients: number; label: string; provider: string }
+> = {
+  id: 'SEND_WHATSAPP_BROADCAST',
+  description:
+    'Send a WhatsApp message to all parents, one class\'s parents, or parents of today\'s absent students via n8n / WhatsApp — ' +
+    '"send a WhatsApp message to all parents about tomorrow\'s holiday", "whatsapp class 6A parents", "whatsapp parents of absent students".',
+  requiredPermission: PERMISSIONS.ADMINISTRATION_MANAGE,
+  paramsSchema: whatsAppBroadcastSchema,
+  paramsShapeDescription: `
+Fields:
+- audience ("all_parents" | "class_parents" | "absent_today").
+- className (string, grade like "6") and section (letter like "A") — only for class_parents.
+- message (string): the WhatsApp message text to send to parents.`.trim(),
+  async buildPreview(ctx, params) {
+    const list = await communicationService.resolveBroadcastStudents(ctx.schoolId, params.audience, params.className, params.section);
+    return { recipients: list.length };
+  },
+  describePreview(preview, params): ActionPreview {
+    const warnings: string[] = [];
+    if (!params.message) warnings.push('The WhatsApp message text is empty — add what you want to say.');
+    if (params.audience === 'class_parents' && !params.className) warnings.push('Specify which class.');
+    if (!preview.recipients) warnings.push('No parent phone numbers were found for this audience.');
+    return {
+      title: 'Send WhatsApp to Parents (n8n)',
+      fields: [
+        { key: 'audience', label: 'Audience', value: PARENT_AUDIENCE_LABEL[params.audience], type: 'text', editable: false },
+        ...(params.audience === 'class_parents'
+          ? [
+              { key: 'className', label: 'Class', value: params.className, type: 'text' as const, editable: true },
+              { key: 'section', label: 'Section', value: params.section, type: 'text' as const, editable: true },
+            ]
+          : []),
+        { key: 'message', label: 'WhatsApp Message', value: params.message, type: 'textarea', editable: true },
+        { key: 'recipients', label: 'Parent Phones', value: `${preview.recipients} parent phone(s)`, type: 'text', editable: false },
+      ],
+      warnings: warnings.length ? warnings : undefined,
+    };
+  },
+  async execute(ctx, params) {
+    if (!params.message) throw new ValidationError('The WhatsApp message text is empty.');
+    const res = await communicationService.bulkWhatsApp(params, ctx);
+    return { totalRecipients: res.totalRecipients, label: PARENT_AUDIENCE_LABEL[params.audience], provider: res.provider };
+  },
+  describeResult: (r): ActionResultSummary => ({
+    summary: `WhatsApp broadcast queued via ${r.provider} for ${r.totalRecipients} parent${r.totalRecipients === 1 ? '' : 's'} (${r.label.toLowerCase()}).`,
+    notifiedCount: r.totalRecipients,
+  }),
+};
+
+// ── 6. Trigger an AI Voice Call broadcast to parents via n8n / Vapi ──────────
+
+const callBroadcastSchema = z.object({
+  audience: parentBroadcastAudienceSchema,
+  className: z.string().trim().max(20).default(''),
+  section: z.string().trim().max(5).default(''),
+  script: z.string().trim().max(2000).default('Hello, this is an important announcement from the school administration.'),
+  voiceUrl: z.string().trim().max(2048).default(''),
+});
+type CallBroadcastParams = z.infer<typeof callBroadcastSchema>;
+
+export const callParentsBroadcastAction: ActionDefinition<
+  CallBroadcastParams,
+  { recipients: number },
+  { totalRecipients: number; label: string; provider: string }
+> = {
+  id: 'CALL_PARENTS_BROADCAST',
+  description:
+    'Place an automated AI voice call to all parents, one class\'s parents, or parents of today\'s absent students via n8n / calling agent — ' +
+    '"call all parents about tomorrow\'s PTM", "send a voice call to all parents", "call parents of absent students".',
+  requiredPermission: PERMISSIONS.ADMINISTRATION_MANAGE,
+  paramsSchema: callBroadcastSchema,
+  paramsShapeDescription: `
+Fields:
+- audience ("all_parents" | "class_parents" | "absent_today").
+- className (string, grade like "6") and section (letter like "A") — only for class_parents.
+- script (string): what the AI voice agent should say on the call.
+- voiceUrl (string, optional): URL of a pre-generated voice audio file if provided.`.trim(),
+  async buildPreview(ctx, params) {
+    const list = await communicationService.resolveBroadcastStudents(ctx.schoolId, params.audience, params.className, params.section);
+    return { recipients: list.length };
+  },
+  describePreview(preview, params): ActionPreview {
+    const warnings: string[] = [];
+    if (!params.script) warnings.push('Add the message/script the calling agent should speak.');
+    if (params.audience === 'class_parents' && !params.className) warnings.push('Specify which class.');
+    if (!preview.recipients) warnings.push('No parent phone numbers were found for this audience.');
+    return {
+      title: 'AI Voice Call to Parents (n8n)',
+      fields: [
+        { key: 'audience', label: 'Audience', value: PARENT_AUDIENCE_LABEL[params.audience], type: 'text', editable: false },
+        ...(params.audience === 'class_parents'
+          ? [
+              { key: 'className', label: 'Class', value: params.className, type: 'text' as const, editable: true },
+              { key: 'section', label: 'Section', value: params.section, type: 'text' as const, editable: true },
+            ]
+          : []),
+        { key: 'script', label: 'Call Script / Message', value: params.script, type: 'textarea', editable: true },
+        { key: 'voiceUrl', label: 'Pre-generated Voice Audio URL (optional)', value: params.voiceUrl, type: 'text', editable: true },
+        { key: 'recipients', label: 'Parent Phones', value: `${preview.recipients} parent phone(s)`, type: 'text', editable: false },
+      ],
+      warnings: warnings.length ? warnings : undefined,
+    };
+  },
+  async execute(ctx, params) {
+    const res = await communicationService.bulkCall(
+      {
+        audience: params.audience,
+        className: params.className || undefined,
+        section: params.section || undefined,
+        script: params.script,
+        voiceUrl: params.voiceUrl || undefined,
+      },
+      ctx,
+    );
+    return { totalRecipients: res.totalRecipients, label: PARENT_AUDIENCE_LABEL[params.audience], provider: res.provider };
+  },
+  describeResult: (r): ActionResultSummary => ({
+    summary: `AI voice call broadcast queued via ${r.provider} for ${r.totalRecipients} parent${r.totalRecipients === 1 ? '' : 's'} (${r.label.toLowerCase()}).`,
+    notifiedCount: r.totalRecipients,
+  }),
 };

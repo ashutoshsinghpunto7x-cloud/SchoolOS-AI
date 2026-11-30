@@ -3,11 +3,14 @@ import {
   initiateCallSchema,
   createNoteSchema,
   sendWhatsAppSchema,
+  bulkWhatsAppSchema,
+  bulkCallSchema,
   webhookCallbackSchema,
   updateCommunicationSchema,
   listQuerySchema,
 } from './communication.validation';
 import { Student, IStudent } from '../students/student.model';
+import { Attendance } from '../attendance/attendance.model';
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { ICommunication } from './communication.model';
 import { env } from '../../config/env';
@@ -243,18 +246,17 @@ export const communicationService = {
     const student = await Student.findOne({ _id: studentId, schoolId: ctx.schoolId }).lean<IStudent>();
     if (!student) throw new NotFoundError('Student');
 
-    // Meta WhatsApp Cloud API is the real, current channel — prefer it whenever
-    // configured. Twilio is kept only for schools that set it up before the
-    // Meta integration existed; mock is the dev-only last resort.
+    // Meta WhatsApp Cloud API or n8n webhook or Twilio
     const useMeta   = isWhatsAppCloudConfigured();
     const useTwilio = !useMeta && isTwilioConfigured();
-    const provider  = useMeta ? 'whatsapp-cloud' : useTwilio ? 'twilio' : 'mock';
+    const useN8n    = Boolean(env.N8N_WEBHOOK_URL);
+    const provider  = useMeta || useN8n ? 'whatsapp-cloud' : useTwilio ? 'twilio' : 'mock';
 
     const communication = await communicationRepository.create({
       studentId,
       type: 'whatsapp',
-      // Meta/Twilio send async — start as PENDING; mock completes instantly
-      status: useMeta || useTwilio ? 'PENDING' : 'COMPLETED',
+      // Meta/Twilio/n8n send async — start as PENDING; mock completes instantly
+      status: useMeta || useTwilio || useN8n ? 'PENDING' : 'COMPLETED',
       provider,
       direction: 'outbound',
       title: 'WhatsApp',
@@ -301,6 +303,131 @@ export const communicationService = {
       });
     }
 
+    if (useN8n) {
+      automationService.dispatch({
+        type: 'WHATSAPP',
+        payload: {
+          communicationId: commId,
+          studentId,
+          studentName: student.fullName,
+          parentName: student.fatherName ?? student.motherName ?? '',
+          parentPhone: student.parentPhone ?? student.alternatePhone ?? '',
+          className: student.class,
+          section: student.section,
+          message,
+          triggeredByName: ctx.displayName,
+        },
+        referenceId: commId,
+        referenceType: 'communication',
+        triggeredBy: ctx.userId,
+        schoolId: ctx.schoolId,
+        schoolName: env.SCHOOL_NAME,
+      }).catch((err) => {
+        logger.error('Failed to dispatch n8n WhatsApp job', { commId, err });
+      });
+    }
+
     return communication;
+  },
+
+  async resolveBroadcastStudents(
+    schoolId: string,
+    audience: 'all_parents' | 'class_parents' | 'absent_today',
+    className?: string,
+    section?: string,
+  ): Promise<IStudent[]> {
+    const filter: Record<string, unknown> = {
+      schoolId,
+      isDeleted: false,
+      admissionStatus: { $in: ['active', 'enrolled'] },
+    };
+    if (audience === 'class_parents' && className) {
+      filter.class = className.trim();
+      if (section?.trim()) filter.section = section.trim().toUpperCase();
+    } else if (audience === 'absent_today') {
+      const today = new Date().toISOString().slice(0, 10);
+      const absentRows = await Attendance.find({ schoolId, date: today, status: 'absent', isDeleted: false })
+        .select('studentId')
+        .lean<{ studentId: string }[]>();
+      filter._id = { $in: absentRows.map((r) => r.studentId) };
+    }
+    const students = await Student.find(filter).lean<IStudent[]>();
+    return students.filter((s) => Boolean(s.parentPhone || s.alternatePhone));
+  },
+
+  async bulkWhatsApp(rawInput: unknown, ctx: AuthContext): Promise<{ jobId: string; totalRecipients: number; provider: string }> {
+    const input = bulkWhatsAppSchema.parse(rawInput);
+    const students = await this.resolveBroadcastStudents(ctx.schoolId, input.audience, input.className, input.section);
+    const recipients = students.map((s) => ({
+      studentId: String(s._id),
+      studentName: s.fullName,
+      parentName: s.fatherName || s.motherName || 'Parent',
+      parentPhone: s.parentPhone || s.alternatePhone || '',
+      className: s.class,
+      section: s.section,
+    }));
+
+    const job = await automationService.dispatch({
+      type: 'WHATSAPP',
+      payload: {
+        mode: 'bulk_whatsapp',
+        audience: input.audience,
+        className: input.className,
+        section: input.section,
+        message: input.message,
+        totalRecipients: recipients.length,
+        recipients,
+        triggeredByName: ctx.displayName,
+      },
+      referenceType: 'campaign',
+      triggeredBy: ctx.userId,
+      schoolId: ctx.schoolId,
+      schoolName: env.SCHOOL_NAME,
+    });
+
+    return {
+      jobId: job._id.toString(),
+      totalRecipients: recipients.length,
+      provider: job.provider,
+    };
+  },
+
+  async bulkCall(rawInput: unknown, ctx: AuthContext): Promise<{ jobId: string; totalRecipients: number; provider: string }> {
+    const input = bulkCallSchema.parse(rawInput);
+    const students = await this.resolveBroadcastStudents(ctx.schoolId, input.audience, input.className, input.section);
+    const recipients = students.map((s) => ({
+      studentId: String(s._id),
+      studentName: s.fullName,
+      parentName: s.fatherName || s.motherName || 'Parent',
+      parentPhone: s.parentPhone || s.alternatePhone || '',
+      className: s.class,
+      section: s.section,
+    }));
+
+    const job = await automationService.dispatch({
+      type: 'VOICE_CALL',
+      payload: {
+        mode: 'bulk_voice_call',
+        audience: input.audience,
+        className: input.className,
+        section: input.section,
+        script: input.script,
+        voiceUrl: input.voiceUrl,
+        voiceId: input.voiceId,
+        totalRecipients: recipients.length,
+        recipients,
+        triggeredByName: ctx.displayName,
+      },
+      referenceType: 'campaign',
+      triggeredBy: ctx.userId,
+      schoolId: ctx.schoolId,
+      schoolName: env.SCHOOL_NAME,
+    });
+
+    return {
+      jobId: job._id.toString(),
+      totalRecipients: recipients.length,
+      provider: job.provider,
+    };
   },
 };

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// Browser-native voice I/O (Web Speech API) — no extra service or cost. Speech
-// recognition works in Chrome/Edge/Safari; where it is missing `supported` is
-// false and the UI hides the mic. Text-to-speech is used to read replies aloud.
+// Browser-native voice I/O (Web Speech API) — tuned for Indian English & Hindi/Hinglish:
+// 1. Uses continuous recognition with a 1.5s silence debounce so a brief breath pause
+//    mid-sentence does not cut the user off early.
+// 2. Falls back to the latest interim transcript if `onend` fires before the browser
+//    marks the final segment `isFinal = true` (fixes dropped phrases on mobile Chrome/Safari).
+// 3. Normalizes common school ERP speech-to-text mishearings ("attendence", "time table", "fess").
+// 4. Cleans markdown formatting before speaking replies aloud and prefers natural en-IN/hi-IN voices.
 
 export type VoiceLang = 'en-IN' | 'hi-IN';
 
@@ -18,6 +22,7 @@ interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -44,6 +49,44 @@ const ERROR_MESSAGES: Record<string, string> = {
   network: 'Voice recognition needs an internet connection.',
 };
 
+const SPOKEN_NUMBERS: Record<string, string> = {
+  one: '1', two: '2', three: '3', four: '4', five: '5',
+  six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
+  eleven: '11', twelve: '12',
+};
+
+/** Cleans common STT mishearings for school terms without altering user intent. */
+function normalizeTranscript(raw: string): string {
+  let s = raw.trim().replace(/\s+/g, ' ');
+  if (!s) return '';
+  s = s
+    .replace(/\battendence\b/gi, 'attendance')
+    .replace(/\btime\s+table\b/gi, 'timetable')
+    .replace(/\bdate\s+sheet\b/gi, 'datesheet')
+    .replace(/\breport\s+cards?\b/gi, (m) => m.toLowerCase())
+    .replace(/\b(?:fess|feese)\b/gi, 'fees')
+    .replace(/\bdefaulter\s+list\b/gi, 'fee defaulters')
+    .replace(/\bclass\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi, (_, word: string) => {
+      return `Class ${SPOKEN_NUMBERS[word.toLowerCase()] ?? word}`;
+    })
+    .replace(/\bclass\s+(\d{1,2})\s+([a-d])\b/gi, (_, num: string, sec: string) => `Class ${num}${sec.toUpperCase()}`);
+  return s;
+}
+
+/** Strips markdown symbols so TTS never reads "asterisk" or "bullet" aloud. */
+function cleanSpeechText(raw: string): string {
+  return raw
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s*[•\-*]\s+/gm, '')
+    .replace(/#+\s*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const SILENCE_DEBOUNCE_MS = 1500;
+
 interface UseVoiceOptions {
   lang: VoiceLang;
   /** Called once with the final transcript when the user stops speaking. */
@@ -60,47 +103,78 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const finalRef = useRef('');
+  const latestInterimRef = useRef('');
+  const silenceTimerRef = useRef<number | null>(null);
   const onFinalRef = useRef(onFinalTranscript);
   onFinalRef.current = onFinalTranscript;
 
-  const stopListening = useCallback(() => {
-    recognitionRef.current?.stop();
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
   }, []);
+
+  const stopListening = useCallback(() => {
+    clearSilenceTimer();
+    recognitionRef.current?.stop();
+  }, [clearSilenceTimer]);
 
   const startListening = useCallback(() => {
     const Ctor = getRecognitionCtor();
     if (!Ctor) return;
-    // Don't talk over ourselves — silence any reply that is still being read.
+    // Silence any reply currently being read aloud.
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
+    clearSilenceTimer();
     recognitionRef.current?.abort();
     const rec = new Ctor();
     rec.lang = lang;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.interimResults = true;
+    rec.maxAlternatives = 1;
     finalRef.current = '';
+    latestInterimRef.current = '';
     setInterim('');
     setVoiceError(null);
 
+    const scheduleAutoStop = () => {
+      clearSilenceTimer();
+      silenceTimerRef.current = window.setTimeout(() => {
+        recognitionRef.current?.stop();
+      }, SILENCE_DEBOUNCE_MS);
+    };
+
     rec.onresult = (e) => {
-      let interimText = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      let finals = '';
+      let interims = '';
+      for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i];
-        if (r.isFinal) finalRef.current += r[0].transcript;
-        else interimText += r[0].transcript;
+        if (r.isFinal) finals += `${r[0].transcript} `;
+        else interims += `${r[0].transcript} `;
       }
-      setInterim((finalRef.current + interimText).trim());
+      finalRef.current = finals.trim();
+      latestInterimRef.current = interims.trim();
+      const combined = `${finalRef.current} ${latestInterimRef.current}`.trim();
+      setInterim(combined);
+      if (combined) scheduleAutoStop();
     };
     rec.onerror = (e) => {
+      clearSilenceTimer();
       if (e.error === 'aborted') return;
+      // Ignore 'no-speech' if we already captured partial words
+      if (e.error === 'no-speech' && (finalRef.current || latestInterimRef.current)) return;
       setVoiceError(ERROR_MESSAGES[e.error] ?? 'Voice input failed. Please try again.');
     };
     rec.onend = () => {
+      clearSilenceTimer();
       setListening(false);
       setInterim('');
-      const text = finalRef.current.trim();
+      const captured = `${finalRef.current} ${latestInterimRef.current}`.trim();
       finalRef.current = '';
-      if (text) onFinalRef.current(text);
+      latestInterimRef.current = '';
+      const normalized = normalizeTranscript(captured);
+      if (normalized) onFinalRef.current(normalized);
     };
 
     recognitionRef.current = rec;
@@ -110,16 +184,23 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
     } catch {
       setListening(false);
     }
-  }, [lang]);
+  }, [lang, clearSilenceTimer]);
 
   const speak = useCallback(
     (text: string) => {
       if (!ttsSupported || !text) return;
+      const cleaned = cleanSpeechText(text);
+      if (!cleaned) return;
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      // Devanagari text is read with a Hindi voice regardless of the mic language.
-      utter.lang = /[ऀ-ॿ]/.test(text) ? 'hi-IN' : lang;
+      const utter = new SpeechSynthesisUtterance(cleaned);
+      const targetLang = /[ऀ-ॿ]/.test(cleaned) ? 'hi-IN' : lang;
+      utter.lang = targetLang;
       utter.rate = 1;
+      const voices = window.speechSynthesis.getVoices?.() ?? [];
+      const matchingVoice =
+        voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase() && /natural|google|siri|lekha|rishi/i.test(v.name)) ??
+        voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2).toLowerCase()));
+      if (matchingVoice) utter.voice = matchingVoice;
       window.speechSynthesis.speak(utter);
     },
     [lang, ttsSupported],
@@ -131,10 +212,11 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
 
   useEffect(
     () => () => {
+      clearSilenceTimer();
       recognitionRef.current?.abort();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     },
-    [],
+    [clearSilenceTimer],
   );
 
   return {

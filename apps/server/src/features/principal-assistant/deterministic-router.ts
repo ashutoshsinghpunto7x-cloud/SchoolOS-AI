@@ -1,0 +1,290 @@
+import { isIntentAllowed } from './intent-access';
+import type { RouteDecision } from './unified-router';
+
+const MUTATING_VERBS =
+  /\b(assign|appoint|approve|reject|decline|deny|send|message|notify|broadcast|create|add|delete|remove|wipe|mark\s+(?:all|everyone|student|teacher)|update|change\s+(?:plan|topic|chapter|marks)|reschedule|move\s+lesson|bhejo|bhej\s+do|lagao|laga\s+do)\b|लगाओ|नियुक्त|भेजो|मंज़ूर/i;
+
+const NAV_PREFIX = /^\s*(?:please\s+)?(?:open|go\s+to|take\s+me\s+to|navigate\s+to|launch)\s+(.+?)\s*$/i;
+const NAV_SUFFIX = /^\s*(.+?)\s+(?:page|screen)?\s*(?:kholo|khol\s+do|open\s+karo)\s*$/i;
+
+const NAV_KEYWORDS: Array<{ id: string; pattern: RegExp }> = [
+  { id: 'NAV_CHANGE_PASSWORD', pattern: /\b(change\s+password|my\s+password|mera\s+password|password\s+badalna)\b|पासवर्ड/i },
+  { id: 'NAV_ATTENDANCE_SCANNER', pattern: /\b(qr\s+scanner|attendance\s+scanner)\b/i },
+  { id: 'NAV_TEACHERS_TODAY', pattern: /\b(teachers?\s+today|teachers?\s+summary)\b/i },
+  { id: 'NAV_ATTENDANCE', pattern: /\b(attendance|upasthiti|hazri)\b|उपस्थित|हाज़िरी/i },
+  { id: 'NAV_DISCOUNT_APPROVALS', pattern: /\b(discount\s+approvals?|fee\s+concessions?)\b/i },
+  { id: 'NAV_FEES', pattern: /\b(fees?|fee\s+records?|shulk)\b|फीस|शुल्क/i },
+  { id: 'NAV_LEAVE_APPROVALS', pattern: /\b(leave\s+approvals?|leave\s+requests?|staff\s+leaves?|chh?utti)\b|छुट्टी/i },
+  { id: 'NAV_TEST_APPROVALS', pattern: /\b(test\s+approvals?|paper\s+approvals?)\b/i },
+  { id: 'NAV_TEACHER_TIMETABLE', pattern: /\b(teacher\s+timetables?|teacher\s+builder)\b/i },
+  { id: 'NAV_CLASS_TIMETABLE', pattern: /\b(class\s+timetables?)\b/i },
+  { id: 'NAV_SCHOOL_TIMETABLE', pattern: /\b(timetables?|school\s+timetable|time\s+table|samay\s+sarani)\b|टाइमटेबल|समय\s+सारणी/i },
+  { id: 'NAV_ACADEMIC_PLAN', pattern: /\b(academic\s+plan|syllabus|lesson\s+plan\w*)\b|पाठ्यक्रम|सिलेबस/i },
+  { id: 'NAV_NEW_ADMISSION', pattern: /\b(new\s+admission|admit\s+student)\b/i },
+  { id: 'NAV_ENQUIRIES', pattern: /\b(enquir(?:y|ies)|admission\s+leads?)\b|पूछताछ/i },
+  { id: 'NAV_STUDENT_EDIT_REQUESTS', pattern: /\b(student\s+edit\s+requests?|edit\s+approvals?)\b/i },
+  { id: 'NAV_STUDENTS', pattern: /\b(students?|student\s+directory|bachche|vidyarthi)\b|छात्र|विद्यार्थी/i },
+  { id: 'NAV_CLASS_TEACHERS', pattern: /\b(class\s+teachers?\s+allocation)\b/i },
+  { id: 'NAV_TEACHERS', pattern: /\b(teachers?|teacher\s+directory|shikshak)\b|शिक्षक|टीचर/i },
+  { id: 'NAV_EMPLOYEES', pattern: /\b(employees?|staff\s+directory|hr)\b/i },
+  { id: 'NAV_RECRUITMENT', pattern: /\b(recruitment|hiring|interviews?)\b|भर्ती/i },
+  { id: 'NAV_CALENDAR', pattern: /\b(calendar|holidays?)\b|कैलेंडर/i },
+  { id: 'NAV_EXAMS', pattern: /\b(exams?|unit\s+tests?|pariksha)\b|परीक्षा/i },
+  { id: 'NAV_QUESTION_BANK', pattern: /\b(question\s+bank)\b/i },
+  { id: 'NAV_REPORT_CARD_TEMPLATES', pattern: /\b(report\s+card\s+templates?)\b/i },
+  { id: 'NAV_TRANSPORT', pattern: /\b(transport|buses|routes)\b|परिवहन|बस/i },
+  { id: 'NAV_VISITORS', pattern: /\b(visitors?|visitor\s+log|gate\s+pass)\b|आगंतुक/i },
+  { id: 'NAV_CANDIDATES', pattern: /\b(job\s+candidates?|resumes?|cvs?)\b/i },
+  { id: 'NAV_MESSAGES', pattern: /\b(messages?|inbox|sandesh)\b|संदेश/i },
+  { id: 'NAV_COMMUNICATION', pattern: /\b(parent\s+messaging|communication|announcements?)\b/i },
+  { id: 'NAV_INSIGHTS', pattern: /\b(insights?|analytics)\b/i },
+  { id: 'NAV_SETTINGS', pattern: /\b(settings?|school\s+profile)\b|सेटिंग्स/i },
+  { id: 'NAV_DASHBOARD', pattern: /\b(dashboard|home)\b|डैशबोर्ड|होम/i },
+];
+
+const INTENT_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
+  {
+    id: 'FEE_DEFAULTERS',
+    pattern: /\b(fee\s+defaulters?|defaulters?\s+list|who\s+has(?:n't|\s+not)\s+paid\s+fees?|overdue\s+fees?\s+(?:list|students?|by\s+class)|baaki\s+fees?\s+wale|fees?\s+baaki\s+wale)\b|फीस\s+बाकी\s+वाले/i,
+  },
+  {
+    id: 'FEE_COLLECTION_PERIOD',
+    pattern: /\b(today'?s\s+(?:fee\s+)?collection|this\s+month'?s\s+(?:fee\s+)?collection|fees?\s+collected\s+(?:today|this\s+month)|aaj\s+kitni\s+fees?\s+aayi)\b|आज\s+कितनी\s+फीस/i,
+  },
+  {
+    id: 'FEE_TREND',
+    pattern: /\b(fee\s+trend|fees?\s+vs\s+last\s+month|is\s+(?:fee\s+)?collection\s+improving|kal\s+kitni\s+fees?\s+aayi)\b/i,
+  },
+  {
+    id: 'TOTAL_FEES_COLLECTED',
+    pattern: /^\s*(?:what\s+is\s+the\s+)?total\s+fees?\s+collected\s*\??\s*$/i,
+  },
+  {
+    id: 'TOTAL_FEES_OUTSTANDING',
+    pattern: /^\s*(?:what\s+is\s+the\s+)?total\s+fees?\s+(?:outstanding|pending|due)\s*\??\s*$/i,
+  },
+  {
+    id: 'FEE_SUMMARY',
+    pattern: /^\s*(?:fee\s+summary|fees?\s+summary|fee\s+overview|fees?\s+status)\s*\??\s*$/i,
+  },
+  {
+    id: 'PENDING_LEAVE_REQUESTS',
+    pattern: /\b(pending\s+leaves?|pending\s+leave\s+requests?|leave\s+requests?(?:\s+pending|\s+waiting)?|leaves?\s+(?:waiting|to\s+approve|for\s+approval)|kitni\s+leaves?\s+approve|chh?utti\s+ke\s+anurodh)\b|छुट्टी\s+के\s+अनुरोध/i,
+  },
+  {
+    id: 'TEACHERS_ON_LEAVE',
+    pattern: /\b(teachers?\s+on\s+leave|who\s+is\s+on\s+leave|staff\s+on\s+leave|chh?utti\s+par\s+kaun)\b|छुट्टी\s+पर\s+कौन/i,
+  },
+  {
+    id: 'ABSENT_TEACHERS_LIST',
+    pattern: /\b(absent\s+teachers?(?:\s+today|\s+list)?|which\s+teachers?\s+are\s+absent|names?\s+of\s+absent\s+teachers?|kaun\s+se\s+teachers?\s+(?:absent|nahi\s+aaye))\b|अनुपस्थित\s+शिक्षक/i,
+  },
+  {
+    id: 'ABSENT_STUDENTS_LIST',
+    pattern: /\b(absent\s+students?(?:\s+today|\s+list)?|which\s+students?\s+are\s+absent|absent\s+bach(?:ch)?on?\s+ki\s+list)\b|अनुपस्थित\s+छात्र/i,
+  },
+  {
+    id: 'LATE_STAFF',
+    pattern: /\b(late\s+staff|late\s+teachers?|late\s+arrivals?|who\s+came\s+late|kaun\s+late\s+aaya)\b/i,
+  },
+  {
+    id: 'ATTENDANCE_TREND',
+    pattern: /\b(attendance\s+trend|is\s+attendance\s+improving|pichle\s+hafte\s+se\s+attendance)\b/i,
+  },
+  {
+    id: 'LOW_ATTENDANCE_STUDENTS',
+    pattern: /\b(low\s+attendance\s+students?|students?\s+below\s+\d+%\s+attendance|irregular\s+students?|kam\s+(?:attendance|hazri)\s+wale)\b/i,
+  },
+  {
+    id: 'HIGHEST_ATTENDANCE_CLASS',
+    pattern: /\b(highest\s+attendance\s+class|which\s+class\s+has\s+(?:the\s+)?highest\s+attendance)\b/i,
+  },
+  {
+    id: 'LOWEST_ATTENDANCE_CLASS',
+    pattern: /\b(lowest\s+attendance\s+class|which\s+class\s+has\s+(?:the\s+)?lowest\s+attendance)\b/i,
+  },
+  {
+    id: 'CLASS_ATTENDANCE_PERIOD',
+    pattern: /\b(attendance\s+(?:for|of)\s+class\s+\d+\s*[a-z]?|class\s+\d+\s*[a-z]?\s+attendance)\b/i,
+  },
+  {
+    id: 'TEACHER_ATTENDANCE',
+    pattern: /^\s*(?:teacher\s+attendance(?:\s+today)?|how\s+many\s+teachers?\s+are\s+present(?:\s+today)?)\s*\??\s*$/i,
+  },
+  {
+    id: 'ATTENDANCE_SUMMARY',
+    pattern: /^\s*(?:today'?s\s+attendance|attendance\s+today|attendance\s+summary|aaj\s+ki\s+(?:attendance|upasthiti|hazri))\s*\??\s*$/i,
+  },
+  {
+    id: 'UPCOMING_EXAMS',
+    pattern: /\b(upcoming\s+exams?|next\s+exam|when\s+is\s+the\s+next\s+exam|exam\s+schedule|datesheet|exam\s+kab\s+hai|exams?\s+this\s+month)\b|आगामी\s+परीक्षा/i,
+  },
+  {
+    id: 'EXAMS_MISSING_MARKS',
+    pattern: /\b(missing\s+marks|marks\s+entry\s+pending|exams?\s+(?:without|missing)\s+marks|which\s+exams?\s+have\s+no\s+marks)\b/i,
+  },
+  {
+    id: 'PENDING_TEST_APPROVALS',
+    pattern: /\b(pending\s+(?:test|paper)\s+approvals?|tests?\s+waiting\s+for\s+(?:my\s+)?approval|papers?\s+to\s+approve|mock\s+test\s+approval)\b/i,
+  },
+  {
+    id: 'SYLLABUS_PROGRESS',
+    pattern: /\b(syllabus\s+progress|academic\s+plan\s+progress|which\s+teacher\s+is\s+behind|chapters?\s+behind\s+schedule|pichhe\s+chal\s+rahe\s+chapters?)\b/i,
+  },
+  {
+    id: 'PLAN_COMPLIANCE',
+    pattern: /\b(plan\s+compliance|who\s+has\s+not\s+ticked|plan\s+completion\s+today|kis\s+teacher\s+ne\s+aaj\s+ka\s+plan)\b/i,
+  },
+  {
+    id: 'VISITORS_TODAY',
+    pattern: /\b(visitors?\s+today|who\s+visited\s+today|visitors?\s+waiting|front\s+office\s+visitors?)\b/i,
+  },
+  {
+    id: 'PENDING_FOLLOW_UPS',
+    pattern: /\b(pending\s+follow[\s-]?ups?|enquiry\s+follow[\s-]?ups?|missed\s+follow[\s-]?ups?)\b/i,
+  },
+  {
+    id: 'TODAYS_ENQUIRIES',
+    pattern: /\b(today'?s\s+enquir(?:y|ies)|new\s+enquir(?:y|ies)\s+today|aaj\s+ki\s+enquir(?:y|ies))\b/i,
+  },
+  {
+    id: 'BIRTHDAYS_TODAY',
+    pattern: /\b(birthdays?\s+today|whose\s+birthday\s+is\s+today|aaj\s+kiska\s+birthday)\b/i,
+  },
+  {
+    id: 'TRANSPORT_SUMMARY',
+    pattern: /\b(transport\s+summary|bus[\s-]wise\s+students?|how\s+many\s+buses|bus\s+routes?|kitni\s+bus\s+chal\s+rahi)\b/i,
+  },
+  {
+    id: 'PAYROLL_SUMMARY',
+    pattern: /\b(payroll\s+summary|total\s+salary\s+this\s+month|salary\s+kitni\s+baaki)\b/i,
+  },
+  {
+    id: 'EXPENSE_SUMMARY',
+    pattern: /\b(expense\s+summary|expenses?\s+this\s+month|how\s+much\s+did\s+we\s+spend\s+this\s+month|expense\s+by\s+category)\b/i,
+  },
+  {
+    id: 'STOCK_AND_ASSETS',
+    pattern: /\b(low\s+stock\s+items?|stock\s+and\s+assets?|inventory\s+status|assets?\s+under\s+repair|warranty\s+expiring)\b/i,
+  },
+  {
+    id: 'OPEN_MAINTENANCE',
+    pattern: /\b(open\s+maintenance|maintenance\s+(?:requests?|tickets?|complaints?)|repair\s+tickets?\s+pending|facility\s+issues?)\b/i,
+  },
+  {
+    id: 'PENDING_PURCHASES_EXPENSES',
+    pattern: /\b(pending\s+purchase\s+approvals?|purchase\s+requests?\s+pending|expense\s+approvals?)\b/i,
+  },
+  {
+    id: 'UPCOMING_EVENTS',
+    pattern: /\b(upcoming\s+events?|next\s+holiday|upcoming\s+holidays?|is\s+there\s+any\s+function\s+this\s+month)\b/i,
+  },
+  {
+    id: 'HOMEWORK_STATUS',
+    pattern: /\b(homework\s+status|which\s+classes?\s+have\s+no\s+homework|no\s+homework\s+today|aaj\s+homework\s+kis)\b/i,
+  },
+  {
+    id: 'CLASS_STRENGTH_ROSTER',
+    pattern: /\b(class\s+\d+\s*[a-z]?\s+(?:strength|roster|student\s+count)|total\s+students?\s+in\s+each\s+class|strength\s+of\s+(?:each|every|all)\s+class)\b/i,
+  },
+  {
+    id: 'FREE_TEACHERS_IN_PERIOD',
+    pattern: /\b(who\s+is\s+free\s+in\s+period\s+\d+|free\s+teachers?\s+in\s+period\s+\d+|period\s+\d+\s+mein\s+kaun\s+free)\b/i,
+  },
+  {
+    id: 'TOP_BOTTOM_STUDENTS',
+    pattern: /\b(top\s+\d*\s*students?|toppers?\s+(?:in|of)\s+class|weakest\s+students?)\b/i,
+  },
+  {
+    id: 'RESULTS_ANALYSIS',
+    pattern: /\b(results?\s+analysis|pass\s+(?:percentage|%)\s+(?:of\s+each\s+class|per\s+class)|weakest\s+subject|class\s+\d+\s*[a-z]?\s+\w+\s+average)\b/i,
+  },
+];
+
+/** Fast deterministic router for database queries & screen navigation — zero LLM tokens or latency. */
+export function matchDeterministicRoute(message: string, role?: string): RouteDecision | null {
+  const clean = message.trim();
+  if (!clean) return null;
+
+  // Navigation requests ("open leave requests", "go to attendance", "fees page kholo")
+  const navMatch = NAV_PREFIX.exec(clean) ?? NAV_SUFFIX.exec(clean);
+  if (navMatch) {
+    const targetPhrase = navMatch[1];
+    // If asking for a count/list ("open leave requests" is ambiguous with PENDING_LEAVE_REQUESTS only when "open" means "pending"),
+    // check if "open" is followed by "leave requests" or "maintenance":
+    if (!/^\s*open\s+(?:leave\s+requests?|maintenance|positions?)\s*$/i.test(clean)) {
+      for (const nav of NAV_KEYWORDS) {
+        if (nav.pattern.test(targetPhrase)) {
+          return { kind: 'navigate', id: nav.id };
+        }
+      }
+    }
+  }
+
+  // Do not hijack mutating action commands
+  if (MUTATING_VERBS.test(clean)) return null;
+
+  for (const item of INTENT_PATTERNS) {
+    if (item.pattern.test(clean) && isIntentAllowed(item.id, role as never)) {
+      return { kind: 'intent', id: item.id };
+    }
+  }
+
+  return null;
+}
+
+/** Intents that benefit from the reasoning model (gpt-4o) when natural-language synthesis is needed. */
+export const REASONING_INTENTS = new Set<string>([
+  'RESULTS_ANALYSIS',
+  'SYLLABUS_PROGRESS',
+  'ATTENDANCE_TREND',
+  'FEE_TREND',
+  'BEHAVIOR_SUMMARY',
+]);
+
+/** Fast zero-LLM formatter for simple, self-contained database results so common lookups return in <50ms. */
+export function formatDeterministicData(intentId: string, data: unknown, hindi: boolean): string | null {
+  if (!data || typeof data !== 'object' || hindi) return null;
+  const d = data as Record<string, unknown>;
+
+  if (intentId === 'TEACHER_ATTENDANCE' && typeof d.teachersPresent === 'number' && typeof d.teachersTotal === 'number') {
+    return `${d.teachersPresent} of ${d.teachersTotal} teachers are present today (${d.teachersAbsent ?? d.teachersTotal - d.teachersPresent} absent).`;
+  }
+  if (intentId === 'TEACHER_ABSENT_COUNT' && typeof d.teachersAbsent === 'number') {
+    return `${d.teachersAbsent} ${d.teachersAbsent === 1 ? 'teacher is' : 'teachers are'} absent today.`;
+  }
+  if (intentId === 'STUDENT_PRESENT_COUNT' && typeof d.studentsPresent === 'number' && typeof d.studentsTotal === 'number') {
+    return `${d.studentsPresent} of ${d.studentsTotal} students are present today.`;
+  }
+  if (intentId === 'STUDENT_ABSENT_COUNT' && typeof d.studentsAbsent === 'number') {
+    return `${d.studentsAbsent} ${d.studentsAbsent === 1 ? 'student is' : 'students are'} absent today.`;
+  }
+  if (intentId === 'ABSENT_TEACHERS_LIST' && Array.isArray(d.absentTeachers)) {
+    const list = d.absentTeachers as Array<{ name?: string; fullName?: string; subject?: string }>;
+    if (list.length === 0) return 'All teachers are present today — no teachers are marked absent.';
+    const names = list.map((t) => t.name ?? t.fullName ?? 'Teacher').join(', ');
+    return `${list.length} ${list.length === 1 ? 'teacher is' : 'teachers are'} absent today: ${names}.`;
+  }
+  if (intentId === 'PENDING_LEAVE_REQUESTS' && Array.isArray(d.pendingLeaves)) {
+    const list = d.pendingLeaves as Array<{ teacherName?: string; staffName?: string; fromDate?: string; toDate?: string; leaveType?: string }>;
+    if (list.length === 0) return 'There are no pending leave requests waiting for approval.';
+    const items = list.slice(0, 8).map((l) => {
+      const who = l.teacherName ?? l.staffName ?? 'Staff';
+      const dates = l.fromDate ? ` (${l.fromDate}${l.toDate && l.toDate !== l.fromDate ? ` to ${l.toDate}` : ''})` : '';
+      return `• ${who}${dates}${l.leaveType ? ` — ${l.leaveType}` : ''}`;
+    });
+    return `${list.length} pending leave ${list.length === 1 ? 'request' : 'requests'}:\n${items.join('\n')}`;
+  }
+  if (intentId === 'BIRTHDAYS_TODAY' && Array.isArray(d.birthdays)) {
+    const list = d.birthdays as Array<{ name?: string; role?: string; class?: string; section?: string }>;
+    if (list.length === 0) return 'No student or staff birthdays are recorded for today.';
+    const items = list.map((b) => `${b.name ?? 'Person'}${b.class ? ` (Class ${b.class}${b.section ? `-${b.section}` : ''})` : b.role ? ` (${b.role})` : ''}`);
+    return `Today's birthdays (${list.length}): ${items.join(', ')}.`;
+  }
+  if (intentId === 'FEE_SUMMARY' && typeof d.totalCollected === 'number' && typeof d.totalOutstanding === 'number') {
+    const pct = typeof d.collectionPercentage === 'number' ? ` (${d.collectionPercentage}% collected)` : '';
+    return `Fee Summary: ₹${d.totalCollected.toLocaleString('en-IN')} collected, ₹${d.totalOutstanding.toLocaleString('en-IN')} outstanding${pct}.`;
+  }
+
+  return null;
+}

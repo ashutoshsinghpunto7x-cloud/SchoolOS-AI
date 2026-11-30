@@ -192,8 +192,10 @@ export const ADMIN_SECTIONS: SubMenuGroup[] = [
     id: 'academics',
     title: 'Academics & Timetable',
     items: [
-      { id: 'class_timetable', label: 'Timetable', path: '/timetable' },
+      { id: 'academic_plan', label: 'Academic Plan', path: '/administration/academic-plan' },
+      { id: 'class_timetable', label: 'Class Timetables', path: '/timetable' },
       { id: 'school_timetable', label: 'Master School Timetable', path: '/timetable/school' },
+      { id: 'teacher_timetable_builder', label: 'Teacher Timetables', path: '/timetable/teacher-builder' },
       { id: 'syllabus_setup', label: 'Classes & Sections', path: '/classes' },
       { id: 'calendar', label: 'Calendar & Events', path: '/calendar' },
       { id: 'school_posts', label: 'School News & Activities', path: '/school-posts' },

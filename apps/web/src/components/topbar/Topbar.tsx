@@ -10,6 +10,7 @@ import { AppLauncherModal } from './AppLauncherModal';
 import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
 import { ACCOUNTANT_HERO_GRADIENT_STYLE } from '@/features/accountant-workspace/gradient';
 import { SUPPORT_PHONE } from '@/lib/support';
+import { SiriMiniOrb } from '@/features/companion/CompanionBuddy';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import { getHomePathForRole } from '@/features/auth/utils/roleHome';
 import { goBackOrFallback } from '@/lib/navigation';
@@ -428,6 +429,17 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
               </svg>
             </button>
 
+            <button
+              type="button"
+              data-siri-orb="true"
+              onClick={() => window.dispatchEvent(new CustomEvent('schoolos:toggle-assistant'))}
+              aria-label="Open SchoolOS AI Assistant"
+              title="SchoolOS AI Assistant"
+              className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+            >
+              <SiriMiniOrb className="!w-9 !h-9" />
+            </button>
+
             <div className="relative" data-profile-menu>
               <button
                 type="button"
@@ -484,24 +496,36 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
               </h1>
             </div>
           </div>
-          <div className="relative shrink-0" data-profile-menu>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setProfileMenuOpen((v) => !v)}
-              aria-label="Open account menu"
-              aria-expanded={profileMenuOpen}
-              className="w-8 h-8 rounded-full bg-[#1B2A4E] text-[#F5B332] font-bold text-[11px] flex items-center justify-center shadow-xs cursor-pointer shrink-0 select-none"
+              data-siri-orb="true"
+              onClick={() => window.dispatchEvent(new CustomEvent('schoolos:toggle-assistant'))}
+              aria-label="Open SchoolOS AI Assistant"
+              title="SchoolOS AI Assistant"
+              className="w-8 h-8 rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
             >
-              {initials}
+              <SiriMiniOrb className="!w-8 !h-8" />
             </button>
-            {profileMenuOpen && (
-              <ProfileMenu
-                displayName={displayName}
-                roleLabel={ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}
-                showSettings={isPrincipal || user?.role === 'admin'}
-                onClose={() => setProfileMenuOpen(false)}
-              />
-            )}
+            <div className="relative" data-profile-menu>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-label="Open account menu"
+                aria-expanded={profileMenuOpen}
+                className="w-8 h-8 rounded-full bg-[#1B2A4E] text-[#F5B332] font-bold text-[11px] flex items-center justify-center shadow-xs cursor-pointer shrink-0 select-none"
+              >
+                {initials}
+              </button>
+              {profileMenuOpen && (
+                <ProfileMenu
+                  displayName={displayName}
+                  roleLabel={ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}
+                  showSettings={isPrincipal || user?.role === 'admin'}
+                  onClose={() => setProfileMenuOpen(false)}
+                />
+              )}
+            </div>
           </div>
         </header>
       </>

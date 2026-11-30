@@ -100,7 +100,7 @@ export const openaiProvider: ILLMProvider = {
 
   async complete(input: LLMCompletionInput): Promise<LLMCompletionOutput> {
     const start = Date.now();
-    const model = env.OPENAI_MODEL;
+    const model = input.model ?? (input.tier === 'reasoning' ? env.OPENAI_REASONING_MODEL : env.OPENAI_MODEL);
 
     try {
       const userContent: OpenAI.Chat.ChatCompletionContentPart[] | string = input.imageDataUri

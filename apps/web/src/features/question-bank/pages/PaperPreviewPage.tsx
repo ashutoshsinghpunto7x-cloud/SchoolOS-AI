@@ -7,11 +7,13 @@ import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSet
 import { PaperDocument } from '../components/PaperDocument';
 import { PrintPortal } from '@/components/exam-paper/PrintPortal';
 import { SendToFrontDeskButton } from '@/features/print-requests/components/SendToFrontDeskButton';
+import { ScaledDocumentViewport, ZoomControls } from '@/components/exam-paper/ScaledDocumentViewport';
 
 export function PaperPreviewPage() {
   const { paperId = '' } = useParams();
   const navigate = useNavigate();
   const [printing, setPrinting] = useState(false);
+  const [zoom, setZoom] = useState(1);
 
   const { data: paper, isLoading } = useGeneratedPaper(paperId);
   const { data: schoolSettings } = useSchoolSettings();
@@ -38,28 +40,31 @@ export function PaperPreviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F0F1F5] dark:bg-transparent">
-      <div className="print:hidden sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-100 px-5 py-3 flex items-center gap-3 flex-wrap">
-        <button onClick={() => navigate(-1)} type="button" className="flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#F0F1F5] dark:bg-transparent pb-24">
+      <div className="print:hidden sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-100 px-3 sm:px-5 py-3 flex items-center gap-2 sm:gap-3 flex-wrap">
+        <button onClick={() => navigate(-1)} type="button" className="hidden md:flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900">
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
-        <p className="text-sm font-bold text-gray-900 flex-1 truncate">{paper.config.examType} — Class {paper.config.class} {paper.config.subject}</p>
-        <button
-          type="button" onClick={() => navigate('/teacher/question-bank/generate', { state: { prefillConfig: paper.config } })}
-          className="h-9 px-3 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 flex items-center gap-1.5"
-        >
-          <RotateCw className="w-3.5 h-3.5" /> Regenerate
-        </button>
-        <button
-          type="button" onClick={handleDelete} disabled={deletePaper.isPending}
-          className="h-9 px-3 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-red-600 flex items-center gap-1.5 disabled:opacity-50"
-        >
-          {deletePaper.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Delete
-        </button>
-        <SendToFrontDeskButton kind="paper" refId={paperId} />
-        <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
-          <Printer className="w-3.5 h-3.5" /> Print / Save PDF
-        </button>
+        <p className="text-sm font-bold text-gray-900 flex-1 min-w-[140px] truncate">{paper.config.examType} — Class {paper.config.class} {paper.config.subject}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <ZoomControls zoom={zoom} onChange={setZoom} />
+          <button
+            type="button" onClick={() => navigate('/teacher/question-bank/generate', { state: { prefillConfig: paper.config } })}
+            className="h-9 px-2.5 sm:px-3 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 flex items-center gap-1.5"
+          >
+            <RotateCw className="w-3.5 h-3.5" /> Regenerate
+          </button>
+          <button
+            type="button" onClick={handleDelete} disabled={deletePaper.isPending}
+            className="h-9 px-2.5 sm:px-3 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-red-600 flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {deletePaper.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />} Delete
+          </button>
+          <SendToFrontDeskButton kind="paper" refId={paperId} />
+          <button type="button" onClick={() => setPrinting(true)} className="h-9 px-3 sm:px-3.5 rounded-lg bg-[#1C2B4A] text-white text-xs font-semibold flex items-center gap-1.5">
+            <Printer className="w-3.5 h-3.5" /> Print / Save PDF
+          </button>
+        </div>
       </div>
 
       {(paper.validation.warnings.length > 0 || paper.validation.suggestions.length > 0) && (
@@ -92,11 +97,9 @@ export function PaperPreviewPage() {
         </div>
       )}
 
-      <div className="py-8 overflow-x-auto">
-        <div className="shadow-sm mx-auto" style={{ width: 'fit-content' }}>
-          <PaperDocument paper={paper} schoolSettings={schoolSettings} />
-        </div>
-      </div>
+      <ScaledDocumentViewport zoom={zoom} onZoomChange={setZoom}>
+        <PaperDocument paper={paper} schoolSettings={schoolSettings} />
+      </ScaledDocumentViewport>
 
       {printing && (
         <PrintPortal onDone={() => setPrinting(false)}>
