@@ -19,6 +19,10 @@ const PRINT_CSS = `
   #planner-print, #planner-print * { visibility: visible !important; }
   #planner-print { position: absolute; left: 0; top: 0; width: 100%; }
   #planner-print .no-print { display: none !important; }
+  #planner-print table { min-width: 0 !important; width: 100% !important; }
+  #planner-print td, #planner-print th { overflow: visible !important; word-break: break-word; }
+  #planner-print tr { break-inside: avoid; }
+  #planner-print .overflow-x-auto { overflow: visible !important; }
   #planner-print textarea, #planner-print input { border: none !important; background: transparent !important; resize: none; }
 }
 @page { size: A4 landscape; margin: 10mm; }
@@ -29,16 +33,20 @@ function EditableCell({
 }: { value?: string; onSave: (v: string) => void; readOnly?: boolean; placeholder?: string; rows?: number }) {
   const [draft, setDraft] = useState(value ?? '');
   useEffect(() => setDraft(value ?? ''), [value]);
-  if (readOnly) return <span className="whitespace-pre-wrap text-xs text-gray-700 dark:text-white/70">{value || '—'}</span>;
+  if (readOnly) return <span className="whitespace-pre-wrap break-words text-xs text-gray-700 dark:text-white/70">{value || '—'}</span>;
   return (
-    <textarea
-      value={draft}
-      rows={rows}
-      placeholder={placeholder}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => { if (draft.trim() !== (value ?? '').trim()) onSave(draft.trim()); }}
-      className="w-full min-w-0 text-xs rounded-lg border border-gray-200/80 dark:border-white/10 hover:border-gray-300 focus:border-[#254A9A] focus:outline-none bg-white dark:bg-white/5 px-2 py-1.5 resize-y text-gray-800 dark:text-white/80"
-    />
+    <>
+      <textarea
+        value={draft}
+        rows={rows}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => { if (draft.trim() !== (value ?? '').trim()) onSave(draft.trim()); }}
+        className="print:hidden w-full min-w-0 text-xs rounded-lg border border-gray-200/80 dark:border-white/10 hover:border-gray-300 focus:border-[#254A9A] focus:outline-none bg-white dark:bg-white/5 px-2 py-1.5 resize-y text-gray-800 dark:text-white/80"
+      />
+      {/* A textarea clips long text on paper — print the full content as plain text instead. */}
+      <span className="hidden print:block whitespace-pre-wrap break-words text-[10px] leading-snug text-black">{draft}</span>
+    </>
   );
 }
 
