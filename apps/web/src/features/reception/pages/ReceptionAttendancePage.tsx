@@ -182,7 +182,10 @@ export function ReceptionAttendancePage() {
   // attendance for one class/section as one multi-column sheet instead of
   // running the single-day print once per day.
   const [toDate, setToDate] = useState(todayStr());
-  const [rangeRegister, setRangeRegister] = useState<RangeRegister | null>(null);
+  // One entry for a single class/section; several when "Generate All" runs
+  // with a date range (each printed on its own page).
+  const [rangeRegisters, setRangeRegisters] = useState<RangeRegister[] | null>(null);
+  const [rangeIsAll, setRangeIsAll] = useState(false);
   const [generatingRange, setGeneratingRange] = useState(false);
   const [printingRange, setPrintingRange] = useState(false);
   const isRange = toDate > date;
@@ -279,14 +282,14 @@ export function ReceptionAttendancePage() {
     if (!printing && !printingAll && !printingRange) return;
     prevTitleRef.current = document.title;
     document.title = printingRange
-      ? `${schoolSettings?.schoolName ?? 'School'} — Attendance — Class ${cls} ${section} — ${date} to ${toDate}`
+      ? `${schoolSettings?.schoolName ?? 'School'} — Attendance — ${rangeIsAll ? 'All Classes' : `Class ${cls} ${section}`} — ${date} to ${toDate}`
       : printingAll
       ? `${schoolSettings?.schoolName ?? 'School'} — Attendance — All Classes — ${date}`
       : `${schoolSettings?.schoolName ?? 'School'} — Attendance — Class ${cls} ${section} — ${date}`;
     return () => {
       if (prevTitleRef.current !== null) document.title = prevTitleRef.current;
     };
-  }, [printing, printingAll, printingRange, schoolSettings?.schoolName, cls, section, date, toDate]);
+  }, [printing, printingAll, printingRange, rangeIsAll, schoolSettings?.schoolName, cls, section, date, toDate]);
 
   useEffect(() => {
     if (!printing && !printingAll && !printingRange) return;
@@ -302,6 +305,48 @@ export function ReceptionAttendancePage() {
     return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); window.removeEventListener('afterprint', reset); };
   }, [printing, printingAll, printingRange]);
 
+  /** Published holidays overlapping the range — startFrom/startTo only
+   *  filters on the event's own start date, so widen the lower bound to
+   *  also catch a multi-day holiday that started before the range. */
+  async function fetchHolidayRanges() {
+    const holidaysRes = await eventsApi.list({
+      eventType: 'holiday', status: 'published', limit: 200,
+      startFrom: toLocalIsoDate(new Date(new Date(`${date}T00:00:00`).getTime() - 90 * 86400000)),
+      startTo: toDate,
+    });
+    return holidaysRes.data
+      .map((e) => ({ startDate: e.startDate.split('T')[0], endDate: e.endDate.split('T')[0] }))
+      .filter((h) => h.endDate >= rangeDates[0]);
+  }
+
+  /** Date-range register for one class/section; null when it has no students. */
+  async function buildRangeRegister(
+    clsName: string,
+    sectionName: string,
+    holidayRanges: { startDate: string; endDate: string }[],
+  ): Promise<RangeRegister | null> {
+    const studentsRes = await studentsApi.listPaginated({ class: clsName, section: sectionName, limit: 200, status: 'active' });
+    const rangeStudents = (studentsRes.data ?? []).slice().sort((a, b) => a.fullName.localeCompare(b.fullName));
+    if (rangeStudents.length === 0) return null;
+    const perDateRecords = await Promise.all(rangeDates.map((d) => attendanceApi.getClassAttendance(clsName, sectionName, d)));
+    const nonSchoolDates: Record<string, 'sunday' | 'holiday'> = {};
+    rangeDates.forEach((d) => {
+      const reason = nonSchoolReason(d, holidayRanges);
+      if (reason) nonSchoolDates[d] = reason;
+    });
+    const rows = rangeStudents.map((s) => {
+      const statuses: Record<string, AttendanceStatus | undefined> = {};
+      let presentDays = 0;
+      rangeDates.forEach((d, i) => {
+        const rec = perDateRecords[i]?.find((r) => r.studentId === s._id);
+        statuses[d] = rec?.status;
+        if (rec?.status === 'present') presentDays += 1;
+      });
+      return { studentId: s._id, fullName: s.fullName, admissionNumber: s.admissionNumber, statuses, presentDays };
+    });
+    return { cls: clsName, section: sectionName, dates: rangeDates, nonSchoolDates, rows };
+  }
+
   async function handleGenerateRange() {
     if (!ready || generatingRange || rangeDates.length === 0) return;
     if (rangeDates.length > MAX_RANGE_DAYS) {
@@ -310,42 +355,14 @@ export function ReceptionAttendancePage() {
     }
     setGeneratingRange(true);
     try {
-      const studentsRes = await studentsApi.listPaginated({ class: cls, section, limit: 200, status: 'active' });
-      const rangeStudents = (studentsRes.data ?? []).slice().sort((a, b) => a.fullName.localeCompare(b.fullName));
-      if (rangeStudents.length === 0) {
+      const holidayRanges = await fetchHolidayRanges();
+      const reg = await buildRangeRegister(cls, section, holidayRanges);
+      if (!reg) {
         window.alert('No students found in this class/section.');
         return;
       }
-      const [perDateRecords, holidaysRes] = await Promise.all([
-        Promise.all(rangeDates.map((d) => attendanceApi.getClassAttendance(cls, section, d))),
-        // Published holidays overlapping the range — startFrom/startTo only
-        // filters on the event's own start date, so widen the lower bound to
-        // also catch a multi-day holiday that started before the range.
-        eventsApi.list({
-          eventType: 'holiday', status: 'published', limit: 200,
-          startFrom: toLocalIsoDate(new Date(new Date(`${date}T00:00:00`).getTime() - 90 * 86400000)),
-          startTo: toDate,
-        }),
-      ]);
-      const holidayRanges = holidaysRes.data
-        .map((e) => ({ startDate: e.startDate.split('T')[0], endDate: e.endDate.split('T')[0] }))
-        .filter((h) => h.endDate >= rangeDates[0]);
-      const nonSchoolDates: Record<string, 'sunday' | 'holiday'> = {};
-      rangeDates.forEach((d) => {
-        const reason = nonSchoolReason(d, holidayRanges);
-        if (reason) nonSchoolDates[d] = reason;
-      });
-      const rows = rangeStudents.map((s) => {
-        const statuses: Record<string, AttendanceStatus | undefined> = {};
-        let presentDays = 0;
-        rangeDates.forEach((d, i) => {
-          const rec = perDateRecords[i]?.find((r) => r.studentId === s._id);
-          statuses[d] = rec?.status;
-          if (rec?.status === 'present') presentDays += 1;
-        });
-        return { studentId: s._id, fullName: s.fullName, admissionNumber: s.admissionNumber, statuses, presentDays };
-      });
-      setRangeRegister({ cls, section, dates: rangeDates, nonSchoolDates, rows });
+      setRangeRegisters([reg]);
+      setRangeIsAll(false);
       setPrintingRange(true);
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to generate the date-range register.');
@@ -365,6 +382,26 @@ export function ReceptionAttendancePage() {
       const targets = classes
         .slice(lo, hi + 1)
         .flatMap((c) => c.sections.map((s) => ({ cls: c.name, section: s })));
+      if (isRange) {
+        if (rangeDates.length > MAX_RANGE_DAYS) {
+          window.alert(`Pick a range of at most ${MAX_RANGE_DAYS} days.`);
+          return;
+        }
+        const holidayRanges = await fetchHolidayRanges();
+        const regs: RangeRegister[] = [];
+        for (const t of targets) {
+          const reg = await buildRangeRegister(t.cls, t.section, holidayRanges);
+          if (reg) regs.push(reg);
+        }
+        if (regs.length === 0) {
+          window.alert('No students found in any class/section.');
+          return;
+        }
+        setRangeRegisters(regs);
+        setRangeIsAll(true);
+        setPrintingRange(true);
+        return;
+      }
       const registers: ClassRegister[] = [];
       for (const t of targets) {
         const [studentsRes, recordsRes] = await Promise.all([
@@ -527,14 +564,16 @@ export function ReceptionAttendancePage() {
           onClick={handleGenerateAll}
           disabled={classesLoading || generatingAll || !classes?.length}
           className="h-10 px-4 rounded-lg bg-white border border-gray-300 text-gray-800 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-          title="Print attendance for the chosen class span (default: every class) for the selected date, one register per page"
+          title={isRange
+            ? `Print the ${rangeDates.length}-day register for the chosen class span (default: every class), one register per page`
+            : 'Print attendance for the chosen class span (default: every class) for the selected date, one register per page'}
         >
           {generatingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <Layers className="w-4 h-4" />}
-          Generate All
+          Generate All{isRange ? ` (${rangeDates.length}d)` : ''}
         </button>
         {isRange && (
           <p className="w-full text-xs text-gray-400">
-            {rangeDates.length} day register for Class {cls || '—'} {section}. In the print dialog, turn on
+            {rangeDates.length} day register — "Print Range" prints Class {cls || '—'} {section}; "Generate All" prints every class in the chosen span. In the print dialog, turn on
             "Print on both sides" (duplex) to keep it to fewer sheets of paper — this app can't set that for you.
           </p>
         )}
@@ -769,10 +808,12 @@ export function ReceptionAttendancePage() {
       {/* Print-only date-range register: one row per student, one column per
           date, so N days of attendance print as a single sheet (landscape)
           instead of N separate single-day printouts. */}
-      {printingRange && rangeRegister && (() => {
+      {printingRange && rangeRegisters && (
+        <div id={printRangeAreaId} className="hidden print:block">
+        {rangeRegisters.map((rangeRegister, regIdx) => {
         const workingDays = rangeRegister.dates.length - Object.keys(rangeRegister.nonSchoolDates).length;
         return (
-        <div id={printRangeAreaId} className="hidden print:block">
+        <div key={`${rangeRegister.cls}-${rangeRegister.section}`} style={regIdx > 0 ? { pageBreakBefore: 'always' } : undefined}>
           <div className="mb-4">
             <p className="text-base font-bold text-gray-900">{schoolSettings?.schoolName ?? 'School'}</p>
             <p className="text-sm text-gray-700">
@@ -834,7 +875,9 @@ export function ReceptionAttendancePage() {
           </div>
         </div>
         );
-      })()}
+        })}
+        </div>
+      )}
     </div>
   );
 }
