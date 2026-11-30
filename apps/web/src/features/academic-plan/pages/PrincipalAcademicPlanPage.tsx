@@ -96,13 +96,6 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
           </div>
         </div>
 
-        <SyllabusDeadlinesCard canEdit={basePath.startsWith('/principal')} classes={classOptions} subjects={subjects} />
-        <WeakCutoffCard canEdit={basePath.startsWith('/principal')} />
-        <button type="button" onClick={() => navigate(basePath.replace('academic-plan', 'weak-students'))}
-          className="mt-4 inline-flex items-center gap-2 h-11 px-4 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm font-semibold text-gray-800 dark:text-white shadow-sm hover:shadow-md">
-          <Users className="w-4 h-4" /> See all weak students
-        </button>
-
         {(alerts?.length ?? 0) > 0 && (
           <div className="mt-5">
             <p className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Risk alerts</p>
@@ -157,6 +150,16 @@ export function PrincipalAcademicPlanPage({ basePath = '/principal/academic-plan
             ))}
           </div>
         )}
+
+        {/* Settings live below the teachers' progress so the progress rings are the first thing seen. */}
+        <div className="mt-12">
+          <SyllabusDeadlinesCard canEdit={basePath.startsWith('/principal')} classes={classOptions} subjects={subjects} />
+          <WeakCutoffCard canEdit={basePath.startsWith('/principal')} />
+          <button type="button" onClick={() => navigate(basePath.replace('academic-plan', 'weak-students'))}
+            className="mt-4 inline-flex items-center gap-2 h-11 px-4 rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm font-semibold text-gray-800 dark:text-white shadow-sm hover:shadow-md">
+            <Users className="w-4 h-4" /> See all weak students
+          </button>
+        </div>
       </div>
 
       {/* decorative orange wave, bottom-right */}
