@@ -9,6 +9,7 @@ import { useBuddyTip } from '@/features/companion/useBuddyTip';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
+import { StaffChatButton } from '@/features/internal-messages/components/StaffChatButton';
 import { SUPPORT_PHONE } from '@/lib/support';
 
 // Single combined header for the whole accountant workspace: nav (Dashboard/
@@ -254,6 +255,7 @@ export function AccountantTopNav() {
             {formatDate(now)}
           </div>
 
+          <StaffChatButton size="md" />
           <NotificationBell />
 
           <div className="relative">

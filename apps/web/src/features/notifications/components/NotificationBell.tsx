@@ -51,7 +51,8 @@ export const NotificationBell = () => {
     }
     // Staff chat messages jump straight to the Chat tab; the weekly-task reminder to the checklist.
     if (n.type === 'message' && n.payload?.roomKey) {
-      navigate(user?.role === 'teacher' ? '/teacher/messages?tab=chat' : '/messages?tab=chat');
+      const room = encodeURIComponent(String(n.payload.roomKey));
+      navigate(`${user?.role === 'teacher' ? '/teacher/chat' : '/chat'}?room=${room}`);
       setIsOpen(false);
       return;
     }

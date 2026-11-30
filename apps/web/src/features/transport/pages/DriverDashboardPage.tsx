@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { StaffChatButton } from '@/features/internal-messages/components/StaffChatButton';
 import { Bus, MapPin, Clock, AlertTriangle, Loader2, Play, Square, LogOut } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useMyVehicle, useStartRoute, usePing, useEndRoute } from '../hooks/useTransport';
@@ -160,6 +161,8 @@ export function DriverDashboardPage() {
           <p className="text-sm text-gray-500">Welcome{user ? `, ${user.firstName}` : ''}</p>
           <h1 className="text-2xl font-bold text-gray-900">Transport Dashboard</h1>
         </div>
+        <div className="flex items-center gap-2">
+        <StaffChatButton size="md" />
         <button
           type="button"
           onClick={() => void logout()}
@@ -169,6 +172,7 @@ export function DriverDashboardPage() {
           <LogOut className="w-3.5 h-3.5" />
           Sign out
         </button>
+        </div>
       </header>
 
       <main className="flex-1 px-6 py-6 flex flex-col gap-6 max-w-md w-full mx-auto">

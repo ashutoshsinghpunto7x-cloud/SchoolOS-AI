@@ -4,6 +4,7 @@ import { Menu, ArrowLeft, ChevronRight, ChevronDown, Clock, Settings, ShieldChec
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
+import { StaffChatButton } from '@/features/internal-messages/components/StaffChatButton';
 import { ReminderPanel } from '@/features/reminders/components/ReminderPanel';
 import { PrincipalSearchBar } from '@/features/principal/components/PrincipalSearchBar';
 import { AppLauncherModal } from './AppLauncherModal';
@@ -407,6 +408,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
 
           {/* Right Controls: 9-Dot Launcher Button + Avatar + Sign Out */}
           <div className="min-w-[230px] flex justify-end items-center gap-2.5 shrink-0 relative">
+            <StaffChatButton size="lg" />
             <button
               ref={launcherBtnRef}
               type="button"
@@ -497,6 +499,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <StaffChatButton size="sm" />
             <button
               type="button"
               data-siri-orb="true"

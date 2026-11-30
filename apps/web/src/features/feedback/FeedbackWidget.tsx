@@ -70,9 +70,12 @@ export function FeedbackWidget() {
     }
   };
 
+  // The floating button would sit on top of the message box on the chat screen.
+  const hideButton = pathname === '/chat' || pathname === '/teacher/chat';
+
   return (
     <>
-      <button
+      {!hideButton && <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
@@ -80,7 +83,7 @@ export function FeedbackWidget() {
       >
         <MessageSquarePlus className="h-4 w-4" />
         <span className="hidden sm:inline">Feedback</span>
-      </button>
+      </button>}
 
       {open && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={close}>

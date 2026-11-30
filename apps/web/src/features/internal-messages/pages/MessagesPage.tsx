@@ -1,5 +1,5 @@
 import { useMemo, useState, FormEvent } from 'react';
-import { StaffChatPanel, useChatUnread } from '../components/StaffChatPanel';
+import { StaffChatPanel, useChatUnread, CHAT_ROLE_SET } from '../components/StaffChatPanel';
 import { MessagesSquare, Mail, Send, Loader2, BookmarkPlus, Trash2, Inbox, PenSquare, CheckCircle2, ChevronDown, Search, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
@@ -41,8 +41,7 @@ function matchesRecipientFilter(role: UserRole, filter: RecipientFilter): boolea
 export const MessagesPage = () => {
   const { user } = useAuth();
   const canCompose = isPrincipalRole(user?.role) || user?.role === 'admin';
-  const isTeacher = user?.role === 'teacher';
-  const canChat = canCompose || isTeacher || user?.role === 'academic_coordinator';
+  const canChat = !!user?.role && CHAT_ROLE_SET.has(user.role);
   const chatUnread = useChatUnread(canChat).data ?? 0;
   const [tab, setTab] = useState<'inbox' | 'compose' | 'chat'>(
     () => (new URLSearchParams(window.location.search).get('tab') === 'chat' ? 'chat' : 'inbox'),

@@ -147,7 +147,7 @@ const RECEPTION_QUICK_LINKS: { label: string; path: string; d: string }[] = [
   { label: 'Print Inbox', path: '/reception/print-inbox', d: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z' },
   { label: 'Resumes', path: '/reception/candidates', d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8' },
   { label: 'Messages', path: '/communication', d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' },
-  { label: 'Staff Chat', path: '/messages', d: 'M3 6h18v12H3zM3 7l9 7 9-7' },
+  { label: 'Staff Chat', path: '/chat', d: 'M3 6h18v12H3zM3 7l9 7 9-7' },
   { label: 'Reports', path: '/reception/reports', d: 'M18 20V10M12 20V4M6 20v-6' },
 ];
 

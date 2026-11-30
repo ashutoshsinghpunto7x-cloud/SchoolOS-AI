@@ -73,6 +73,10 @@ const MessagesPage = lazyPage(
   () => import('@/features/internal-messages/pages/MessagesPage'),
   'MessagesPage',
 );
+const StaffChatPage = lazyPage(
+  () => import('@/features/internal-messages/pages/StaffChatPage'),
+  'StaffChatPage',
+);
 const NotificationDetailPage = lazyPage(
   () => import('@/features/notifications/pages/NotificationDetailPage'),
   'NotificationDetailPage',
@@ -1145,6 +1149,7 @@ export const router = createBrowserRouter([
                       { path: 'teacher/my-attendance',                                element: <TeacherMyAttendancePage /> },
                       { path: 'teacher/my-payslips',                                  element: <TeacherMyPayslipsPage /> },
                       { path: 'teacher/messages',                                     element: <MessagesPage /> },
+                      { path: 'teacher/chat',                                         element: <StaffChatPage /> },
                       { path: 'teacher/updates', element: <SchoolPostsPage /> },
                     ],
                   },
@@ -1440,6 +1445,9 @@ export const router = createBrowserRouter([
 
               // Internal Messages (all authenticated roles)
               { path: 'messages', element: <MessagesPage /> },
+
+              // WhatsApp-style Staff Chat (every school-staff role; the API enforces roles)
+              { path: 'chat', element: <StaffChatPage /> },
 
               // Notification full-page detail (all authenticated roles)
               { path: 'notifications/:id', element: <NotificationDetailPage /> },
