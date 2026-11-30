@@ -3,15 +3,26 @@ import mongoose, { Document, Schema } from 'mongoose';
 /** A room is identified by a deterministic key, not a collection:
  *  'group' (all staff), 'dm:<userIdA>:<userIdB>' (a private 1:1 chat between
  *  any two staff members, ids sorted), or the legacy 'direct:<teacherUserId>'
- *  (that teacher with school administration — kept so old history stays). */
+ *  (that teacher with school administration â€” kept so old history stays). */
+export interface IChatAttachment {
+  fileId: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  kind: 'image' | 'video' | 'audio' | 'file';
+}
+
 export interface IChatMessage extends Document {
   schoolId: string;
   roomKey: string;
   senderUserId: string;
   senderName: string;
   senderRole: string;
+  /** Text, or the caption of an attachment (may be empty when an attachment is sent alone). */
   body: string;
-  /** Set on 'dm:' rooms only — the two participants, so a user's chats can be found by index. */
+  /** Photo / video / audio / document stored in GridFS (bucket 'staff_chat_media'). */
+  attachment?: IChatAttachment;
+  /** Set on 'dm:' rooms only â€” the two participants, so a user's chats can be found by index. */
   participantIds?: string[];
   createdAt: Date;
 }
@@ -23,7 +34,17 @@ const chatMessageSchema = new Schema<IChatMessage>(
     senderUserId: { type: String, required: true },
     senderName:   { type: String, required: true, trim: true },
     senderRole:   { type: String, required: true },
-    body:         { type: String, required: true, trim: true, maxlength: 2000 },
+    body:         { type: String, default: '', trim: true, maxlength: 2000 },
+    attachment: {
+      type: new Schema<IChatAttachment>({
+        fileId:   { type: String, required: true },
+        name:     { type: String, required: true, maxlength: 255 },
+        mimeType: { type: String, required: true },
+        size:     { type: Number, required: true },
+        kind:     { type: String, enum: ['image', 'video', 'audio', 'file'], required: true },
+      }, { _id: false }),
+      default: undefined,
+    },
     participantIds: { type: [String], default: undefined },
   },
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false }

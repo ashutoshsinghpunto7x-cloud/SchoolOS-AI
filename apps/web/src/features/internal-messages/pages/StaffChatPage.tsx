@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { StaffChatPanel } from '../components/StaffChatPanel';
 
-/** Full-screen WhatsApp-style staff chat — reachable from the chat icon in every staff dashboard's topbar. */
+/** Full-screen WhatsApp-style staff chat â€” reachable from the chat icon in every staff dashboard's topbar. */
 export const StaffChatPage = () => {
   const [params] = useSearchParams();
   const { user } = useAuth();

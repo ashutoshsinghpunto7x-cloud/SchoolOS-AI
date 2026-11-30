@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import type { UserRole } from '@schoolos/types';
-import { ChatMessage, ChatReadState } from './staff-chat.model';
+import { ChatMessage, ChatReadState, IChatAttachment } from './staff-chat.model';
+import { saveImage, readImage, deleteImage } from '../../lib/image-store';
 import { User } from '../users/user.model';
 import { AuthContext } from '../../lib/auth-context';
-import { ForbiddenError, ValidationError } from '../../middlewares/errorHandler';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { notificationService } from '../notifications/notification.service';
 
 /** Every school-staff role gets WhatsApp-style chat. Parents and SchoolOS-internal
@@ -24,6 +25,20 @@ const DM_PREFIX = 'dm:';
 export const sendChatSchema = z.object({
   body: z.string({ required_error: 'Message is required' }).trim().min(1, 'Message is required').max(2000),
 });
+const captionSchema = z.object({ body: z.string().trim().max(2000).optional().default('') });
+
+export const CHAT_MEDIA_BUCKET = 'staff_chat_media';
+export const CHAT_MEDIA_MAX_BYTES = 25 * 1024 * 1024;
+
+const kindOf = (mime: string): IChatAttachment['kind'] =>
+  mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'file';
+
+/** One-line preview used in the chat list and notifications. */
+export function previewOf(body: string, attachment?: IChatAttachment): string {
+  if (!attachment) return body;
+  const label = { image: '📷 Photo', video: '🎥 Video', audio: '🎵 Audio', file: `📄 ${attachment.name}` }[attachment.kind];
+  return body ? `${label} · ${body}` : label;
+}
 
 const isChatRole = (role: string) => CHAT_ROLES.includes(role as UserRole);
 
@@ -65,13 +80,18 @@ function assertAccess(roomKey: string, ctx: AuthContext): { peerId?: string } {
 }
 
 interface MessageLike {
-  _id: unknown; roomKey: string; senderUserId: string; senderName: string; senderRole: string; body: string; createdAt: Date;
+  _id: unknown; roomKey: string; senderUserId: string; senderName: string; senderRole: string; body: string;
+  attachment?: IChatAttachment; createdAt: Date;
 }
 
 function serialize(m: MessageLike) {
   return {
     _id: String(m._id), roomKey: m.roomKey, senderUserId: m.senderUserId, senderName: m.senderName,
-    senderRole: m.senderRole, body: m.body, createdAt: m.createdAt.toISOString(),
+    senderRole: m.senderRole, body: m.body ?? '', createdAt: m.createdAt.toISOString(),
+    ...(m.attachment ? { attachment: {
+      fileId: m.attachment.fileId, name: m.attachment.name, mimeType: m.attachment.mimeType,
+      size: m.attachment.size, kind: m.attachment.kind,
+    } } : {}),
   };
 }
 
@@ -148,7 +168,7 @@ async function conversations(ctx: AuthContext): Promise<RoomSummary[]> {
   await Promise.all(rooms.map(async (room) => {
     const last = lastByKey.get(room.roomKey);
     if (!last) return;
-    room.lastMessage = { body: last.body.slice(0, 120), senderName: last.senderName, senderUserId: last.senderUserId, createdAt: last.createdAt.toISOString() };
+    room.lastMessage = { body: previewOf(last.body ?? '', last.attachment).slice(0, 120), senderName: last.senderName, senderUserId: last.senderUserId, createdAt: last.createdAt.toISOString() };
     const since = readByKey.get(room.roomKey);
     // Only rooms whose newest message is someone else's and newer than my last read can have unread messages.
     if (last.senderUserId === ctx.userId || (since && last.createdAt <= since)) return;
@@ -166,6 +186,48 @@ async function conversations(ctx: AuthContext): Promise<RoomSummary[]> {
     return tb.localeCompare(ta);
   });
   return rooms;
+}
+
+async function deliver(roomKey: string, peerId: string | undefined, body: string, attachment: IChatAttachment | undefined, ctx: AuthContext) {
+  if (peerId && !(await findChatUser(ctx.schoolId, peerId))) {
+    throw new ValidationError('This staff member is no longer available to chat');
+  }
+  const doc = await ChatMessage.create({
+    schoolId: ctx.schoolId, roomKey, senderUserId: ctx.userId, senderName: ctx.displayName, senderRole: ctx.role, body,
+    ...(attachment ? { attachment } : {}),
+    ...(peerId ? { participantIds: [ctx.userId, peerId].sort() } : {}),
+  });
+  await markRead(ctx, roomKey);
+
+  // Best-effort in-app notification (bell + push). Ordinary group chatter only
+  // bumps the unread badge, to avoid a notification per chat line.
+  try {
+    const text = previewOf(body, attachment);
+    const preview = text.length > 100 ? `${text.slice(0, 100)}…` : text;
+    const payload = { roomKey };
+    if (peerId) {
+      await notificationService.sendToUser({
+        recipientUserId: peerId, type: 'message', title: `New chat from ${ctx.displayName}`, body: preview, payload,
+      }, ctx);
+    } else if (roomKey.startsWith(LEGACY_PREFIX)) {
+      if (ctx.role === 'teacher') {
+        await notificationService.sendToApprovers({ type: 'message', title: `Chat from ${ctx.displayName}`, body: preview, payload }, ctx);
+      } else {
+        await notificationService.sendToUser({
+          recipientUserId: roomKey.slice(LEGACY_PREFIX.length), type: 'message',
+          title: `New chat from ${ctx.displayName}`, body: preview, payload,
+        }, ctx);
+      }
+    } else if (BROADCAST_ROLES.includes(ctx.role)) {
+      const staff = await User.find({ schoolId: ctx.schoolId, role: { $in: CHAT_ROLES }, status: 'active', _id: { $ne: ctx.userId } })
+        .select('_id').lean() as unknown as { _id: unknown }[];
+      await Promise.all(staff.map((s) => notificationService.sendToUser({
+        recipientUserId: String(s._id), type: 'message', title: `All Staff: ${ctx.displayName}`, body: preview, payload,
+      }, ctx)));
+    }
+  } catch { /* chat delivery must not fail on notification errors */ }
+
+  return serialize(doc as unknown as MessageLike);
 }
 
 export const staffChatService = {
@@ -205,44 +267,37 @@ export const staffChatService = {
   },
 
   async sendMessage(roomKey: string, rawInput: unknown, ctx: AuthContext) {
-    const { peerId } = assertAccess(roomKey, ctx);
+    const access = assertAccess(roomKey, ctx);
     const { body } = sendChatSchema.parse(rawInput);
-    if (peerId && !(await findChatUser(ctx.schoolId, peerId))) {
-      throw new ValidationError('This staff member is no longer available to chat');
-    }
-    const doc = await ChatMessage.create({
-      schoolId: ctx.schoolId, roomKey, senderUserId: ctx.userId, senderName: ctx.displayName, senderRole: ctx.role, body,
-      ...(peerId ? { participantIds: [ctx.userId, peerId].sort() } : {}),
-    });
-    await markRead(ctx, roomKey);
+    return deliver(roomKey, access.peerId, body, undefined, ctx);
+  },
 
-    // Best-effort in-app notification (bell + push). Ordinary group chatter only
-    // bumps the unread badge, to avoid a notification per chat line.
+  /** Photo / video / audio / document, with an optional caption in `body`. */
+  async sendMedia(roomKey: string, rawInput: unknown, file: Express.Multer.File | undefined, ctx: AuthContext) {
+    const access = assertAccess(roomKey, ctx);
+    if (!file) throw new ValidationError('No file attached. Send it in a "file" form field.');
+    if (file.size > CHAT_MEDIA_MAX_BYTES) throw new ValidationError('File is too large (max 25 MB)');
+    const { body } = captionSchema.parse(rawInput ?? {});
+    const mimeType = file.mimetype || 'application/octet-stream';
+    const fileId = await saveImage(file.buffer, { schoolId: ctx.schoolId, contentType: mimeType }, CHAT_MEDIA_BUCKET);
+    // multer decodes multipart filenames as latin1; re-read them as UTF-8 so Hindi etc. names survive.
+    const name = (Buffer.from(file.originalname || 'file', 'latin1').toString('utf8') || 'file').slice(0, 255);
     try {
-      const preview = body.length > 100 ? `${body.slice(0, 100)}…` : body;
-      const payload = { roomKey };
-      if (peerId) {
-        await notificationService.sendToUser({
-          recipientUserId: peerId, type: 'message', title: `New chat from ${ctx.displayName}`, body: preview, payload,
-        }, ctx);
-      } else if (roomKey.startsWith(LEGACY_PREFIX)) {
-        if (ctx.role === 'teacher') {
-          await notificationService.sendToApprovers({ type: 'message', title: `Chat from ${ctx.displayName}`, body: preview, payload }, ctx);
-        } else {
-          await notificationService.sendToUser({
-            recipientUserId: roomKey.slice(LEGACY_PREFIX.length), type: 'message',
-            title: `New chat from ${ctx.displayName}`, body: preview, payload,
-          }, ctx);
-        }
-      } else if (BROADCAST_ROLES.includes(ctx.role)) {
-        const staff = await User.find({ schoolId: ctx.schoolId, role: { $in: CHAT_ROLES }, status: 'active', _id: { $ne: ctx.userId } })
-          .select('_id').lean() as unknown as { _id: unknown }[];
-        await Promise.all(staff.map((s) => notificationService.sendToUser({
-          recipientUserId: String(s._id), type: 'message', title: `All Staff: ${ctx.displayName}`, body: preview, payload,
-        }, ctx)));
-      }
-    } catch { /* chat delivery must not fail on notification errors */ }
+      return await deliver(roomKey, access.peerId, body, { fileId, name, mimeType, size: file.size, kind: kindOf(mimeType) }, ctx);
+    } catch (err) {
+      await deleteImage(fileId, CHAT_MEDIA_BUCKET);
+      throw err;
+    }
+  },
 
-    return serialize(doc as unknown as MessageLike);
+  /** Streams an attachment — only to people who can read the chat it was sent in. */
+  async getMedia(roomKey: string, fileId: string, ctx: AuthContext) {
+    assertAccess(roomKey, ctx);
+    const msg = await ChatMessage.findOne({ schoolId: ctx.schoolId, roomKey, 'attachment.fileId': fileId })
+      .select('attachment').lean() as unknown as { attachment?: IChatAttachment } | null;
+    if (!msg?.attachment) throw new NotFoundError('Attachment');
+    const file = await readImage(fileId, ctx.schoolId, CHAT_MEDIA_BUCKET);
+    if (!file) throw new NotFoundError('Attachment');
+    return { ...file, name: msg.attachment.name };
   },
 };

@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState, FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, CheckCheck, Loader2, MessageSquarePlus, Search, Send, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, FileText, Loader2, MessageSquarePlus, Paperclip, Search, Send, Users, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { staffChatApi, type ChatContact, type ChatMessageItem, type ChatRoom } from '../api/staff-chat.api';
+import { staffChatApi, type ChatAttachment, type ChatContact, type ChatMessageItem, type ChatRoom } from '../api/staff-chat.api';
+import { ChatMediaView, formatBytes } from './ChatMedia';
+
+const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+const BLOCKED_EXT = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|jar|sh|apk|dll|html?|svg)$/i;
+const kindOf = (mime: string): ChatAttachment['kind'] =>
+  mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'file';
 
 const roomsKey = ['staff-chat', 'rooms'] as const;
 const unreadKey = ['staff-chat', 'unread'] as const;
@@ -49,7 +55,7 @@ const listStamp = (iso: string) => {
 export function useChatUnread(enabled: boolean) {
   return useQuery({
     queryKey: unreadKey, queryFn: staffChatApi.unread, enabled,
-    refetchInterval: 20_000, refetchOnWindowFocus: true, select: (d) => d.totalUnread,
+    refetchInterval: 45_000, refetchOnWindowFocus: true, select: (d) => d.totalUnread,
   });
 }
 
@@ -85,10 +91,16 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
   const [pickSearch, setPickSearch] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // A file picked (or pasted) but not yet sent, shown above the message box like WhatsApp's preview.
+  const [staged, setStaged] = useState<{ file: File; url?: string } | null>(null);
+  // Media uploads in flight, kept outside the query cache so the 5s poll can't wipe them.
+  const [uploads, setUploads] = useState<ChatMessageItem[]>([]);
+  const [mediaError, setMediaError] = useState<string | null>(null);
 
   useEffect(() => { if (initialRoomKey) setActiveKey(initialRoomKey); }, [initialRoomKey]);
 
-  const rooms = useQuery({ queryKey: roomsKey, queryFn: staffChatApi.rooms, refetchInterval: 10_000, refetchOnWindowFocus: true });
+  const rooms = useQuery({ queryKey: roomsKey, queryFn: staffChatApi.rooms, refetchInterval: 30_000, refetchOnWindowFocus: true });
   const contacts = rooms.data?.contacts ?? [];
   const contactByKey = useMemo(() => new Map(contacts.map((c) => [c.roomKey, c])), [contacts]);
 
@@ -105,7 +117,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
     queryKey: messagesKey(activeKey ?? ''),
     queryFn: () => staffChatApi.messages(activeKey as string),
     enabled: !!activeKey,
-    refetchInterval: 5_000,
+    refetchInterval: 8_000,
     refetchOnWindowFocus: true,
   });
   const lastId = messages.data?.messages[messages.data.messages.length - 1]?._id;
@@ -141,9 +153,59 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
       qc.invalidateQueries({ queryKey: roomsKey });
     },
   });
+  const stageFile = (file: File | undefined | null) => {
+    setMediaError(null);
+    if (!file) return;
+    if (file.size > MAX_MEDIA_BYTES) { setMediaError(`"${file.name}" is too large. Files up to 25 MB can be sent.`); return; }
+    if (BLOCKED_EXT.test(file.name)) { setMediaError('This file type cannot be sent in chat.'); return; }
+    setStaged((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      const k = kindOf(file.type);
+      return { file, url: k === 'image' || k === 'video' ? URL.createObjectURL(file) : undefined };
+    });
+    inputRef.current?.focus();
+  };
+  const clearStaged = () => {
+    setStaged((prev) => { if (prev?.url) URL.revokeObjectURL(prev.url); return null; });
+    if (fileRef.current) fileRef.current.value = '';
+  };
+  useEffect(() => { clearStaged(); setMediaError(null); }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sendMedia = async (roomKey: string, file: File, caption: string) => {
+    const id = `temp-${Date.now()}`;
+    const localUrl = URL.createObjectURL(file);
+    const mimeType = file.type || 'application/octet-stream';
+    setUploads((u) => [...u, {
+      _id: id, roomKey, senderUserId: me, senderName: 'You', senderRole: user?.role ?? '', body: caption,
+      createdAt: new Date().toISOString(), localUrl, progress: 0,
+      attachment: { fileId: '', name: file.name, mimeType, size: file.size, kind: kindOf(mimeType) },
+    }]);
+    try {
+      const saved = await staffChatApi.sendMedia(roomKey, file, caption, (pct) =>
+        setUploads((u) => u.map((m) => (m._id === id ? { ...m, progress: Math.min(pct, 99) } : m))));
+      // Seed the media cache with the local file so the sent photo doesn't download again.
+      if (saved?.attachment) qc.setQueryData(['staff-chat', 'media', roomKey, saved.attachment.fileId], file);
+      await qc.invalidateQueries({ queryKey: messagesKey(roomKey) });
+      qc.invalidateQueries({ queryKey: roomsKey });
+    } catch (err) {
+      setMediaError(`Could not send "${file.name}": ${(err as Error).message}`);
+    } finally {
+      setUploads((u) => u.filter((m) => m._id !== id));
+      setTimeout(() => URL.revokeObjectURL(localUrl), 5_000);
+    }
+  };
+
   const submit = () => {
     const body = draft.trim();
-    if (body && activeKey && !send.isPending) send.mutate({ roomKey: activeKey, body });
+    if (!activeKey) return;
+    if (staged) {
+      const { file } = staged;
+      clearStaged();
+      setDraft('');
+      void sendMedia(activeKey, file, body);
+      return;
+    }
+    if (body && !send.isPending) send.mutate({ roomKey: activeKey, body });
   };
   const onSubmit = (e: FormEvent) => { e.preventDefault(); submit(); };
 
@@ -170,7 +232,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
   const pickList = contacts.filter((c) => !pq || c.name.toLowerCase().includes(pq) || (ROLE_LABEL[c.role] ?? '').toLowerCase().includes(pq));
   const grouped = ROLE_ORDER.map((role) => ({ role, people: pickList.filter((c) => c.role === role) })).filter((g) => g.people.length);
 
-  const msgs = messages.data?.messages ?? [];
+  const msgs = [...(messages.data?.messages ?? []), ...uploads.filter((u) => u.roomKey === activeKey)];
   const peerReadAt = messages.data?.peerLastReadAt;
   const isGroup = active?.type === 'group';
 
@@ -349,7 +411,10 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                             {m.senderName} <span className="font-normal text-gray-400">· {ROLE_LABEL[m.senderRole] ?? 'Staff'}</span>
                           </div>
                         )}
-                        <span className="whitespace-pre-wrap break-words">{m.body}</span>
+                        {m.attachment && (
+                          <ChatMediaView roomKey={m.roomKey} attachment={m.attachment} localUrl={m.localUrl} progress={m.progress} mine={mine} />
+                        )}
+                        {m.body && <span className="whitespace-pre-wrap break-words">{m.body}</span>}
                         <span className="inline-flex items-center gap-0.5 float-right ml-2 mt-1.5 -mb-0.5 text-[11px] text-gray-500 select-none">
                           {timeOf(m.createdAt)}
                           {mine && (pending
@@ -364,8 +429,37 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                 );
               })}
             </div>
+            {staged && (
+              <div className="shrink-0 px-3 pt-2 bg-[#F0F2F5] flex items-center gap-3 border-t border-gray-200">
+                {staged.url && staged.file.type.startsWith('image/') ? (
+                  <img src={staged.url} alt="" className="w-14 h-14 rounded-md object-cover" />
+                ) : staged.url ? (
+                  <video src={staged.url} className="w-14 h-14 rounded-md object-cover bg-black" muted />
+                ) : (
+                  <span className="w-14 h-14 rounded-md bg-white flex items-center justify-center"><FileText className="w-6 h-6 text-[#E53935]" /></span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm text-gray-900 truncate">{staged.file.name}</span>
+                  <span className="block text-xs text-gray-500">{formatBytes(staged.file.size)} · add a caption below (optional)</span>
+                </span>
+                <button type="button" onClick={clearStaged} aria-label="Remove attachment" className="p-1.5 rounded-full text-gray-500 hover:bg-black/5"><X className="w-4 h-4" /></button>
+              </div>
+            )}
             <form onSubmit={onSubmit} className="shrink-0 px-2.5 py-2 bg-[#F0F2F5] flex items-end gap-2">
+              <input
+                ref={fileRef} type="file" className="hidden"
+                accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+                onChange={(e) => stageFile(e.target.files?.[0])}
+              />
+              <button type="button" onClick={() => fileRef.current?.click()} aria-label="Attach photo, video or document" title="Attach photo, video or document"
+                className="w-11 h-11 rounded-full flex items-center justify-center text-gray-600 hover:bg-black/5 shrink-0">
+                <Paperclip className="w-5 h-5" />
+              </button>
               <textarea
+                onPaste={(e) => {
+                  const f = Array.from(e.clipboardData.files)[0];
+                  if (f) { e.preventDefault(); stageFile(f); }
+                }}
                 ref={inputRef}
                 value={draft}
                 onChange={(e) => {
@@ -373,18 +467,24 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                   e.target.style.height = 'auto';
                   e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
                 }}
-                rows={1} maxLength={2000} placeholder="Type a message"
+                rows={1} maxLength={2000} placeholder={staged ? 'Add a caption' : 'Type a message'}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
                 className="flex-1 min-w-0 resize-none px-4 py-2.5 text-[15px] rounded-3xl bg-white border-0 focus:outline-none max-h-[120px]"
               />
               <button
-                type="submit" disabled={!draft.trim() || send.isPending} aria-label="Send message"
+                type="submit" disabled={(!draft.trim() && !staged) || send.isPending} aria-label="Send message"
                 className="w-11 h-11 rounded-full bg-[#00A884] text-white flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-[#008F72] transition-colors"
               >
                 <Send className="w-5 h-5" />
               </button>
             </form>
             {send.isError && <p className="px-4 py-1 text-xs text-red-600 bg-[#F0F2F5]">{(send.error as Error).message}</p>}
+            {mediaError && (
+              <p className="px-4 py-1 text-xs text-red-600 bg-[#F0F2F5] flex items-center justify-between gap-2">
+                {mediaError}
+                <button type="button" onClick={() => setMediaError(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
+              </p>
+            )}
           </>
         )}
       </div>
