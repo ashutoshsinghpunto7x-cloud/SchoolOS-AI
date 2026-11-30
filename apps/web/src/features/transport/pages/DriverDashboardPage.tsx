@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { StaffChatButton } from '@/features/internal-messages/components/StaffChatButton';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { Bus, MapPin, Clock, AlertTriangle, Loader2, Play, Square, LogOut } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useMyVehicle, useStartRoute, usePing, useEndRoute } from '../hooks/useTransport';
@@ -163,6 +164,7 @@ export function DriverDashboardPage() {
         </div>
         <div className="flex items-center gap-2">
         <StaffChatButton size="md" />
+        <NotificationBell />
         <button
           type="button"
           onClick={() => void logout()}

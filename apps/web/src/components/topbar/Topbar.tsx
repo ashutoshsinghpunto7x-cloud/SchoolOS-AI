@@ -409,6 +409,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
           {/* Right Controls: 9-Dot Launcher Button + Avatar + Sign Out */}
           <div className="min-w-[230px] flex justify-end items-center gap-2.5 shrink-0 relative">
             <StaffChatButton size="lg" />
+            <NotificationBell />
             <button
               ref={launcherBtnRef}
               type="button"
@@ -500,6 +501,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <StaffChatButton size="sm" />
+            <NotificationBell />
             <button
               type="button"
               data-siri-orb="true"
