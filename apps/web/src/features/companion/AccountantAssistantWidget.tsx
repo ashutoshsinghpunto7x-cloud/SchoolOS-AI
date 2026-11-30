@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Check, Keyboard, Mic, Square, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { SiriMiniOrb } from './CompanionBuddy';
+import { SiriMiniOrb, SIRI_ORB_SIZE, useStaticOrbBottom } from './CompanionBuddy';
 import { companionConfigFor, findCompanionRoute } from './companionConfigs';
 import { useVoice, type VoiceLang } from '@/features/principal-assistant/hooks/useVoice';
 import { useCreateExpenseRecord } from '@/features/accountant-workspace/hooks/useExpense';
@@ -54,6 +54,7 @@ export const AccountantAssistantWidget = () => {
   const { pathname } = useLocation();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const orbBottom = useStaticOrbBottom(BUDDY_CONFIG);
   const createExpense = useCreateExpenseRecord();
 
   const [open, setOpen] = useState(false);
