@@ -49,8 +49,8 @@ export function ChecklistTaskDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" onClick={onClose}>
-      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#161b2e] p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto bg-black/40 p-4" role="dialog" aria-modal="true" onClick={onClose}>
+      <div className="w-full max-w-md max-h-full overflow-y-auto rounded-2xl bg-white dark:bg-[#161b2e] p-5 shadow-xl my-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-[16px] font-bold text-[#1B2A4E] dark:text-white">{item ? 'Edit task' : 'Add a task'}</h3>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1 cursor-pointer"><X className="w-5 h-5" /></button>
@@ -83,7 +83,7 @@ export function ChecklistTaskDialog({
             <textarea className={field} rows={2} value={homeWork} onChange={(e) => setHomeWork(e.target.value)} />
           </div>
         </div>
-        <div className="flex justify-end gap-2 mt-5">
+        <div className="sticky bottom-0 -mx-5 -mb-5 mt-5 flex justify-end gap-2 bg-white dark:bg-[#161b2e] px-5 py-4 border-t border-[#E8E2D6] dark:border-white/10">
           <button type="button" onClick={onClose} className="h-11 px-5 rounded-xl text-[14px] font-semibold text-[#55607A] cursor-pointer">Cancel</button>
           <button type="button" onClick={() => void save()} disabled={busy}
             className="h-11 px-6 rounded-xl bg-[#1B2A4E] text-white text-[14px] font-bold cursor-pointer disabled:opacity-60">
