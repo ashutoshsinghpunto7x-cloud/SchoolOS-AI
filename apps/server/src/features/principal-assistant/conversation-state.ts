@@ -143,7 +143,7 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
   const mod = newModule ?? state.module;
   const rangeLabel = (range ?? state.dateRange)?.label;
 
-  // "7 A" / "class 7 A" / "section B" in reply to "Which <studentName>? Please specify class and section"
+  // "7 A" / "class 7 A" / "section B" in reply to student disambiguation OR module follow-up (e.g. "6 A" after today's attendance)
   const classSectionReply = message.match(
     /^(?:class\s*)?(\d{1,2}|nursery|lkg|ukg|prep|kg)(?:th|st|nd|rd)?(?:\s*[- ]\s*([a-z]))?$/i,
   );
@@ -156,6 +156,18 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
     return {
       message: `${modPrefix}${state.student.name} class ${cls}${secPart}`,
       carried: ['student', ...(mod ? ['module'] : [])],
+      topicChanged: false,
+      deterministic: true,
+    };
+  }
+  if (!state.student && mod && classSectionReply) {
+    const cls = classSectionReply[1];
+    const sec = classSectionReply[2]?.toUpperCase();
+    const secPart = sec ? ` section ${sec}` : '';
+    const per = rangeLabel ? ` for ${rangeLabel}` : '';
+    return {
+      message: `${mod} for class ${cls}${secPart}${per}`,
+      carried: ['module', ...(rangeLabel ? ['dateRange'] : [])],
       topicChanged: false,
       deterministic: true,
     };

@@ -96,6 +96,20 @@ describe('Test 4 — "open it" navigates to the discussed module', () => {
     expect(r.topicChanged).toBe(false);
     expect(r.message).toBe('fees of Aryan Sharma class 7 section A');
   });
+
+  it('resolves "6 A" after today attendance into today attendance for class 6 section A', () => {
+    const s = updateState(emptyState(), {
+      message: "today's attendance",
+      reply: 'Class 6-A: 20 present, 1 absent',
+      intentId: 'ATTENDANCE_SUMMARY',
+      topicChanged: false,
+      today: TODAY,
+      dateRange: { from: TODAY, to: TODAY, label: 'today' },
+    });
+    const r = resolveFollowUp('6 A', s, TODAY);
+    expect(r.deterministic).toBe(true);
+    expect(r.message).toBe('attendance for class 6 section A for today');
+  });
 });
 
 describe('Test 7 — inconsistent figures are reported, not "fixed"', () => {

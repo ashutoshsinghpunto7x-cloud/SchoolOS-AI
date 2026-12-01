@@ -175,6 +175,10 @@ const NAMED_ATTENDANCE_WORDS = /\b(present|absent|attend\w*|hazir|haazir|gair\s?
 /** …unless it is clearly asking for a LIST / count of people, which other tools own. */
 const LIST_QUESTION_WORDS = /\b(who|which|list|kaun|kitne|kitni|how\s+many|count|total|all\s+students|teachers?)\b|कौन|कितने/i;
 
+const GREETING_RE = /^\s*(?:hi+|hello+|hey+|hii+|namaste|namaskar|good\s+(?:morning|afternoon|evening))\s*[!.]*\s*$/i;
+const ALL_CLASSES_RE = /^\s*(?:what\s+about\s+)?(?:all\s+(?:the\s+)?class(?:es)?|every\s+class|sabhi\s+class(?:es)?|saari\s+class(?:es)?)\s*\??\s*$/i;
+const WHOLE_SCHOOL_TODAY_ATTENDANCE_RE = /\b(?:today'?s?|todays|aaj\s+ki)\s+(?:attendance|attendence|hazri|upasthiti)\b/i;
+
 export const principalAssistantService = {
   /** Forget the remembered student / class / period (the "new chat" button). */
   async resetConversation(ctx: AuthContext): Promise<void> {
@@ -183,8 +187,17 @@ export const principalAssistantService = {
 
   async chat(rawInput: unknown, ctx: AuthContext): Promise<ChatResult> {
     const parsed = chatSchema.parse(rawInput);
-    let message = parsed.message;
+    let message = parsed.message.replace(/\battendence\b/gi, 'attendance');
     const history = parsed.history ?? [];
+
+    // Instant deterministic greeting — never send bare "hi" to an LLM.
+    if (GREETING_RE.test(message)) {
+      return {
+        type: 'text',
+        reply:
+          "Hi! I'm your SchoolOS Assistant. Ask me about today's attendance, a student's fees or marks, pending follow-ups, or tell me to message teachers or parents.",
+      };
+    }
 
     // Substitution questions are matched by keyword and answered from the
     // timetable alone, so they work even when the AI service is down.
@@ -243,6 +256,37 @@ export const principalAssistantService = {
     // the LLM rewrite is only a fallback for follow-ups code could not resolve.
     const state = await conversationStateStore.load(ctx.schoolId, ctx.userId);
     const today = attendanceRepository.todayString();
+
+    // "all the classes?" after attendance (or standalone) → class-by-class today list
+    if (ALL_CLASSES_RE.test(message) && (!state.module || state.module === 'attendance')) {
+      assertIntentAllowed('ATTENDANCE_SUMMARY', ctx.role);
+      const reply = ensureReply(await buildAttendanceScopeReply('students', ctx));
+      await remember(ctx, state, {
+        message: 'all classes attendance today',
+        topicChanged: false,
+        reply,
+        intentId: 'ATTENDANCE_SUMMARY',
+        dateRange: { from: today, to: today, label: 'today' },
+      });
+      return { type: 'text', reply };
+    }
+
+    // Explicit whole-school today's attendance without a class/student name
+    // must NOT inherit a stale class (e.g. 7A) from an earlier turn.
+    const hasExplicitClassOrStudent = /\b(?:class\s*)?\d{1,2}\s*[a-z]\b|\bclass\s+\d{1,2}\b|'\s*s\b|\bof\s+[A-Za-z]{3,}\b/i.test(message);
+    if (WHOLE_SCHOOL_TODAY_ATTENDANCE_RE.test(message) && !hasExplicitClassOrStudent) {
+      assertIntentAllowed('ATTENDANCE_SUMMARY', ctx.role);
+      const reply = ensureReply(await buildAttendanceScopeReply('both', ctx));
+      await remember(ctx, state, {
+        message: "today's attendance",
+        topicChanged: true,
+        reply,
+        intentId: 'ATTENDANCE_SUMMARY',
+        dateRange: { from: today, to: today, label: 'today' },
+      });
+      return { type: 'text', reply };
+    }
+
     const resolution = resolveFollowUp(message, state, today);
     message = resolution.message;
     // Fast deterministic check BEFORE any LLM rewrite so direct DB queries never wait on an LLM call.
