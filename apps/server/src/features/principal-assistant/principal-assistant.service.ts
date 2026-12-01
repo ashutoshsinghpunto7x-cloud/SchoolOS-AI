@@ -320,7 +320,7 @@ export const principalAssistantService = {
           message,
           {
             navigation: NAVIGATION_TARGETS.map((t) => ({ id: t.id, description: `${t.label} — ${t.description}` })),
-            actions: principalAssistantActionService.listActions(),
+            actions: principalAssistantActionService.listActions(ctx.role),
             // Only intents this role may use are even offered to the router.
             intents: allIntents.filter((i) => isIntentAllowed(i.id, ctx.role)).map((i) => ({ id: i.id, description: i.description })),
           },

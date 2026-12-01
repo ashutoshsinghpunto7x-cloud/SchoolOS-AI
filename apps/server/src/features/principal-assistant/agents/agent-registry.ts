@@ -25,7 +25,7 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     idPrefixes: [
       'ATTENDANCE_', 'STUDENT_PRESENT', 'STUDENT_ABSENT', 'TEACHER_ATTENDANCE',
       'TEACHER_ABSENT', 'HIGHEST_ATTENDANCE', 'LOWEST_ATTENDANCE', 'CLASS_ATTENDANCE',
-      'MARK_ATTENDANCE',
+      'MARK_ATTENDANCE', 'MARK_TEACHER_ABSENT', 'MARK_STUDENT_EXCUSED',
     ],
   },
   {
@@ -48,7 +48,8 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     ],
     idPrefixes: [
       'FEE_', 'TOTAL_FEES', 'OVERDUE_FEES', 'HIGHEST_FEE', 'LOWEST_FEE',
-      'APPROVE_DISCOUNT', 'REJECT_DISCOUNT', 'RECORD_FEE',
+      'APPROVE_DISCOUNT', 'REJECT_DISCOUNT', 'RECORD_FEE', 'SEND_FEE_REMINDER',
+      'REVIEW_PURCHASE_REQUEST', 'REVIEW_EXPENSE',
     ],
   },
   {
@@ -67,11 +68,12 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     keywords: [
       'admission', 'admissions', 'enquiry', 'enquiries', 'inquiry', 'lead', 'leads',
       'followup', 'follow-up', 'followups', 'document', 'documents', 'visitor',
-      'visitors', 'reception', 'prospect', 'onboarding',
+      'visitors', 'reception', 'prospect', 'onboarding', 'task', 'tasks', 'todo',
     ],
     idPrefixes: [
       'TODAYS_ENQUIRIES', 'PENDING_FOLLOWUPS', 'DOCUMENTS_PENDING', 'ADMISSION_',
-      'CREATE_ENQUIRY', 'LOG_VISITOR', 'FOLLOW_UP', 'RECEPTION_',
+      'CREATE_ENQUIRY', 'LOG_VISITOR', 'FOLLOW_UP', 'RECEPTION_', 'ASSIGN_RECEPTION_TASK',
+      'REVIEW_CANDIDATE',
     ],
   },
   {
@@ -92,6 +94,7 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     ],
     idPrefixes: [
       'SUBSTITUTION', 'TIMETABLE', 'ASSIGN_SUBSTITUTE', 'MOVE_PERIOD', 'ASSIGN_TEACHER',
+      'SET_TIMETABLE_PERIOD', 'MOVE_TIMETABLE_PERIOD',
     ],
   },
   {
@@ -120,7 +123,8 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     ],
     idPrefixes: [
       'STUDENT_LOOKUP', 'TEACHER_PROFILE', 'STAFF_', 'LEAVE_', 'APPROVE_LEAVE',
-      'REJECT_LEAVE', 'APPROVE_TEST', 'MORNING_BRIEFING', 'ATTENTION_ALERTS',
+      'REJECT_LEAVE', 'APPROVE_TEST', 'REVIEW_LEAVE_REQUEST', 'REVIEW_MOCK_TEST',
+      'REVIEW_STUDENT_CHANGE_REQUEST', 'MORNING_BRIEFING', 'ATTENTION_ALERTS',
       'DAILY_BRIEFING', 'CREATE_MEETING', 'SCHEDULE_STAFF_MEETING', 'SCHEDULE_MEETING',
       'TOP_BOTTOM_STUDENTS', 'RESULTS_ANALYSIS', 'FAILED_STUDENTS',
       'INTERVIEWS_SCHEDULED', 'HIRING_POSITIONS', 'STOCK_AND_ASSETS',
@@ -141,13 +145,14 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
       'Broadcast notice to class 6A parents',
     ],
     keywords: [
-      'whatsapp', 'call', 'voice', 'broadcast', 'message', 'msg', 'send',
+      'whatsapp', 'call', 'voice', 'broadcast', 'message', 'msg', 'send', 'text',
       'bhejo', 'notify', 'notification', 'notice', 'circular', 'announcement',
-      'sms', 'remind', 'reminder', 'phone', 'ptm', 'parents', 'bolo', 'bata',
+      'sms', 'remind', 'reminder', 'phone', 'ptm', 'parents', 'everyone', 'bolo', 'bata',
     ],
     idPrefixes: [
       'SEND_WHATSAPP', 'BULK_WHATSAPP', 'BULK_CALL', 'VOICE_CALL', 'MESSAGE_STAFF',
-      'SEND_STAFF_MESSAGE', 'SEND_NOTICE', 'BROADCAST', 'CALL_PARENT', 'WHATSAPP_PARENT',
+      'SEND_STAFF_MESSAGE', 'SEND_NOTICE', 'BROADCAST', 'CALL_PARENT', 'CALL_PARENTS_BROADCAST',
+      'WHATSAPP_PARENT', 'SEND_FEE_REMINDER',
     ],
   },
   {

@@ -47,4 +47,29 @@ describe('Micro-Agent Selector Stress Test against full Routing Corpus (200+ que
     console.log(`\nCORPUS RECALL: ${actionableCases.length - failures.length}/${actionableCases.length} (${(recall * 100).toFixed(1)}%)`);
     expect(recall).toBeGreaterThanOrEqual(0.95);
   });
+
+  it('syncs all app-wide actions (text teachers, call everyone, tasks, timetable, approvals) & RBAC', async () => {
+    const actionChecks: Array<[string, string]> = [
+      ["text Priya ma'am that assembly is at 9am", 'SEND_STAFF_MESSAGE'],
+      ['call everyone about school closure tomorrow', 'CALL_PARENTS_BROADCAST'],
+      ['send whatsapp to all absent parents', 'SEND_WHATSAPP_BROADCAST'],
+      ['assign a reception task to collect TC from Aarav', 'ASSIGN_RECEPTION_TASK'],
+      ['assign substitute teacher for class 6A period 3', 'ASSIGN_SUBSTITUTE'],
+      ['send fee reminder to defaulters', 'SEND_FEE_REMINDER'],
+      ['approve pending leave request for Rahul', 'REVIEW_LEAVE_REQUEST'],
+    ];
+
+    for (const [query, expectedActionId] of actionChecks) {
+      const { scopedOptions } = await agentSelector.selectScopedOptions(query, opts, 3);
+      const actionIds = new Set(scopedOptions.actions.map((a) => a.id));
+      expect(actionIds.has(expectedActionId), `Expected ${expectedActionId} for "${query}"`).toBe(true);
+    }
+
+    const teacherActions = principalAssistantActionService.listActions('teacher').map((a) => a.id);
+    expect(teacherActions).not.toContain('REVIEW_LEAVE_REQUEST');
+    const principalActions = principalAssistantActionService.listActions('principal').map((a) => a.id);
+    expect(principalActions).toContain('SEND_STAFF_MESSAGE');
+    expect(principalActions).toContain('CALL_PARENTS_BROADCAST');
+    expect(principalActions).toContain('ASSIGN_RECEPTION_TASK');
+  });
 });
