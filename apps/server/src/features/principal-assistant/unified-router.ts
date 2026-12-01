@@ -1,5 +1,7 @@
 import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { LLMCompletionOutput } from '../ai/providers/llm/llm-provider.interface';
+import { agentSelector } from './agents/agent-selector';
+import type { AgentMatch } from './agents/agent.types';
 
 // ── Single-call message router ────────────────────────────────────────────────
 // Previously every chat message cost up to three sequential OpenAI calls
@@ -72,21 +74,37 @@ HOW TO READ THE MESSAGE — the Principal is not technical and may be speaking i
 export interface RoutingResult {
   decision: RouteDecision;
   usage: LLMCompletionOutput;
+  selectedAgents?: AgentMatch[];
 }
 
-export async function routeMessage(message: string, opts: RouteOptions): Promise<RoutingResult> {
+export async function routeMessage(
+  message: string,
+  opts: RouteOptions,
+  contextHint?: string,
+): Promise<RoutingResult> {
+  const { scopedOptions, selectedAgents } = await agentSelector.selectScopedOptions(
+    message,
+    opts,
+    3,
+    contextHint,
+  );
+
+  const userPrompt = contextHint
+    ? `Active context: ${contextHint}\nUser message: ${message}`
+    : message;
+
   const result = await openaiProvider.complete({
-    systemPrompt: buildPrompt(opts),
-    userPrompt: message,
+    systemPrompt: buildPrompt(scopedOptions),
+    userPrompt,
     temperature: 0,
     maxTokens: 50,
     jsonResponse: true,
   });
 
   const valid: Record<Exclude<RouteKind, 'unsupported'>, Set<string>> = {
-    navigate: new Set(opts.navigation.map((o) => o.id)),
-    action: new Set(opts.actions.map((o) => o.id)),
-    intent: new Set(opts.intents.map((o) => o.id)),
+    navigate: new Set(scopedOptions.navigation.map((o) => o.id)),
+    action: new Set(scopedOptions.actions.map((o) => o.id)),
+    intent: new Set(scopedOptions.intents.map((o) => o.id)),
   };
 
   let decision: RouteDecision = { kind: 'unsupported', id: null };
@@ -106,5 +124,5 @@ export async function routeMessage(message: string, opts: RouteOptions): Promise
     // Malformed JSON — treat as unsupported rather than guessing.
   }
 
-  return { decision, usage: result };
+  return { decision, usage: result, selectedAgents };
 }

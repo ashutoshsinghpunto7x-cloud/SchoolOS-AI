@@ -320,12 +320,16 @@ export const principalAssistantService = {
     try {
       routing = deterministicDecision
         ? { decision: deterministicDecision, usage: { content: '', model: 'deterministic-db', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 } } as unknown as Awaited<ReturnType<typeof routeMessage>>
-        : await routeMessage(message, {
-        navigation: NAVIGATION_TARGETS.map((t) => ({ id: t.id, description: `${t.label} — ${t.description}` })),
-        actions: principalAssistantActionService.listActions(),
-        // Only intents this role may use are even offered to the router.
-        intents: allIntents.filter((i) => isIntentAllowed(i.id, ctx.role)).map((i) => ({ id: i.id, description: i.description })),
-      });
+        : await routeMessage(
+          message,
+          {
+            navigation: NAVIGATION_TARGETS.map((t) => ({ id: t.id, description: `${t.label} — ${t.description}` })),
+            actions: principalAssistantActionService.listActions(),
+            // Only intents this role may use are even offered to the router.
+            intents: allIntents.filter((i) => isIntentAllowed(i.id, ctx.role)).map((i) => ({ id: i.id, description: i.description })),
+          },
+          describeState(stateForTurn) || undefined,
+        );
     } catch (err) {
       logger.error('[PrincipalAssistant] Routing call failed', { schoolId: ctx.schoolId, err: (err as Error).message });
       throw new AppError(

@@ -32,4 +32,5 @@ export interface ILLMProvider {
   readonly model: string;
   isAvailable(): boolean;
   complete(input: LLMCompletionInput): Promise<LLMCompletionOutput>;
+  embed?(texts: string[], model?: string, dimensions?: number): Promise<number[][]>;
 }

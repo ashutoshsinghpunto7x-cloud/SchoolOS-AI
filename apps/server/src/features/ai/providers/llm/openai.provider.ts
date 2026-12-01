@@ -154,4 +154,19 @@ export const openaiProvider: ILLMProvider = {
       throw err;
     }
   },
+
+  /** Generates normalized embeddings via OpenAI text-embedding-3-small inside the global backoff/semaphore guard. */
+  async embed(texts: string[], model = 'text-embedding-3-small', dimensions = 512): Promise<number[][]> {
+    if (!texts.length) return [];
+    const response = await callWithBackoff(() =>
+      getClient().embeddings.create({
+        model,
+        input: texts,
+        dimensions,
+      }),
+    );
+    return response.data
+      .sort((a, b) => a.index - b.index)
+      .map((item) => item.embedding);
+  },
 };
