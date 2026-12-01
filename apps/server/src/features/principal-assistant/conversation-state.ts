@@ -145,7 +145,7 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
 
   // "7 A" / "class 7 A" / "section B" in reply to student disambiguation OR module follow-up (e.g. "6 A" after today's attendance)
   const classSectionReply = message.match(
-    /^(?:class\s*)?(\d{1,2}|nursery|lkg|ukg|prep|kg)(?:th|st|nd|rd)?(?:\s*[- ]\s*([a-z]))?$/i,
+    /^(?:class\s*)?(\d{1,2}|nursery|lkg|ukg|prep|kg)(?:th|st|nd|rd)?(?:\s*[-]?\s*([a-z]))?$/i,
   );
   const sectionOnlyReply = message.match(/^(?:sec(?:tion)?\s*)([a-z])$/i);
   if (state.student && (classSectionReply || (sectionOnlyReply && state.student.className))) {

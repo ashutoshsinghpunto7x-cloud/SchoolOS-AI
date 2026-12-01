@@ -73,7 +73,6 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     idPrefixes: [
       'TODAYS_ENQUIRIES', 'PENDING_FOLLOWUPS', 'DOCUMENTS_PENDING', 'ADMISSION_',
       'CREATE_ENQUIRY', 'LOG_VISITOR', 'FOLLOW_UP', 'RECEPTION_', 'ASSIGN_RECEPTION_TASK',
-      'REVIEW_CANDIDATE',
     ],
   },
   {
