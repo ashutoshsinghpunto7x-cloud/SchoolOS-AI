@@ -24,13 +24,26 @@ const MULTILINGUAL_SYNONYMS: Record<string, string[]> = {
   bhej: ['send', 'message', 'whatsapp'],
   kholo: ['open', 'navigate'],
   dikhao: ['show', 'open', 'navigate'],
+  dekhna: ['show', 'open', 'navigate'],
+  dekhni: ['show', 'open', 'navigate'],
   attendence: ['attendance'],
   techer: ['teacher'],
   absnt: ['absent'],
   proxy: ['substitute'],
+  sir: ['teacher', 'staff', 'profile'],
+  madam: ['teacher', 'staff', 'profile'],
+  bolo: ['message', 'send', 'staff'],
+  bata: ['message', 'notify', 'notice'],
+  rakho: ['schedule', 'create', 'event', 'meeting'],
+  fail: ['failed', 'results'],
+  dhyan: ['attention', 'alerts', 'briefing'],
+  zaroori: ['attention', 'alerts', 'briefing'],
+  hafta: ['week', 'event', 'upcoming'],
+  hafte: ['week', 'event', 'upcoming'],
 };
 
-const NAVIGATION_HINT_RE = /\b(open|kholo|dikhao|go to|take me|show page|screen|settings|password)\b/i;
+const NAVIGATION_HINT_RE = /\b(open|kholo|dikhao|dekhna|dekhni|go to|take me|show page|screen|settings|password)\b/i;
+const PROPER_NAME_HINT_RE = /\b[A-Z][a-z]{2,}\b/;
 
 function tokenizeAndExpand(text: string): string[] {
   const rawTokens = text
@@ -182,6 +195,16 @@ export const agentSelector = {
     ) {
       const navMatch = scored.find((m) => m.agentId === 'navigation');
       if (navMatch) picked[picked.length - 1] = navMatch;
+    }
+
+    // Ensure PeopleApprovalsAgent is included whenever a person's name or roll/id appears
+    if (
+      (PROPER_NAME_HINT_RE.test(query) || /\b(roll|admission|sir|madam)\b/i.test(query)) &&
+      (!allowedAgents || allowedAgents.has('people')) &&
+      !picked.some((m) => m.agentId === 'people')
+    ) {
+      const peopleMatch = scored.find((m) => m.agentId === 'people');
+      if (peopleMatch) picked[picked.length - 1] = peopleMatch;
     }
 
     return picked;

@@ -110,12 +110,22 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     keywords: [
       'student', 'teacher', 'staff', 'profile', 'lookup', 'leave', 'chhutti',
       'chutti', 'avkash', 'approve', 'approval', 'reject', 'briefing', 'alert',
-      'alerts', 'attention', 'test', 'exam', 'marks', 'parent',
+      'alerts', 'attention', 'test', 'exam', 'exams', 'marks', 'parent',
+      'topper', 'toppers', 'top', 'lowest', 'scored', 'result', 'results',
+      'pass', 'percentage', 'maths', 'science', 'roll', 'history', 'details',
+      'sir', 'madam', 'interview', 'interviews', 'hiring', 'post', 'stock',
+      'assets', 'event', 'events', 'holiday', 'meeting', 'summary', 'dhyan',
+      'zaroori', 'candidate', 'fail', 'failed', 'syllabus', 'homework', 'bus', 'transport',
+      'academic', 'plan', 'behind', 'ptm', 'rakho', 'cancel', 'sports',
     ],
     idPrefixes: [
       'STUDENT_LOOKUP', 'TEACHER_PROFILE', 'STAFF_', 'LEAVE_', 'APPROVE_LEAVE',
       'REJECT_LEAVE', 'APPROVE_TEST', 'MORNING_BRIEFING', 'ATTENTION_ALERTS',
-      'DAILY_BRIEFING', 'CREATE_MEETING', 'SCHEDULE_MEETING',
+      'DAILY_BRIEFING', 'CREATE_MEETING', 'SCHEDULE_STAFF_MEETING', 'SCHEDULE_MEETING',
+      'TOP_BOTTOM_STUDENTS', 'RESULTS_ANALYSIS', 'FAILED_STUDENTS',
+      'INTERVIEWS_SCHEDULED', 'HIRING_POSITIONS', 'STOCK_AND_ASSETS',
+      'UPCOMING_EVENTS', 'UPCOMING_EXAMS', 'CREATE_EVENT', 'EDIT_EVENT', 'REVIEW_CANDIDATE',
+      'SYLLABUS_PROGRESS', 'PLAN_COMPLIANCE', 'HOMEWORK_STATUS', 'TRANSPORT_SUMMARY',
     ],
   },
   {
@@ -133,11 +143,11 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     keywords: [
       'whatsapp', 'call', 'voice', 'broadcast', 'message', 'msg', 'send',
       'bhejo', 'notify', 'notification', 'notice', 'circular', 'announcement',
-      'sms', 'remind', 'reminder', 'phone',
+      'sms', 'remind', 'reminder', 'phone', 'ptm', 'parents', 'bolo', 'bata',
     ],
     idPrefixes: [
       'SEND_WHATSAPP', 'BULK_WHATSAPP', 'BULK_CALL', 'VOICE_CALL', 'MESSAGE_STAFF',
-      'SEND_STAFF_MESSAGE', 'BROADCAST', 'CALL_PARENT', 'WHATSAPP_PARENT',
+      'SEND_STAFF_MESSAGE', 'SEND_NOTICE', 'BROADCAST', 'CALL_PARENT', 'WHATSAPP_PARENT',
     ],
   },
   {
