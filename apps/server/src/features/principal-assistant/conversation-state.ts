@@ -143,6 +143,24 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
   const mod = newModule ?? state.module;
   const rangeLabel = (range ?? state.dateRange)?.label;
 
+  // "7 A" / "class 7 A" / "section B" in reply to "Which <studentName>? Please specify class and section"
+  const classSectionReply = message.match(
+    /^(?:class\s*)?(\d{1,2}|nursery|lkg|ukg|prep|kg)(?:th|st|nd|rd)?(?:\s*[- ]\s*([a-z]))?$/i,
+  );
+  const sectionOnlyReply = message.match(/^(?:sec(?:tion)?\s*)([a-z])$/i);
+  if (state.student && (classSectionReply || (sectionOnlyReply && state.student.className))) {
+    const cls = classSectionReply ? classSectionReply[1] : state.student.className!;
+    const sec = (classSectionReply?.[2] ?? sectionOnlyReply?.[1])?.toUpperCase();
+    const modPrefix = mod ? `${mod} of ` : '';
+    const secPart = sec ? ` section ${sec}` : '';
+    return {
+      message: `${modPrefix}${state.student.name} class ${cls}${secPart}`,
+      carried: ['student', ...(mod ? ['module'] : [])],
+      topicChanged: false,
+      deterministic: true,
+    };
+  }
+
   // "open it" / "open that" → the screen for the module we were just discussing.
   if (OPEN_IT.test(message) && mod && NAV_BY_MODULE[mod]) {
     return { message: NAV_BY_MODULE[mod]!, carried: ['module'], topicChanged: false, deterministic: true };

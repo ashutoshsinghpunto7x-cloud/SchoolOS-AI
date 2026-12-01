@@ -69,10 +69,6 @@ const UNSUPPORTED_REPLY =
 
 const HAS_DEVANAGARI = /[ऀ-ॿ]/;
 
-/** Tap-to-ask chips on a dead-end, so a non-technical Principal is never left at a blank wall. */
-const UNSUPPORTED_CHIPS = ["Today's attendance", 'Fee defaulters', 'Pending leave requests', 'Daily briefing'];
-const UNSUPPORTED_CHIPS_HI = ['आज की उपस्थिति', 'फीस बाकी वाले', 'छुट्टी के अनुरोध', 'आज का सारांश'];
-
 const UNSUPPORTED_REPLY_HI =
   'मैं इसे समझ नहीं पाया। कक्षा, छात्र या स्क्रीन का नाम बताइए — जैसे "कक्षा 6A की पिछले महीने की उपस्थिति" या "छुट्टी के अनुरोध खोलो"।';
 
@@ -173,9 +169,9 @@ async function remember(
   await conversationStateStore.save(ctx.schoolId, ctx.userId, next);
 }
 
-/** Words that make a question about a named person an attendance question. */
+/** Words that make a question about a named person a single-student lookup. */
 const WHO_ABSENT_BARE = /^\s*(who|which|kaun)\b.*\b(absent|gair\s?hazir|nahi\s+aaya)\b/i;
-const NAMED_ATTENDANCE_WORDS = /\b(present|absent|attend\w*|hazir|haazir|gair\s?hazir|came|aaya|aayi|aaye|late)\b|उपस्थित|हाज़िर|हाजिर|गैरहाज़िर/i;
+const NAMED_ATTENDANCE_WORDS = /\b(present|absent|attend\w*|hazir|haazir|gair\s?hazir|came|aaya|aayi|aaye|late|fees?|fess|shulk|dues|bakaya|baaki|marks?|grade|result|score|profile|details|phone)\b|उपस्थित|हाज़िर|हाजिर|गैरहाज़िर|फीस|शुल्क/i;
 /** …unless it is clearly asking for a LIST / count of people, which other tools own. */
 const LIST_QUESTION_WORDS = /\b(who|which|list|kaun|kitne|kitni|how\s+many|count|total|all\s+students|teachers?)\b|कौन|कितने/i;
 
@@ -389,18 +385,17 @@ export const principalAssistantService = {
           return {
             type: 'text',
             reply: text,
-            quickReplies: HAS_DEVANAGARI.test(message) ? UNSUPPORTED_CHIPS_HI : UNSUPPORTED_CHIPS,
           };
         } catch (err) {
           logger.warn('[PrincipalAssistant] General school AI fallback failed', { err: (err as Error).message });
         }
       }
       logger.info('[PrincipalAssistant] Unsupported intent', { schoolId: ctx.schoolId });
-      return { type: 'text', reply: unsupported, quickReplies: HAS_DEVANAGARI.test(message) ? UNSUPPORTED_CHIPS_HI : UNSUPPORTED_CHIPS };
+      return { type: 'text', reply: unsupported };
     }
 
     const intent = allIntents.find((i) => i.id === intentId);
-    if (!intent) return { type: 'text', reply: unsupported, quickReplies: HAS_DEVANAGARI.test(message) ? UNSUPPORTED_CHIPS_HI : UNSUPPORTED_CHIPS };
+    if (!intent) return { type: 'text', reply: unsupported };
 
     // Backend permission gate — independent of the route guard and of the prompt.
     if (!isIntentAllowed(intentId, ctx.role)) {
@@ -447,9 +442,17 @@ export const principalAssistantService = {
       }
 
       // A fetcher that needs the Principal to pick (e.g. two students with one name)
-      // returns the question + options; show them as tap-to-answer chips, no AI pass.
+      // returns the question + options; remember the named student & module so a
+      // follow-up like "7 A" resolves cleanly without losing context.
       const clarify = (data as { clarify?: { question: string; options: string[] } } | null)?.clarify;
       if (clarify?.options?.length) {
+        const qpClarify = await extractQueryParams(message, ctx).catch(() => undefined);
+        await remember(ctx, stateForTurn, {
+          ...baseOutcome,
+          reply: clarify.question,
+          intentId,
+          params: qpClarify,
+        });
         return { type: 'text', reply: clarify.question, quickReplies: clarify.options };
       }
 

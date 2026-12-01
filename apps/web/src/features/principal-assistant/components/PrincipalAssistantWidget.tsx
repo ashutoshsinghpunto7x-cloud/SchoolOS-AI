@@ -78,6 +78,17 @@ export const PrincipalAssistantWidget = () => {
     planActive, planControls, addPlanReply,
   } = usePrincipalAssistant({ onAssistantText });
 
+  const [loadingPhase, setLoadingPhase] = useState<'Thinking…' | 'Getting there…'>('Thinking…');
+
+  useEffect(() => {
+    if (!isLoading) {
+      setLoadingPhase('Thinking…');
+      return;
+    }
+    const timer = window.setTimeout(() => setLoadingPhase('Getting there…'), 1100);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
+
   const voice = useVoice({
     lang,
     onFinalTranscript: (text) => {
@@ -279,7 +290,7 @@ export const PrincipalAssistantWidget = () => {
                     />
                   ))}
                 </span>
-                Looking through school records…
+                {loadingPhase}
               </div>
             )}
             {error && <p className="text-[12px] text-red-600 m-0">{extractErrorMessage(error)}</p>}

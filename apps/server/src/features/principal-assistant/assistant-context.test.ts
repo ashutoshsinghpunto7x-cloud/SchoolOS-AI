@@ -81,6 +81,21 @@ describe('Test 4 — "open it" navigates to the discussed module', () => {
     const s = updateState(emptyState(), { message: 'pending fees', reply: 'x', intentId: 'FEE_SUMMARY', topicChanged: false, today: TODAY });
     expect(resolveFollowUp('open it', s, TODAY).message).toBe('open fee management');
   });
+
+  it('resolves "7 A" after student disambiguation into a full student + class + section query', () => {
+    const s = updateState(emptyState(), {
+      message: "Aryan Sharma's fees",
+      reply: 'I found 2 students matching "Aryan Sharma". Which one do you mean?',
+      intentId: 'STUDENT_LOOKUP',
+      topicChanged: false,
+      today: TODAY,
+      params: { studentName: 'Aryan Sharma' },
+    });
+    const r = resolveFollowUp('7 A', s, TODAY);
+    expect(r.deterministic).toBe(true);
+    expect(r.topicChanged).toBe(false);
+    expect(r.message).toBe('fees of Aryan Sharma class 7 section A');
+  });
 });
 
 describe('Test 7 — inconsistent figures are reported, not "fixed"', () => {
