@@ -11,6 +11,8 @@ import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/Emer
 import { useNeedsSubstitute } from '@/features/timetable/hooks/useTimetable';
 import { SubstitutionPlan, localDateString } from '@/features/timetable/components/SubstitutionPlan';
 import { getPrincipalPagePath } from '@/components/topbar/AppLauncherModal';
+import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
+import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 
 // Principal home — every number on this page comes from the live API
 // (/principal/dashboard, attendance analytics, and the four pending-approval
@@ -35,9 +37,9 @@ const QUICK_LINKS: { label: string; path: string; d: string }[] = [
 
 function greeting(): string {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return 'Good Morning';
+  if (h < 17) return 'Good Afternoon';
+  return 'Good Evening';
 }
 
 export const PrincipalWorkspace = () => {
@@ -67,6 +69,9 @@ export const PrincipalWorkspace = () => {
   }
 
   const firstName = user?.firstName ?? '';
+  const { theme } = useTeacherTheme();
+  const ambient = useAmbientWinter(user?.role);
+  const winterOn = ambient.active && theme !== 'dark';
   const attendance = data?.attendance.today;
   const attendanceRate = attendance && attendance.total > 0 ? Math.round(attendance.attendanceRate) : null;
   const pendingLeaves = leaves?.length ?? 0;
@@ -117,13 +122,15 @@ export const PrincipalWorkspace = () => {
   };
 
   return (
-    <div className="flex-1 w-full font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      <div className="w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6">
+    <div className="flex-1 w-full overflow-x-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
+      <div className="w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
         <div className="text-center">
-          <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ''}
-          </h1>
+          {!winterOn && (
+            <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
+              {greeting()}
+              {firstName ? `, ${firstName}` : ''}
+            </h1>
+          )}
           <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">Pick up where you left off.</p>
         </div>
 

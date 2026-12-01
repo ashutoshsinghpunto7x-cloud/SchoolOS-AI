@@ -79,7 +79,7 @@ export function FeedbackWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className="fixed left-3 bottom-24 md:bottom-5 z-30 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-xs font-semibold text-[#1B2A4E] shadow-[0_6px_20px_rgba(27,42,78,0.22)] ring-1 ring-[#1B2A4E]/15 active:scale-95"
+        className="fixed left-3 bottom-[76px] md:bottom-4 z-30 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-xs font-semibold text-[#1B2A4E] shadow-[0_6px_20px_rgba(27,42,78,0.22)] ring-1 ring-[#1B2A4E]/15 active:scale-95"
       >
         <MessageSquarePlus className="h-4 w-4" />
         <span className="hidden sm:inline">Feedback</span>

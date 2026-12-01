@@ -594,47 +594,91 @@ export function ReceptionAttendancePage() {
         ) : !overview || overview.classes.length === 0 ? (
           <div className="text-center py-8 text-gray-400 text-sm">No classes with students found.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs font-semibold text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-3">Class</th>
-                  <th className="py-2 pr-3">Section</th>
-                  <th className="py-2 pr-3">Class Teacher</th>
-                  <th className="py-2 pr-3">Students</th>
-                  <th className="py-2 pr-3">Present</th>
-                  <th className="py-2 pr-3">Absent</th>
-                  <th className="py-2 pr-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {overview.classes.map((row) => {
-                  const isPending = pendingDownload?.cls === row.class && pendingDownload?.section === row.section;
-                  return (
-                    <tr key={`${row.class}-${row.section}`} className="border-b border-gray-100">
-                      <td className="py-2 pr-3 font-medium text-gray-900">{row.class}</td>
-                      <td className="py-2 pr-3 text-gray-700">{row.section}</td>
-                      <td className="py-2 pr-3 text-gray-600">{row.classTeacherName ?? '—'}</td>
-                      <td className="py-2 pr-3 text-gray-700">{row.totalStudents}</td>
-                      <td className="py-2 pr-3 text-emerald-700">{row.present}</td>
-                      <td className="py-2 pr-3 text-red-600">{row.absent}</td>
-                      <td className="py-2 pr-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => downloadClassSection(row.class, row.section)}
-                          disabled={isPending}
-                          className="h-8 px-3 rounded-lg bg-white border border-gray-300 text-gray-800 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 ml-auto"
-                        >
-                          {isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                          Download
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {/* Mobile card list — zero horizontal scrolling, all stats + download visible */}
+            <div className="sm:hidden divide-y divide-gray-100">
+              {overview.classes.map((row) => {
+                const isPending = pendingDownload?.cls === row.class && pendingDownload?.section === row.section;
+                return (
+                  <div key={`${row.class}-${row.section}`} className="py-3 first:pt-0 last:pb-0 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-gray-900">
+                          Class {row.class} · {row.section}
+                        </p>
+                        <p className="text-xs text-gray-500 truncate">
+                          {row.classTeacherName ?? 'No class teacher'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => downloadClassSection(row.class, row.section)}
+                        disabled={isPending}
+                        className="h-8 px-3 rounded-lg bg-white border border-gray-300 text-gray-800 text-xs font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-40 cursor-pointer"
+                      >
+                        {isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                        Download
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-medium">
+                      <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                        {row.totalStudents} Students
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        {row.present} Present
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600">
+                        {row.absent} Absent
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs font-semibold text-gray-500 border-b border-gray-200">
+                    <th className="py-2 pr-3">Class</th>
+                    <th className="py-2 pr-3">Section</th>
+                    <th className="py-2 pr-3">Class Teacher</th>
+                    <th className="py-2 pr-3">Students</th>
+                    <th className="py-2 pr-3">Present</th>
+                    <th className="py-2 pr-3">Absent</th>
+                    <th className="py-2 pr-3" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.classes.map((row) => {
+                    const isPending = pendingDownload?.cls === row.class && pendingDownload?.section === row.section;
+                    return (
+                      <tr key={`${row.class}-${row.section}`} className="border-b border-gray-100">
+                        <td className="py-2 pr-3 font-medium text-gray-900">{row.class}</td>
+                        <td className="py-2 pr-3 text-gray-700">{row.section}</td>
+                        <td className="py-2 pr-3 text-gray-600">{row.classTeacherName ?? '—'}</td>
+                        <td className="py-2 pr-3 text-gray-700">{row.totalStudents}</td>
+                        <td className="py-2 pr-3 text-emerald-700">{row.present}</td>
+                        <td className="py-2 pr-3 text-red-600">{row.absent}</td>
+                        <td className="py-2 pr-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => downloadClassSection(row.class, row.section)}
+                            disabled={isPending}
+                            className="h-8 px-3 rounded-lg bg-white border border-gray-300 text-gray-800 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 ml-auto"
+                          >
+                            {isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                            Download
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

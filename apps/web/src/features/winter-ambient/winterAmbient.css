@@ -54,24 +54,28 @@
 .tw-ambient-toggle {
   position: fixed;
   left: 12px;
-  bottom: 88px;
+  bottom: 116px;
   z-index: 45;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 700;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9999px;
   color: #254a9a;
   background: #eef1f8;
   border: 1px solid #dde3f0;
   box-shadow: 0 4px 14px -6px rgba(37, 74, 154, 0.4);
   cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
-@media (min-width: 1024px) {
-  .tw-ambient-toggle { bottom: 16px; }
+.tw-ambient-toggle:hover {
+  background: #e2e8f5;
+  transform: scale(1.06);
+}
+@media (min-width: 768px) {
+  .tw-ambient-toggle { bottom: 56px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

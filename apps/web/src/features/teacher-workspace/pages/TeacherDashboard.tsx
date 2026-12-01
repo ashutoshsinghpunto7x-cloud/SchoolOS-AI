@@ -26,8 +26,8 @@ const SHOW_WIP_TEACHER_TOOLS = true;
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
 function greeting() {
-  const h = new Date().getHours();if (h < 12) return 'Good morning';if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  const h = new Date().getHours();if (h < 12) return 'Good Morning';if (h < 17) return 'Good Afternoon';
+  return 'Good Evening';
 }
 
 function todayDateStr() {

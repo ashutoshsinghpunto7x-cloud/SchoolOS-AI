@@ -43,33 +43,39 @@ function FollowUpRow({ followUp, overdue }: { followUp: FollowUp; overdue: boole
   }
 
   return (
-    <li className={`flex flex-wrap items-center gap-3 border rounded-lg p-3 ${overdue ? 'border-red-200 bg-red-50/40' : 'border-gray-100'}`}>
-      <div className="min-w-0 flex-1">
+    <li className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border rounded-xl p-3.5 ${overdue ? 'border-red-200 bg-red-50/40' : 'border-gray-100'}`}>
+      <div className="min-w-0 flex-1 space-y-1">
         <button
           onClick={() => navigate(`/enquiries/${followUp.enquiryId}`)}
-          className="text-sm font-semibold text-gray-900 hover:underline decoration-dotted flex items-center gap-1.5"
+          className="text-sm font-semibold text-gray-900 hover:underline decoration-dotted inline-flex items-center gap-1.5 text-left"
         >
-          <User className="w-3.5 h-3.5 text-gray-400" />
-          {followUp.enquirySummary?.studentName ?? 'Enquiry'}
+          <User className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+          <span className="truncate">{followUp.enquirySummary?.studentName ?? 'Enquiry'}</span>
         </button>
-        <p className={`text-xs mt-0.5 flex items-center gap-1.5 ${overdue ? 'text-red-500 font-semibold' : 'text-gray-400'}`}>
-          <CalendarClock className="w-3 h-3" /> {fmtDue(followUp.dueDate)}
-          <span className="text-gray-400"> · <PhoneCall className="w-3 h-3 inline" /> {CHANNEL_LABEL[followUp.channel]}</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+          <span className={`inline-flex items-center gap-1 ${overdue ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>
+            <CalendarClock className="w-3 h-3 shrink-0" /> {fmtDue(followUp.dueDate)}
+          </span>
+          <span className="inline-flex items-center gap-1 text-gray-500">
+            · <PhoneCall className="w-3 h-3 shrink-0" /> {CHANNEL_LABEL[followUp.channel]}
+          </span>
           {followUp.enquirySummary?.parentPhone && (
-            <span className="text-gray-400"> · {followUp.enquirySummary.parentName} · {followUp.enquirySummary.parentPhone}</span>
+            <span className="text-gray-500">
+              · {followUp.enquirySummary.parentName} · {followUp.enquirySummary.parentPhone}
+            </span>
           )}
-        </p>
+        </div>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-end gap-2 shrink-0">
         <button
           type="button" onClick={handleReschedule} disabled={rescheduleFollowUp.isPending}
-          className="h-8 px-2.5 rounded-md border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+          className="h-8 px-3 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
         >
           Reschedule
         </button>
         <button
           type="button" onClick={handleComplete} disabled={completeFollowUp.isPending}
-          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-green-600 hover:bg-green-500 text-white text-xs font-semibold disabled:opacity-50"
+          className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-green-600 hover:bg-green-500 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
         >
           <CheckCircle2 className="w-3.5 h-3.5" /> Done
         </button>
@@ -95,7 +101,7 @@ export function FollowUpDashboardPage() {
   const dueToday = pending.filter((f) => new Date(f.dueDate).getTime() >= now);
 
   return (
-    <div className="min-h-screen bg-[#FBF8F3] p-4 sm:p-6">
+    <div className="min-h-screen bg-[#FBF8F3] p-4 pb-24 sm:p-6">
       <div className="flex items-center gap-3 mb-6">
         <button
           onClick={() => navigate('/reception')}

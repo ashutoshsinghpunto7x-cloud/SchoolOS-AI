@@ -16,6 +16,9 @@ import { useReceptionTasks } from '../hooks/useReceptionTasks';
 import { useFollowUps } from '@/features/enquiries/hooks/useFollowUps';
 import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
 import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEventsWidget';
+import { OneClickParentBroadcastCard } from '@/features/communication/components/OneClickParentBroadcastCard';
+import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
+import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 
 // ── Static data ──────────────────────────────────────────────────────────────
 
@@ -132,9 +135,9 @@ function todayEndISO(): string {
 
 function greeting(): string {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return 'Good Morning';
+  if (h < 17) return 'Good Afternoon';
+  return 'Good Evening';
 }
 
 const RECEPTION_QUICK_LINKS: { label: string; path: string; d: string }[] = [
@@ -153,6 +156,9 @@ const RECEPTION_QUICK_LINKS: { label: string; path: string; d: string }[] = [
 
 function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
   const { user } = useAuth();
+  const { theme } = useTeacherTheme();
+  const ambient = useAmbientWinter(user?.role);
+  const winterOn = ambient.active && theme !== 'dark';
   const { data: waiting } = useVisitors({ status: 'waiting', limit: 1 });
   const { data: onSite } = useVisitors({ onlyOnSite: true, limit: 1 });
   const { data: tasks } = useReceptionTasks({ status: 'open', mine: true, limit: 1 });
@@ -161,13 +167,15 @@ function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
   const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
 
   return (
-    <div className="flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      <div className="w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6">
+    <div className="flex-1 w-full overflow-x-hidden bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
+      <div className="w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
         <div className="text-center">
-          <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ''}
-          </h1>
+          {!winterOn && (
+            <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
+              {greeting()}
+              {firstName ? `, ${firstName}` : ''}
+            </h1>
+          )}
           <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">
             Front office, visitors &amp; daily follow-ups.
           </p>
@@ -218,6 +226,9 @@ function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
             </span>
           </button>
         </div>
+
+        {/* 1-Click Parent WhatsApp & AI Voice Call Broadcast */}
+        <OneClickParentBroadcastCard />
 
         {/* Emergency half-day student leave — same record the principal and
             class teachers see on their dashboards */}

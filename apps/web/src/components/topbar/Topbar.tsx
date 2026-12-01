@@ -69,13 +69,6 @@ const formatTime12h = (d: Date): string =>
     timeZone: 'Asia/Kolkata',
   });
 
-const timeGreeting = (d: Date): string => {
-  const h = d.getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-};
-
 const formatDateLong = (d: Date): string =>
   d.toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -495,7 +488,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
                 className="w-7 h-7 rounded-full object-contain block shadow-xs shrink-0 bg-white"
               />
               <h1 className="text-[17px] font-medium text-[#1B2A4E] tracking-tight truncate m-0">
-                {timeGreeting(now)}{user?.firstName ? `, ${user.firstName}` : ''}
+                {schoolSettings?.schoolName || 'SchoolOS'}
               </h1>
             </div>
           </div>
