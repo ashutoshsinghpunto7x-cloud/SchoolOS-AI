@@ -16,6 +16,7 @@ import { auditService } from '../audit/audit.service';
 import { studentRepository } from '../students/student.repository';
 import { User } from '../users/user.model';
 import { Teacher } from '../teachers/teacher.model';
+import { Employee } from '../employees/employee.model';
 import { substituteRepository } from '../timetable/timetable.substitute.repository';
 import { classTeacherRepository } from '../classes/class-teacher.repository';
 import { schoolClassRepository } from '../school-classes/school-class.repository';
@@ -360,26 +361,47 @@ export const attendanceService = {
     const { date } = overviewSchema.parse(rawQuery);
     const targetDate = date ?? attendanceRepository.todayString();
 
-    const [teachers, records] = await Promise.all([
+    const [teachers, employees, records] = await Promise.all([
       Teacher.find({ schoolId: ctx.schoolId, isDeleted: false })
         .select('employeeId fullName department')
         .lean<{ _id: unknown; employeeId: string; fullName: string; department?: string }[]>(),
+      // Non-teaching staff (support staff, admins, helpers, drivers…) live in the
+      // Employee collection — the Staff view covers them as well as teachers.
+      Employee.find({ schoolId: ctx.schoolId, isDeleted: false, status: 'active' })
+        .select('employeeId fullName department designation role')
+        .lean<{ _id: unknown; employeeId: string; fullName: string; department?: string; designation?: string; role?: string }[]>(),
       StaffAttendanceRecord.find({ schoolId: ctx.schoolId, date: targetDate })
         .select('employeeId status')
         .lean<{ employeeId: string; status: StaffAttendanceStatus }[]>(),
     ]);
 
     const statusByEmployeeId = new Map(records.map((r) => [r.employeeId, r.status]));
+    const teacherEmployeeIds = new Set(teachers.map((t) => t.employeeId));
 
-    const rows = teachers
-      .map((t) => ({
-        teacherId: String(t._id),
-        employeeId: t.employeeId,
-        fullName: t.fullName,
-        department: t.department,
-        status: statusByEmployeeId.get(t.employeeId) ?? ('absent' as const),
-      }))
-      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    const teacherRows = teachers.map((t) => ({
+      teacherId: String(t._id),
+      employeeId: t.employeeId,
+      fullName: t.fullName,
+      department: t.department,
+      kind: 'teacher' as const,
+      designation: 'Teacher',
+      status: statusByEmployeeId.get(t.employeeId) ?? ('absent' as const),
+    }));
+    // Employees mirrored from a Teacher (same employeeId) or tagged as teacher are
+    // already counted above — only genuinely non-teaching staff are added here.
+    const otherRows = employees
+      .filter((e) => !teacherEmployeeIds.has(e.employeeId) && e.role !== 'teacher')
+      .map((e) => ({
+        teacherId: String(e._id),
+        employeeId: e.employeeId,
+        fullName: e.fullName,
+        department: e.department,
+        kind: 'staff' as const,
+        designation: e.designation,
+        status: statusByEmployeeId.get(e.employeeId) ?? ('absent' as const),
+      }));
+
+    const rows = [...teacherRows, ...otherRows].sort((a, b) => a.fullName.localeCompare(b.fullName));
 
     const present = rows.filter((r) => r.status === 'present' || r.status === 'late' || r.status === 'half_day').length;
 

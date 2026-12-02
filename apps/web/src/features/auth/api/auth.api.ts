@@ -43,7 +43,11 @@ export const authApi = {
       const res = await apiClient.get<ApiResponse<AuthUser>>('/auth/me');
       return res.data.data!;
     } catch (err) {
-      throw new Error(extractErrorMessage(err));
+      // Keep the HTTP status so callers can tell "session rejected" (401/403)
+      // from a transient network/server failure.
+      const wrapped = new Error(extractErrorMessage(err)) as Error & { response?: { status?: number } };
+      wrapped.response = { status: (err as { response?: { status?: number } })?.response?.status };
+      throw wrapped;
     }
   },
 

@@ -42,9 +42,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     authApi
       .me()
       .then((data) => setUser(data))
-      .catch(() => {
-        sessionStorage.removeItem('accessToken');
-        sessionStorage.removeItem('sessionId');
+      .catch((err) => {
+        // Only a definitive auth rejection drops the session. A network blip or
+        // cold-start timeout on load must not silently sign the user out (a
+        // 401 is already retried via the refresh interceptor before it gets here).
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401 || status === 403) {
+          sessionStorage.removeItem('accessToken');
+          sessionStorage.removeItem('sessionId');
+        }
       })
       .finally(() => setIsLoading(false));
   }, []);

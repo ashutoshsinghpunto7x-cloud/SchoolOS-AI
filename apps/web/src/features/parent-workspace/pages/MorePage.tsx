@@ -112,7 +112,11 @@ export function MorePage() {
         </motion.div>
 
         <motion.div variants={fadeUp} transition={{ duration: 0.25 }}>
-          <MenuRow icon={Sparkles} label="Personality & Growth" sub="Teacher's bi-monthly evaluation" onClick={() => navigate('/parent/personality')} />
+          <MenuRow icon={Sparkles} label="Personality & Growth" sub="स्वभाव, उपस्थिति व परीक्षा का सार" onClick={() => navigate('/parent/personality')} />
+        </motion.div>
+
+        <motion.div variants={fadeUp} transition={{ duration: 0.25 }}>
+          <MenuRow icon={Sparkles} label="Feedback on Teachers" sub="साल में एक बार · शिक्षकों पर प्रतिक्रिया" onClick={() => navigate('/parent/teacher-feedback')} />
         </motion.div>
 
         <motion.div variants={fadeUp} transition={{ duration: 0.25 }} className="bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-4 flex items-center gap-3">

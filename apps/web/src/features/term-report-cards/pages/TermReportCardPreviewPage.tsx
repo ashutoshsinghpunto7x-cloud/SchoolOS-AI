@@ -12,6 +12,7 @@ import {
   useUpdateTermReportCard, useUpdateTermReportCardSkills, usePublishTermReportCard,
 } from '../hooks/useTermReportCard';
 import { TermReportCardDocument } from '../components/TermReportCardDocument';
+import { TermReportCardWithPersonality } from '../components/PersonalitySheet';
 import { ScaledDocumentViewport, ZoomControls } from '@/components/exam-paper/ScaledDocumentViewport';
 
 export function TermReportCardPreviewPage() {
@@ -244,7 +245,7 @@ export function TermReportCardPreviewPage() {
 
       {printing && (
         <div id={printAreaId} className="hidden print:block">
-          <TermReportCardDocument reportCard={resolvedCard} template={template} student={student} schoolSettings={schoolSettings} qrDataUri={qr?.dataUri} hideWarnings />
+          <TermReportCardWithPersonality reportCard={resolvedCard} template={template} student={student} schoolSettings={schoolSettings} qrDataUri={qr?.dataUri} hideWarnings />
         </div>
       )}
     </div>

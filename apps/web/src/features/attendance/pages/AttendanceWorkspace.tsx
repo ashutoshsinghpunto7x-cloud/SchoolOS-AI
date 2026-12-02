@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Users, GraduationCap, CheckCircle2, XCircle, Layers } from 'lucide-react';
 import { useClassAttendanceOverview, useTeacherAttendanceOverview } from '../hooks/useAttendance';
 
-type Tab = 'classes' | 'teachers';
+type Tab = 'classes' | 'staff';
 
 function toLocalDateStr(d: Date) {
   const year = d.getFullYear();
@@ -57,6 +57,7 @@ export function AttendanceWorkspace() {
   const [date, setDate] = useState(today);
   const [tab, setTab] = useState<Tab>('classes');
   const [selectedClass, setSelectedClass] = useState('all');
+  const [staffFilter, setStaffFilter] = useState<'all' | 'teacher' | 'staff'>('all');
 
   const isToday = date === today;
 
@@ -72,6 +73,11 @@ export function AttendanceWorkspace() {
     const rows = classOverview?.classes ?? [];
     return selectedClass === 'all' ? rows : rows.filter((r) => r.class === selectedClass);
   }, [classOverview, selectedClass]);
+
+  const visibleStaff = useMemo(() => {
+    const rows = teacherOverview?.teachers ?? [];
+    return staffFilter === 'all' ? rows : rows.filter((r) => (r.kind ?? 'teacher') === staffFilter);
+  }, [teacherOverview, staffFilter]);
 
   function goTakeAttendance(cls: string, section: string) {
     // The swipe-to-mark flow only ever operates on today's date (marking a
@@ -132,7 +138,7 @@ export function AttendanceWorkspace() {
 
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-gray-200 mb-4">
-        {(['classes', 'teachers'] as const).map((t) => (
+        {(['classes', 'staff'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -240,26 +246,42 @@ export function AttendanceWorkspace() {
         </>
       ) : (
         <>
+          {/* Staff = teachers + every non-teaching employee (support staff, admin, helpers…) */}
+          <div className="flex items-center gap-2 mb-4">
+            {([['all', 'All staff'], ['teacher', 'Teachers'], ['staff', 'Other staff']] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setStaffFilter(k)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                  staffFilter === k ? 'bg-[#1B2A4E] text-white border-[#1B2A4E]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           {/* Desktop table */}
           <div className="hidden md:block bg-white rounded-xl border border-gray-200 overflow-hidden mb-6">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-gray-500 border-b border-gray-100">
-                  <th className="px-5 py-3 font-semibold">Teacher</th>
-                  <th className="px-5 py-3 font-semibold">Department</th>
+                  <th className="px-5 py-3 font-semibold">Name</th>
+                  <th className="px-5 py-3 font-semibold">Role</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {teachersLoading ? (
                   <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-400">Loading…</td></tr>
-                ) : !teacherOverview?.teachers.length ? (
-                  <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-400">No teachers found.</td></tr>
+                ) : !visibleStaff.length ? (
+                  <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-400">No staff found.</td></tr>
                 ) : (
-                  teacherOverview.teachers.map((t) => (
+                  visibleStaff.map((t) => (
                     <tr key={t.teacherId} className="hover:bg-gray-50/60">
                       <td className="px-5 py-3 font-semibold text-gray-900">{t.fullName}</td>
-                      <td className="px-5 py-3 text-gray-600">{t.department ?? '—'}</td>
+                      <td className="px-5 py-3 text-gray-600">{t.designation ?? t.department ?? '—'}</td>
                       <td className="px-5 py-3">
                         <span className={`text-xs font-bold px-2 py-0.5 rounded-full capitalize ${
                           t.status === 'absent' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'
@@ -278,14 +300,14 @@ export function AttendanceWorkspace() {
           <div className="md:hidden space-y-2 mb-6">
             {teachersLoading ? (
               <div className="bg-white rounded-xl border border-gray-200 p-5 text-center text-gray-400 text-sm">Loading…</div>
-            ) : !teacherOverview?.teachers.length ? (
-              <div className="bg-white rounded-xl border border-gray-200 p-5 text-center text-gray-400 text-sm">No teachers found.</div>
+            ) : !visibleStaff.length ? (
+              <div className="bg-white rounded-xl border border-gray-200 p-5 text-center text-gray-400 text-sm">No staff found.</div>
             ) : (
-              teacherOverview.teachers.map((t) => (
+              visibleStaff.map((t) => (
                 <div key={t.teacherId} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3">
                   <div>
                     <div className="text-sm font-semibold text-gray-900">{t.fullName}</div>
-                    <div className="text-xs text-gray-500">{t.department ?? '—'}</div>
+                    <div className="text-xs text-gray-500">{t.designation ?? t.department ?? '—'}</div>
                   </div>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-full capitalize ${
                     t.status === 'absent' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'
@@ -299,7 +321,7 @@ export function AttendanceWorkspace() {
 
           {/* Totals */}
           <div className="grid grid-cols-3 gap-3 max-w-xl">
-            <StatCard icon={GraduationCap} label="Total Teachers" value={teacherOverview?.totals.totalTeachers ?? 0} tone="neutral" />
+            <StatCard icon={GraduationCap} label="Total Staff" value={teacherOverview?.totals.totalTeachers ?? 0} tone="neutral" />
             <StatCard icon={CheckCircle2} label="Present" value={teacherOverview?.totals.present ?? 0} tone="green" />
             <StatCard icon={XCircle} label="Absent" value={teacherOverview?.totals.absent ?? 0} tone="red" />
           </div>

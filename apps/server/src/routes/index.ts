@@ -50,6 +50,7 @@ import reportCardTemplateRouter from '../features/report-card-templates/report-c
 import termReportCardRouter from '../features/term-report-cards/term-report-card.routes';
 import behaviorRouter from '../features/behavior/behavior.routes';
 import personalityEvaluationRouter from '../features/personality-evaluation/personality-evaluation.routes';
+import teacherFeedbackRouter from '../features/teacher-feedback/teacher-feedback.routes';
 import schoolPostRouter from '../features/school-posts/school-post.routes';
 import opsRouter from '../features/ops-center/ops.routes';
 import opsContentRouter from '../features/ops-center/ops-content.routes';
@@ -153,6 +154,7 @@ router.use('/report-card-templates', reportCardTemplateRouter);
 router.use('/term-report-cards', termReportCardRouter);
 router.use('/behavior', behaviorRouter);
 router.use('/personality-evaluations', personalityEvaluationRouter);
+router.use('/teacher-feedback', teacherFeedbackRouter);
 router.use('/school-posts', schoolPostRouter);
 router.use('/ops', opsRouter);
 router.use('/ops', opsContentRouter);

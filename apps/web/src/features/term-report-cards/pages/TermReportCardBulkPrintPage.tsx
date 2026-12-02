@@ -7,7 +7,7 @@ import { studentsApi } from '@/features/students/api/students.api';
 import type { Student, TermReportCard } from '@schoolos/types';
 import { useTermReportCardRoster } from '../hooks/useTermReportCard';
 import { termReportCardApi } from '../api/term-report-card.api';
-import { TermReportCardDocument } from '../components/TermReportCardDocument';
+import { TermReportCardWithPersonality } from '../components/PersonalitySheet';
 
 interface Entry {
   student: Student;
@@ -120,7 +120,7 @@ export function TermReportCardBulkPrintPage() {
           <div className="flex flex-col gap-8 items-center" style={{ width: 'fit-content', margin: '0 auto' }}>
             {entries!.map(({ student, card, qrDataUri }) => (
               <div key={student._id} className="shadow-sm term-report-print-page">
-                <TermReportCardDocument
+                <TermReportCardWithPersonality
                   reportCard={card} template={template!} student={student} schoolSettings={schoolSettings}
                   qrDataUri={qrDataUri} hideWarnings
                 />
@@ -134,7 +134,7 @@ export function TermReportCardBulkPrintPage() {
         <div id="bulk-report-print-area" className="hidden print:block">
           {entries.map(({ student, card, qrDataUri }) => (
             <div key={student._id} className="term-report-print-page">
-              <TermReportCardDocument
+              <TermReportCardWithPersonality
                 reportCard={card} template={template!} student={student} schoolSettings={schoolSettings}
                 qrDataUri={qrDataUri} hideWarnings
               />

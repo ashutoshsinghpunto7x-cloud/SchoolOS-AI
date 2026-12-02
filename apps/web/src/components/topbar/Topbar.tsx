@@ -69,6 +69,16 @@ const formatTime12h = (d: Date): string =>
     timeZone: 'Asia/Kolkata',
   });
 
+// Mobile top bar shows the day + date (the greeting lives in the page body and
+// scrolls away with it, so the bar stays a stable, useful anchor).
+const formatDayDateShort = (d: Date): string =>
+  d.toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Kolkata',
+  });
+
 const formatDateLong = (d: Date): string =>
   d.toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -488,7 +498,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
                 className="w-7 h-7 rounded-full object-contain block shadow-xs shrink-0 bg-white"
               />
               <h1 className="text-[17px] font-medium text-[#1B2A4E] tracking-tight truncate m-0">
-                {schoolSettings?.schoolName || 'SchoolOS'}
+                {formatDayDateShort(now)}
               </h1>
             </div>
           </div>

@@ -7,7 +7,8 @@ export interface IPersonalityEvaluation extends Document {
   section: string;
   /** `YYYY-N` bi-monthly cycle, see personalityCycleKeyForDate in @schoolos/types. */
   cycleKey: string;
-  scores: { questionId: string; score: number }[];
+  /** Qualitative answers — option ids per question. No scores, no grades. */
+  answers: { questionId: string; values: string[] }[];
   /** Teacher's private observation — never exposed to parents. */
   note?: string;
   status: 'draft' | 'submitted';
@@ -26,7 +27,7 @@ const schema = new Schema<IPersonalityEvaluation>(
     class: { type: String, required: true, trim: true },
     section: { type: String, required: true, trim: true },
     cycleKey: { type: String, required: true },
-    scores: [{ _id: false, questionId: { type: String, required: true }, score: { type: Number, required: true, min: 1, max: 10 } }],
+    answers: [{ _id: false, questionId: { type: String, required: true }, values: { type: [String], default: [] } }],
     note: { type: String, trim: true, maxlength: 1000 },
     status: { type: String, enum: ['draft', 'submitted'], default: 'draft' },
     evaluatedById: { type: String, required: true },

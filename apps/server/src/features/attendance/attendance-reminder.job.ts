@@ -1,0 +1,137 @@
+import cron from 'node-cron';
+import { logger } from '../../lib/logger';
+import { withLeaderLock } from '../../lib/redis-lock';
+import { SchoolSettings } from '../school-settings/school-settings.model';
+import { Notification } from '../notifications/notification.model';
+import { notificationService } from '../notifications/notification.service';
+import { SchoolClass } from '../school-classes/school-class.model';
+import { ClassTeacherAssignment } from '../classes/class-teacher.model';
+import { SchoolEvent } from '../events/event.model';
+import { Attendance } from './attendance.model';
+import { attendanceRepository } from './attendance.repository';
+import type { AuthContext } from '../../lib/auth-context';
+
+const LEADER_LOCK_KEY = 'locks:attendance-9am-reminder';
+const LEADER_LOCK_TTL_SECONDS = 600;
+
+const SYSTEM_SENDER = { userId: 'system', displayName: 'SchoolOS AI', role: 'system' } as const;
+
+/** True on Sundays and on any school-wide holiday event covering `dateKey` (YYYY-MM-DD). */
+async function isNonSchoolDay(schoolId: string, dateKey: string): Promise<boolean> {
+  // Day of week from the calendar date itself (no timezone drift).
+  if (new Date(`${dateKey}T00:00:00Z`).getUTCDay() === 0) return true;
+  const dayStart = new Date(`${dateKey}T00:00:00.000Z`);
+  const dayEnd = new Date(`${dateKey}T23:59:59.999Z`);
+  const holiday = await SchoolEvent.exists({
+    schoolId,
+    isDeleted: false,
+    eventType: 'holiday',
+    startDate: { $lte: dayEnd },
+    endDate: { $gte: dayStart },
+  });
+  return !!holiday;
+}
+
+/**
+ * 9 AM IST check. For every real school that is in session today, finds the
+ * class-sections whose attendance has not been marked yet and
+ *   - nudges each such class's class teacher to mark it, and
+ *   - tells the principal / incharge / admin which classes are still unmarked.
+ * One reminder per class teacher / school per day (dateKey in the payload makes
+ * a re-run or a restart harmless). Exported for manual runs.
+ */
+export async function runAttendanceReminders(
+  now = new Date(),
+): Promise<{ schools: number; teachersReminded: number; principalsNotified: number }> {
+  const dateKey = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const schools = await SchoolSettings.find({ isTestTenant: false })
+    .select('schoolId')
+    .lean<{ schoolId: string }[]>();
+
+  let teachersReminded = 0;
+  let principalsNotified = 0;
+
+  for (const { schoolId } of schools) {
+    try {
+      if (await isNonSchoolDay(schoolId, dateKey)) continue;
+
+      const [classes, assignments, markedGroups] = await Promise.all([
+        SchoolClass.find({ schoolId }).select('name sections').lean<{ name: string; sections: string[] }[]>(),
+        ClassTeacherAssignment.find({ schoolId }).lean<{ class: string; section: string; teacherId: string }[]>(),
+        Attendance.aggregate<{ _id: { class: string; section: string } }>([
+          { $match: { schoolId, date: dateKey, isDeleted: false } },
+          { $group: { _id: { class: '$class', section: '$section' } } },
+        ]),
+      ]);
+
+      const key = (c: string, s: string) => `${c.toLowerCase()}||${s.toLowerCase()}`;
+      const marked = new Set(markedGroups.map((g) => key(g._id.class, g._id.section)));
+      const teacherByClass = new Map(assignments.map((a) => [key(a.class, a.section), a.teacherId]));
+
+      const unmarked = classes
+        .flatMap((c) => c.sections.map((s) => ({ class: c.name, section: s })))
+        .filter((c) => !marked.has(key(c.class, c.section)));
+      if (unmarked.length === 0) continue;
+
+      const ctx: AuthContext = { ...SYSTEM_SENDER, schoolId };
+
+      // 1) Each class teacher gets their own class(es).
+      const perTeacher = new Map<string, string[]>();
+      for (const c of unmarked) {
+        const teacherId = teacherByClass.get(key(c.class, c.section));
+        if (!teacherId) continue;
+        const list = perTeacher.get(teacherId) ?? [];
+        list.push(`${c.class}-${c.section}`);
+        perTeacher.set(teacherId, list);
+      }
+      for (const [teacherId, labels] of perTeacher) {
+        const already = await Notification.exists({
+          schoolId, type: 'attendance_reminder', 'payload.kind': 'teacher_9am',
+          'payload.dateKey': dateKey, 'payload.teacherId': teacherId,
+        });
+        if (already) continue;
+        const res = await notificationService.sendToTeachers({
+          teacherIds: [teacherId],
+          type: 'attendance_reminder',
+          title: 'Please mark attendance',
+          body: `Attendance for ${labels.join(', ')} has not been marked yet today. Please mark it now.`,
+          payload: { kind: 'teacher_9am', dateKey, teacherId, classes: labels },
+          priority: 'high',
+        }, ctx);
+        teachersReminded += res.sent;
+      }
+
+      // 2) Principal / incharge / admin get one summary of every unmarked class.
+      const principalAlready = await Notification.exists({
+        schoolId, type: 'attendance_reminder', 'payload.kind': 'principal_9am', 'payload.dateKey': dateKey,
+      });
+      if (!principalAlready) {
+        const labels = unmarked.map((c) => `${c.class}-${c.section}`);
+        const shown = labels.slice(0, 15).join(', ');
+        const more = labels.length > 15 ? ` and ${labels.length - 15} more` : '';
+        await notificationService.sendToApprovers({
+          type: 'attendance_reminder',
+          title: `Attendance not marked: ${labels.length} class${labels.length > 1 ? 'es' : ''}`,
+          body: `Attendance is still pending for ${shown}${more}.`,
+          payload: { kind: 'principal_9am', dateKey, classes: labels },
+        }, ctx);
+        principalsNotified += 1;
+      }
+    } catch (err) {
+      logger.error('[AttendanceReminder] School run failed', { schoolId, err });
+    }
+  }
+
+  return { schools: schools.length, teachersReminded, principalsNotified };
+}
+
+/** Mon–Sat 09:00 IST (Sundays and school holidays are skipped inside the run). */
+export function startAttendanceReminderScheduler(): void {
+  cron.schedule('0 9 * * 1-6', () => {
+    withLeaderLock(LEADER_LOCK_KEY, LEADER_LOCK_TTL_SECONDS, async () => {
+      const result = await runAttendanceReminders();
+      logger.info('[AttendanceReminder] Run complete', { ...result, date: attendanceRepository.todayString() });
+    }).catch((err) => logger.error('[AttendanceReminder] Scheduled run failed', { err }));
+  }, { timezone: 'Asia/Kolkata' });
+  logger.info('[AttendanceReminder] Scheduler registered (Mon-Sat 09:00 IST)');
+}

@@ -585,6 +585,14 @@ const ParentPersonalityPage = lazyPage(
   () => import('@/features/parent-workspace/pages/PersonalityPage'),
   'PersonalityPage',
 );
+const ParentTeacherFeedbackPage = lazyPage(
+  () => import('@/features/parent-workspace/pages/TeacherFeedbackPage'),
+  'TeacherFeedbackPage',
+);
+const PrincipalTeacherFeedbackPage = lazyPage(
+  () => import('@/features/principal/pages/TeacherFeedbackSummaryPage'),
+  'TeacherFeedbackSummaryPage',
+);
 const TeacherHistoryPage = lazyPage(
   () => import('@/features/teacher-workspace/pages/TeacherHistoryPage'),
   'TeacherHistoryPage',
@@ -1198,6 +1206,7 @@ export const router = createBrowserRouter([
                   { path: 'principal/insights', element: <PrincipalInsightsPage /> },
                   { path: 'principal/approvals', element: <PendingApprovalsPage /> },
                   { path: 'principal/leave-approvals', element: <LeaveApprovalsPage /> },
+                  { path: 'principal/teacher-feedback', element: <PrincipalTeacherFeedbackPage /> },
                   { path: 'principal/recruitment', element: <RecruitmentDashboardPage /> },
                   { path: 'principal/discount-approvals', element: <DiscountApprovalsPage /> },
                   { path: 'principal/test-approvals', element: <TestApprovalsPage /> },
@@ -1239,6 +1248,7 @@ export const router = createBrowserRouter([
                       { path: 'parent/tests/:id/take', element: <ParentTakeTestPage /> },
                       { path: 'parent/more', element: <ParentMorePage /> },
                       { path: 'parent/personality', element: <ParentPersonalityPage /> },
+                      { path: 'parent/teacher-feedback', element: <ParentTeacherFeedbackPage /> },
                       { path: 'parent/transport', element: <ParentTransportPage /> },
                       { path: 'parent/school', element: <ParentSchoolLifePage /> },
                     ],

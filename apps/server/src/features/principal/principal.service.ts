@@ -16,6 +16,19 @@ const UPCOMING_EVENT_ALERT_DAYS  = 2;
 
 // ── Alert generation ──────────────────────────────────────────────────────────
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "02 Dec 2026, 09:30:00" (hh:mm:ss) — or "02 Dec 2026 (all day)" when the event has no time.
+ *  Event dates are stored as the calendar day at 00:00 UTC, so UTC parts are the right ones. */
+function formatEventWhen(startDate: string | Date, startTime?: string): string {
+  const d = new Date(startDate);
+  if (Number.isNaN(d.getTime())) return String(startDate);
+  const day = `${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  if (!startTime) return `${day} (all day)`;
+  const hhmmss = /^\d{2}:\d{2}$/.test(startTime) ? `${startTime}:00` : startTime;
+  return `${day}, ${hhmmss}`;
+}
+
 function buildAlerts(data: Omit<PrincipalDashboardData, 'alerts' | 'generatedAt'>): PrincipalAlert[] {
   const alerts: PrincipalAlert[] = [];
 
@@ -66,7 +79,7 @@ function buildAlerts(data: Omit<PrincipalDashboardData, 'alerts' | 'generatedAt'
       type: 'upcoming_event',
       severity: 'info',
       title: `Upcoming: ${ev.title}`,
-      message: `Scheduled on ${ev.startDate}.`,
+      message: `Scheduled on ${formatEventWhen(ev.startDate, ev.startTime)}.`,
       actionUrl: `/calendar`,
     });
   }

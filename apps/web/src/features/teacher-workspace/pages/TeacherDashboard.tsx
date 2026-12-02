@@ -466,7 +466,8 @@ export function TeacherDashboard() {
   // Ops Center kill switch ("teacher-winter-theme" feature flag). Off while the flag is
   // loading/unreachable, so any problem falls back to the standard dashboard.
   const winterAllowed = useFeature('teacher-winter-theme');
-  const winterOn = winterAllowed && winter.enabled && theme !== 'dark';
+  // Only the Ops Centre flag decides — there is no per-user switch any more.
+  const winterOn = winterAllowed && theme !== 'dark';
   const nowMin = useNowMinutes();
 
   const card = cn('bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs', winterOn && 'tw-frost');
@@ -551,7 +552,6 @@ export function TeacherDashboard() {
               level={winter.level}
               points={winter.points}
               tips={frostyTips}
-              onTurnOff={() => winter.setEnabled(false)}
             />
           </div>
         ) : (
@@ -561,11 +561,6 @@ export function TeacherDashboard() {
               {firstName ? `, ${firstName}` : ''}
             </h1>
             <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">{todayDateStr()}</p>
-            {winterAllowed && theme !== 'dark' && (
-              <button type="button" className="tw-toggle-pill mt-3" onClick={() => winter.setEnabled(true)}>
-                ❄ Turn on winter theme
-              </button>
-            )}
           </div>
         )}
 

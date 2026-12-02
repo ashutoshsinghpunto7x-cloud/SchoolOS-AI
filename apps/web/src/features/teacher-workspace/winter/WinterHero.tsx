@@ -13,7 +13,7 @@ interface Props {
   points: number;
   /** Context-aware lines Frosty cycles through (built from the teacher's real day). */
   tips: string[];
-  onTurnOff: () => void;
+  onTurnOff?: () => void;
   /** Slim banner for other dashboards: no chips / level bar, much shorter. */
   compact?: boolean;
 }
@@ -151,7 +151,7 @@ export function WinterHero({ greeting, firstName, dateStr, streak, nextLabel, le
       <div className={`tw-bubble${bubbleOut ? ' tw-bubble-out' : ''}`} role="status" aria-live="polite">{bubble}</div>
       <Frosty onClick={tapFrosty} jumpKey={jump} />
 
-      <button type="button" className="tw-off" onClick={onTurnOff} aria-label="Turn winter theme off">Turn off ✕</button>
+      {onTurnOff && <button type="button" className="tw-off" onClick={onTurnOff} aria-label="Turn winter theme off">Turn off ✕</button>}
     </section>
   );
 }

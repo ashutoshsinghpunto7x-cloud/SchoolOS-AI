@@ -207,16 +207,16 @@ export const PrincipalWorkspace = () => {
         {!!uncovered?.length && (
           <div className={`${card} p-5`}>
             <div className="flex items-center justify-between gap-3 pb-3">
-              <div className="text-[16px] font-bold text-[#1B2A4E]">
-                Substitutes needed today · {uncovered.length} {uncovered.length === 1 ? 'period' : 'periods'}
+              <div className="text-[15px] sm:text-[16px] font-bold text-[#1B2A4E] whitespace-nowrap truncate min-w-0">
+                Substitutes needed · {uncovered.length} {uncovered.length === 1 ? 'period' : 'periods'}
               </div>
               <button type="button" onClick={() => navigate('/timetable/substitutes')} className="text-[12px] font-semibold text-[#D9822B] hover:underline cursor-pointer shrink-0">
                 Manage →
               </button>
             </div>
-            <div className="max-h-[420px] overflow-y-auto">
-              <SubstitutionPlan date={today} />
-            </div>
+            {/* No inner scroll box — a scroller nested inside the page scroller trapped
+                touch scrolling and made the list vanish on phones. */}
+            <SubstitutionPlan date={today} />
           </div>
         )}
 
@@ -288,6 +288,18 @@ export const PrincipalWorkspace = () => {
             ))}
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={() => navigate('/principal/teacher-feedback')}
+          className={`${card} p-5 w-full text-left flex items-center justify-between cursor-pointer hover:shadow-md transition-shadow`}
+        >
+          <span>
+            <span className="block text-[16px] font-bold text-[#1B2A4E]">Parent feedback on teachers</span>
+            <span className="block text-[12px] text-[#55607A] mt-0.5">Yearly, anonymous — see how parents rate the teachers</span>
+          </span>
+          <span className="text-[12px] font-semibold text-[#D9822B]">View →</span>
+        </button>
 
         <EmergencyHalfDayLeaveCard />
       </div>

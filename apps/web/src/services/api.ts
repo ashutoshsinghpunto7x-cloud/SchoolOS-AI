@@ -148,7 +148,19 @@ const performRefresh = async (): Promise<string> => {
   } catch (err) {
     pendingRequests.forEach(({ reject }) => reject(err));
     pendingRequests = [];
-    clearAuthAndRedirect();
+    // Only end the session when the server definitively refuses the refresh
+    // token (401/403) or this tab has no session. A network blip, a cold-start
+    // timeout or a 5xx must NOT sign the user out — they stay logged in and
+    // the next request / proactive refresh simply retries.
+    const status = err instanceof AxiosError ? err.response?.status : undefined;
+    const definitive = status === 401 || status === 403 || !sessionStorage.getItem('sessionId');
+    if (definitive) {
+      clearAuthAndRedirect();
+    } else {
+      // Retry soon without waiting for the next failing request.
+      if (refreshTimeoutId) clearTimeout(refreshTimeoutId);
+      refreshTimeoutId = setTimeout(() => { performRefresh().catch(() => {}); }, 30_000);
+    }
     throw err;
   } finally {
     isRefreshing = false;
