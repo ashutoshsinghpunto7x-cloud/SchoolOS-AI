@@ -12,6 +12,8 @@ import { Student } from '../../students/student.model';
 import { Attendance } from '../../attendance/attendance.model';
 import { User } from '../../users/user.model';
 import { staffAttendanceService } from '../../staff-attendance/staff-attendance.service';
+import { staffAttendanceRepository } from '../../staff-attendance/staff-attendance.repository';
+import type { StaffAttendanceStatus } from '../../staff-attendance/staff-attendance.model';
 import { notificationService } from '../../notifications/notification.service';
 import { teacherRepository } from '../../teachers/teacher.repository';
 import { attendanceRepository } from '../../attendance/attendance.repository';
@@ -153,17 +155,44 @@ async function findTeachers(ctx: AuthContext, name: string) {
     .select('fullName employeeId').limit(5).lean<{ fullName: string; employeeId: string }[]>();
 }
 
-export const markTeacherAbsentAction: ActionDefinition<MarkAbsentParams, { matches: { fullName: string; employeeId: string }[] }, { name: string }> = {
+const STAFF_STATUS_LABEL: Record<StaffAttendanceStatus, string> = {
+  present: 'present', late: 'late', half_day: 'half day', absent: 'absent',
+};
+
+interface MarkAbsentPreviewData {
+  matches: { fullName: string; employeeId: string }[];
+  /** Today's staff attendance for the one matched teacher, if already marked. */
+  existing?: { status: StaffAttendanceStatus; checkInTime?: Date } | null;
+}
+
+export const markTeacherAbsentAction: ActionDefinition<MarkAbsentParams, MarkAbsentPreviewData, { name: string }> = {
   id: 'MARK_TEACHER_ABSENT',
   description: 'Mark a teacher ABSENT for today in staff attendance — "mark Rahul sir absent today", "Mrs Gupta aaj nahi aayi, absent mark karo". (Granting / refusing LEAVE → REVIEW_LEAVE_REQUEST.)',
   requiredPermission: PERMISSIONS.ADMINISTRATION_MANAGE,
   paramsSchema: markAbsentSchema,
   paramsShapeDescription: `Fields:\n- teacherName (string): the teacher's name only, no titles.`,
-  async buildPreview(ctx, params) { return { matches: await findTeachers(ctx, params.teacherName) }; },
+  async buildPreview(ctx, params) {
+    const matches = await findTeachers(ctx, params.teacherName);
+    if (matches.length !== 1) return { matches };
+    const record = await staffAttendanceRepository.findForEmployeeOnDate(ctx.schoolId, matches[0].employeeId, staffAttendanceRepository.todayString());
+    return { matches, existing: record ? { status: record.status, checkInTime: record.checkIn?.time } : null };
+  },
   describePreview(preview, params): ActionPreview {
     const warnings: string[] = [];
     if (!preview.matches.length) warnings.push(`No teacher matching "${params.teacherName}" was found.`);
     if (preview.matches.length > 1) warnings.push(`Several teachers match: ${preview.matches.map((m) => m.fullName).join(', ')}. Use the full name.`);
+    const { existing } = preview;
+    if (preview.matches.length === 1 && existing) {
+      const name = preview.matches[0].fullName;
+      if (existing.status === 'absent') {
+        warnings.push(`${name} is already marked absent today.`);
+      } else {
+        const at = existing.checkInTime
+          ? ` (checked in at ${existing.checkInTime.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true })})`
+          : '';
+        warnings.push(`${name} is already marked ${STAFF_STATUS_LABEL[existing.status]} today${at}. Pressing Confirm changes it to absent.`);
+      }
+    }
     return {
       title: 'Mark teacher absent',
       fields: [
@@ -280,6 +309,7 @@ Fields:
 // ── 5. Send a WhatsApp broadcast to parents via n8n / WhatsApp ───────────────
 
 const parentBroadcastAudienceSchema = z.enum(['all_parents', 'class_parents', 'absent_today']).default('all_parents');
+const phones = (n: number) => `${n} parent phone${n === 1 ? '' : 's'}`;
 const PARENT_AUDIENCE_LABEL: Record<z.infer<typeof parentBroadcastAudienceSchema>, string> = {
   all_parents: 'All parents',
   class_parents: 'Parents of one class',
@@ -319,6 +349,7 @@ Fields:
     if (!params.message) warnings.push('The WhatsApp message text is empty — add what you want to say.');
     if (params.audience === 'class_parents' && !params.className) warnings.push('Specify which class.');
     if (!preview.recipients) warnings.push('No parent phone numbers were found for this audience.');
+    else warnings.push(`Pressing Confirm sends a WhatsApp message to ${phones(preview.recipients)} right away. It cannot be undone.`);
     return {
       title: 'Send WhatsApp to Parents (n8n)',
       fields: [
@@ -383,6 +414,7 @@ Fields:
     if (!params.script) warnings.push('Add the message/script the calling agent should speak.');
     if (params.audience === 'class_parents' && !params.className) warnings.push('Specify which class.');
     if (!preview.recipients) warnings.push('No parent phone numbers were found for this audience.');
+    else warnings.push(`Pressing Confirm starts automated calls to ${phones(preview.recipients)} right away. It cannot be undone.`);
     return {
       title: 'AI Voice Call to Parents (n8n)',
       fields: [

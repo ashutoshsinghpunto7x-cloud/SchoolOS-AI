@@ -48,11 +48,11 @@ export const PrincipalWorkspace = () => {
   const { user } = useAuth();
 
   const { data, isLoading, error, refetch } = usePrincipalDashboard();
-  const { data: analytics } = useAnalytics('attendance', {});
-  const { data: leaves } = usePendingLeaveRequests();
-  const { data: tests } = usePendingTestApprovals();
-  const { data: discounts } = usePendingDiscounts();
-  const { data: changeRequests } = usePendingChangeRequests();
+  const { data: analytics, isError: analyticsFailed } = useAnalytics('attendance', {});
+  const { data: leaves, isError: leavesFailed } = usePendingLeaveRequests();
+  const { data: tests, isError: testsFailed } = usePendingTestApprovals();
+  const { data: discounts, isError: discountsFailed } = usePendingDiscounts();
+  const { data: changeRequests, isError: editsFailed } = usePendingChangeRequests();
   const today = localDateString();
   const { data: uncovered } = useNeedsSubstitute(today);
 
@@ -81,11 +81,14 @@ export const PrincipalWorkspace = () => {
   const newEnquiries = data?.admissions.newThisMonth ?? 0;
   const alerts = data?.alerts ?? [];
 
+  // Until a figure arrives it is unknown, not zero: never say "nothing pending"
+  // or "not marked" while a request is still running or after it failed.
+  const waitingText = (failed: boolean) => (failed ? 'Could not load' : 'Loading…');
   const approvalRows = [
-    { label: 'Staff leave requests', count: pendingLeaves, path: '/principal/leave-approvals' },
-    { label: 'Test papers awaiting sign-off', count: pendingTests, path: '/principal/test-approvals' },
-    { label: 'Fee discount requests', count: pendingDiscounts, path: '/principal/discount-approvals' },
-    { label: 'Student record edit requests', count: pendingEdits, path: '/principal/approvals' },
+    { label: 'Staff leave requests', count: pendingLeaves, loaded: !!leaves, failed: leavesFailed, path: '/principal/leave-approvals' },
+    { label: 'Test papers awaiting sign-off', count: pendingTests, loaded: !!tests, failed: testsFailed, path: '/principal/test-approvals' },
+    { label: 'Fee discount requests', count: pendingDiscounts, loaded: !!discounts, failed: discountsFailed, path: '/principal/discount-approvals' },
+    { label: 'Student record edit requests', count: pendingEdits, loaded: !!changeRequests, failed: editsFailed, path: '/principal/approvals' },
   ];
 
   const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
@@ -96,15 +99,20 @@ export const PrincipalWorkspace = () => {
   const lowestClass = lowest[0] ? `${lowest[0].class}–${lowest[0].section}` : null;
   const followUps = data?.admissions.pendingFollowUp ?? 0;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const attendanceTip =
-    attendanceRate === null
+  const dashboardFailed = !!error;
+  const attendanceTip = !data
+    ? `Attendance|${waitingText(dashboardFailed)}`
+    : attendanceRate === null
       ? "Attendance|Attendance hasn't been marked yet today."
       : `Attendance|${attendanceRate}% present today — ${plural(absentToday ?? 0, 'student', 'students')} absent.${lowestClass ? ` Lowest is ${lowestClass}.` : ''}`;
-  const leaveTip =
-    pendingLeaves > 0
+  const leaveTip = !leaves
+    ? `Leave requests|${waitingText(leavesFailed)}`
+    : pendingLeaves > 0
       ? `Leave requests|${plural(pendingLeaves, 'request is', 'requests are')} waiting for your decision.`
       : 'Leave requests|Nothing waiting for you right now.';
-  const enquiryTip = `Admission enquiries|${plural(newEnquiries, 'new enquiry', 'new enquiries')} this month${followUps > 0 ? `, ${followUps} need a follow-up call` : ''}.`;
+  const enquiryTip = !data
+    ? `Admission enquiries|${waitingText(dashboardFailed)}`
+    : `Admission enquiries|${plural(newEnquiries, 'new enquiry', 'new enquiries')} this month${followUps > 0 ? `, ${followUps} need a follow-up call` : ''}.`;
   const QUICK_TIPS: Record<string, string> = {
     Attendance: attendanceTip,
     Leave: leaveTip,
@@ -181,10 +189,10 @@ export const PrincipalWorkspace = () => {
               {isLoading ? '…' : attendanceRate === null ? '—' : `${attendanceRate}%`}
             </div>
             <span className="text-[11px] font-semibold text-emerald-600">
-              {attendance && attendance.total > 0
-                ? `${attendance.present} present · ${attendance.absent} absent`
-                : isLoading
-                  ? ''
+              {!data
+                ? waitingText(dashboardFailed)
+                : attendance && attendance.total > 0
+                  ? `${attendance.present} present · ${attendance.absent} absent`
                   : 'Not marked yet today'}
             </span>
           </button>
@@ -192,12 +200,12 @@ export const PrincipalWorkspace = () => {
             <div className="text-[13px] text-[#55607A]">Leave requests</div>
             <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{leaves ? pendingLeaves : '…'}</div>
             <span className="text-[11px] font-semibold text-amber-600">
-              {pendingLeaves > 0 ? `${pendingLeaves} awaiting your decision` : 'Nothing pending'}
+              {!leaves ? waitingText(leavesFailed) : pendingLeaves > 0 ? `${pendingLeaves} awaiting your decision` : 'Nothing pending'}
             </span>
           </button>
           <button type="button" onClick={() => navigate('/enquiries')} data-buddy-tip={enquiryTip} className={`${card} p-5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
             <div className="text-[13px] text-[#55607A]">New enquiries this month</div>
-            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{isLoading ? '…' : newEnquiries}</div>
+            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{isLoading ? '…' : data ? newEnquiries : '—'}</div>
             <span className="text-[11px] font-semibold text-[#254A9A]">
               {data ? `${data.admissions.pendingFollowUp} need follow-up` : ''}
             </span>
@@ -228,7 +236,9 @@ export const PrincipalWorkspace = () => {
                 View insights →
               </button>
             </div>
-            {lowest.length === 0 ? (
+            {!analytics ? (
+              <p className="text-sm text-[#55607A] py-4">{waitingText(analyticsFailed)}</p>
+            ) : lowest.length === 0 ? (
               <p className="text-sm text-[#55607A] py-4">No attendance has been marked yet today.</p>
             ) : (
               lowest.map((row) => (
@@ -259,13 +269,13 @@ export const PrincipalWorkspace = () => {
                 key={r.label}
                 type="button"
                 onClick={() => navigate(r.path)}
-                data-buddy-tip={`${r.label}|${r.count > 0 ? `${r.count} waiting for you — click to review.` : 'Nothing waiting here.'}`}
+                data-buddy-tip={`${r.label}|${!r.loaded ? waitingText(r.failed) : r.count > 0 ? `${r.count} waiting for you — click to review.` : 'Nothing waiting here.'}`}
                 data-buddy-kind="row"
                 className="w-full flex items-center justify-between py-2.5 border-b last:border-b-0 border-[#E8E2D6]/60 text-left cursor-pointer hover:bg-[#FBF8F3] rounded-lg px-1"
               >
                 <span className="text-[14px] text-[#1B2A4E]">{r.label}</span>
                 <span className={`min-w-6 h-6 px-2 rounded-full text-[12px] font-bold flex items-center justify-center ${r.count > 0 ? 'bg-[#D9822B] text-white' : 'bg-[#F3EEE3] text-[#55607A]'}`}>
-                  {r.count}
+                  {r.loaded ? r.count : r.failed ? '—' : '…'}
                 </span>
               </button>
             ))}
