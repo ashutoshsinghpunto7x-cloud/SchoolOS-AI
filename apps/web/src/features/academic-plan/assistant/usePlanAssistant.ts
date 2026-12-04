@@ -133,6 +133,14 @@ export function usePlanAssistant() {
     setBusy(false);
   }, []);
 
+  /** Forgets the planner conversation, including a change still waiting for a yes. */
+  const reset = useCallback(() => {
+    stop();
+    historyRef.current = [];
+    pendingRef.current = null;
+    setStatuses({});
+  }, [stop]);
+
   /** Resolves to null when the message is not about the planner (or was stopped), so the caller handles it as usual. */
   const handle = useCallback(async (message: string): Promise<PlanReply | null> => {
     if (!targetKey) return null;
@@ -188,7 +196,7 @@ export function usePlanAssistant() {
     }
   }, [targetKey, apply, cancel, setStatus]);
 
-  return { active: !!targetKey, busy, handle, stop, statuses, apply, cancel };
+  return { active: !!targetKey, busy, handle, stop, reset, statuses, apply, cancel };
 }
 
 /** What to read aloud for a reply. */

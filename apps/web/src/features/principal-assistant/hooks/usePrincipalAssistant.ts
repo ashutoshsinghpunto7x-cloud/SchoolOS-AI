@@ -32,6 +32,9 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const editSeq = useRef<Record<string, number>>({});
+  /** A "New chat" still reaching the server; the next question waits for it. */
+  const resetRef = useRef<Promise<void>>(Promise.resolve());
+  const [resetError, setResetError] = useState<Error | null>(null);
 
   /** Opens the screen this action touches (if not already there) and plays the fill-in demo on it. */
   const openScreenAndPoint = useCallback((actionId: string, title: string, fields: PreviewField[]) => {
@@ -43,8 +46,10 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   }, [navigate]);
 
   const mutation = useMutation({
-    mutationFn: (vars: { message: string; history: ChatHistoryTurn[]; signal: AbortSignal }) =>
-      principalAssistantApi.sendMessage(vars.message, vars.history, vars.signal),
+    mutationFn: async (vars: { message: string; history: ChatHistoryTurn[]; signal: AbortSignal }) => {
+      await resetRef.current;
+      return principalAssistantApi.sendMessage(vars.message, vars.history, vars.signal);
+    },
   });
 
   /** Cancels the in-flight question; its answer is discarded even if it already left the server. */
@@ -65,6 +70,19 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
     },
     [onAssistantText]
   );
+
+  const { reset: resetPlan } = plan;
+
+  /** Starts over: clears the chat on screen and what the server remembers about it. */
+  const newChat = useCallback(() => {
+    stop();
+    resetPlan();
+    setMessages([]);
+    setResetError(null);
+    editSeq.current = {};
+    playAssistantDemo({ kind: 'cancel' });
+    resetRef.current = principalAssistantApi.resetConversation().catch((err: Error) => setResetError(err));
+  }, [stop, resetPlan]);
 
   const sendMessage = useCallback(
     async (text: string, opts?: { replaceId?: string }) => {
@@ -253,7 +271,9 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
     onCancel,
     isLoading: mutation.isPending || planBusy,
     stop,
-    error: mutation.error,
+    newChat,
+    isExecuting: messages.some((m) => m.type === 'action_preview' && m.status === 'executing'),
+    error: mutation.error ?? resetError,
     planActive,
     planControls: { statuses: plan.statuses, apply: plan.apply, cancel: plan.cancel },
     addPlanReply,

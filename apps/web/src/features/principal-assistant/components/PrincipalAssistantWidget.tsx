@@ -1,6 +1,6 @@
 import { AssistantCursorOverlay } from './AssistantCursorOverlay';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowUp, X, Mic, Square, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUp, X, Mic, Square, MessageSquarePlus, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { extractErrorMessage } from '@/services/api';
 import { usePrincipalAssistant } from '../hooks/usePrincipalAssistant';
@@ -75,7 +75,7 @@ export const PrincipalAssistantWidget = () => {
 
   const {
     messages, sendMessage, regenerate, onEditField, onApprove, onCancel, isLoading, stop, error,
-    planActive, planControls, addPlanReply,
+    planActive, planControls, addPlanReply, newChat, isExecuting,
   } = usePrincipalAssistant({ onAssistantText });
 
   const [loadingPhase, setLoadingPhase] = useState<'Thinking…' | 'Getting there…'>('Thinking…');
@@ -159,6 +159,13 @@ export const PrincipalAssistantWidget = () => {
     writeStored(STORAGE_LANG, next);
   };
   const onMic = () => (voice.listening ? voice.stopListening() : voice.startListening());
+  const onNewChat = () => {
+    voice.stopListening();
+    voice.cancelSpeech();
+    voiceSentRef.current = false;
+    setInput('');
+    newChat();
+  };
 
   const headerBtn =
     'h-7 min-w-7 px-2 rounded-full text-[#55607A] hover:text-[#1B2A4E] hover:bg-[#F5F1E8] flex items-center justify-center cursor-pointer text-[11px] font-semibold transition-colors';
@@ -210,6 +217,17 @@ export const PrincipalAssistantWidget = () => {
                   {speakReplies ? <Volume2 className="w-3.5 h-3.5 text-[#1B2A4E]" /> : <VolumeX className="w-3.5 h-3.5" />}
                 </button>
               )}
+              {/* Always shown: the server can still remember a topic after the screen was reloaded. */}
+              <button
+                type="button"
+                onClick={onNewChat}
+                disabled={isLoading || isExecuting}
+                className={cn(headerBtn, 'disabled:opacity-40 disabled:cursor-default')}
+                aria-label="New chat"
+                title="New chat"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

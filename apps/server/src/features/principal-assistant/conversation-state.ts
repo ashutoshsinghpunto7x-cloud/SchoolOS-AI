@@ -95,12 +95,56 @@ const NAV_BY_MODULE: Partial<Record<AssistantModule, string>> = {
   exams: 'open exams',
 };
 
+// ── Is this a follow-up at all? ──────────────────────────────────────────────
+// A message may use earlier turns only when it visibly leans on one. Without this
+// gate a complete question ("Behaviour summary") silently picked up the class or
+// teacher asked about earlier, and the answer looked right while being narrower.
+
+/** "and …", "only …", "for 7B", "aur …" — a sentence that continues the previous one. */
+const CONTINUATION = /^(?:(?:ok(?:ay)?|so)[\s,]+)?(?:and|also|or|then|only|just|what\s+about|how\s+about|for|in|of|from|with|without|vs|versus|compared|aur|phir|sirf|और|फिर|सिर्फ)(?=\s|[?.!,]|$)|\bbhi\b|भी(?=\s|[?.!,]|$)/i;
+/** Points back at something already said. */
+const BACK_REFERENCE = /\b(?:it|those|these|ones|same|of\s+them|(?:that|this)\s+(?:class|student|teacher|section|one|exam))\b/i;
+/** "Which teachers … their plan": the pronoun refers inside the sentence, not to an earlier turn. */
+const OWN_ANTECEDENT = /\b(?:teachers|students|parents|staff|children|classes|everyone|anyone|who|which)\b.*\b(?:their|them|they)\b/i;
+/** Questions too short to say what they are about: "who failed?", "names please". */
+const BARE_ASK = /^(?:who|whom|which|list|names?|why|when|kaun|kitne|kitni|kyun?|कौन|कितने|कितनी|क्यों)(?=\s|[?.!,]|$)/i;
+const BARE_COUNT = /^how\s+(?:many|much)\b/i;
+const NAMES_A_SUBJECT = /\b(?:students?|teachers?|staff|parents?|class(?:es)?|exams?|fees?|vehicles?|buses|visitors?|enquir\w*|leaves?|interviews?|tests?|events?|bachch\w*|bache)\b/i;
+const CLASS_TOKEN = /^(?:class|sec|section|\d{1,2}(?:st|nd|rd|th)?[a-z]?|[a-z]|nursery|lkg|ukg|prep|kg)$/i;
+const ASKED_US_BACK = /\?\s*$|\bplease\s+(?:specify|tell|name|choose)\b|\bwhich\s+one\b|\bdo\s+you\s+mean\b/i;
+/** Openings and report names that make a short message a new request rather than an answer. */
+const NEW_REQUEST = /^(?:any|who|what|which|how|is|are|do|does|show|give|list|open|send|mark|assign|approve|reject|create|schedule)\b|\b(?:summary|progress|status|trend|forms?|pending|briefing|overview|today)\b/i;
+
+const wordsOf = (message: string): string[] => message.replace(/[?.!,]/g, ' ').split(/\s+/).filter(Boolean);
+
+/** A short reply to a question the assistant has just asked ("Unit Test 1"). */
+function answersOurQuestion(message: string, state: ConversationState): boolean {
+  return !!state.lastAssistantReply && ASKED_US_BACK.test(state.lastAssistantReply)
+    && wordsOf(message).length <= 4 && !message.endsWith('?') && !NEW_REQUEST.test(message);
+}
+
+function leansOnEarlierTurn(message: string): boolean {
+  const words = wordsOf(message);
+  if (words.length <= 1) return true;
+  if (CONTINUATION.test(message) || BACK_REFERENCE.test(message)) return true;
+  if (PRONOUN.test(message) && !OWN_ANTECEDENT.test(message)) return true;
+  if (IN_DAYS.test(message) || OPEN_IT.test(message)) return true;
+  if (DETAIL.test(message) && words.length <= 8 && !detectModule(message)) return true;
+  if (!NAMES_A_SUBJECT.test(message)
+    && ((BARE_ASK.test(message) && words.length <= 3) || (BARE_COUNT.test(message) && words.length <= 4))) return true;
+  // Only a class, a period or a topic word: "6 A", "last month", "fees?". Naming both a class
+  // and a topic ("results of class 7") is already a complete request.
+  const rest = stripPeriodWords(message);
+  const namesClassAndTopic = rest.some((w) => /^(?:\d|nursery|lkg|ukg|prep|kg$)/i.test(w)) && !!detectModule(message);
+  return !namesClassAndTopic && rest.every((w) => CLASS_TOKEN.test(w) || !!detectModule(w));
+}
+
 export interface FollowUpResolution {
   /** The message to route/answer — standalone when carry-over happened, otherwise the original text. */
   message: string;
   /** Which state fields were carried into the message (for logging and tests). */
   carried: string[];
-  /** The user moved to a different subject, so old entities/filters were dropped. */
+  /** The message stands on its own or moved to a different subject, so nothing earlier applies to it. */
   topicChanged: boolean;
   /** True when plain code produced `message`; false means the caller may still try an LLM rewrite. */
   deterministic: boolean;
@@ -131,12 +175,15 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
   const unchanged = (topicChanged = false): FollowUpResolution => ({ message, carried: [], topicChanged, deterministic: false });
   const words = message.split(/\s+/).filter(Boolean);
 
+  const answering = answersOurQuestion(message, state);
+  if (!answering && !leansOnEarlierTurn(message)) return unchanged(true);
+
   if (!state.module && !state.student && !state.className && !state.teacher) return unchanged();
 
   const newModule = detectModule(message);
   const hasPronoun = PRONOUN.test(message);
   const range = parseDateRange(message, today);
-  const topicChanged = !!newModule && !!state.module && newModule !== state.module && !hasPronoun;
+  const topicChanged = !answering && !!newModule && !!state.module && newModule !== state.module && !hasPronoun;
   if (topicChanged) return unchanged(true);
 
   const subject = subjectPhrase(state);

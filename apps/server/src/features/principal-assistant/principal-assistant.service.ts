@@ -299,7 +299,7 @@ export const principalAssistantService = {
     if (!preWriteDeterministic && !resolution.deterministic && !resolution.topicChanged && openaiProvider.isAvailable()) {
       message = await rewriteFollowUpWithLlm(message, history, state, ctx);
     }
-    // A topic switch drops the old entities, so the new question can't inherit a stale student or class.
+    // A standalone question or topic switch drops the old entities, so it can't inherit a stale student or class.
     const stateForTurn: ConversationState = resolution.topicChanged
       ? { ...state, student: null, teacher: null, className: null, section: null, dateRange: null }
       : state;
@@ -373,7 +373,8 @@ export const principalAssistantService = {
             // Only intents this role may use are even offered to the router.
             intents: allIntents.filter((i) => isIntentAllowed(i.id, ctx.role)).map((i) => ({ id: i.id, description: i.description })),
           },
-          describeState(stateForTurn) || undefined,
+          // A standalone question is routed without a hint from the previous one.
+          resolution.topicChanged ? undefined : describeState(stateForTurn) || undefined,
         );
     } catch (err) {
       logger.error('[PrincipalAssistant] Routing call failed', { schoolId: ctx.schoolId, err: (err as Error).message });

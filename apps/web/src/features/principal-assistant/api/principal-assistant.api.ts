@@ -49,6 +49,15 @@ export const principalAssistantApi = {
     }
   },
 
+  /** Makes the server forget the student / class / teacher it was keeping for follow-ups. */
+  async resetConversation(): Promise<void> {
+    try {
+      await apiClient.post('/principal-assistant/reset');
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
+    }
+  },
+
   /** Downloads an assistant answer as a PDF or Excel file. */
   async exportAnswer(title: string, text: string, format: 'pdf' | 'xlsx'): Promise<void> {
     try {
