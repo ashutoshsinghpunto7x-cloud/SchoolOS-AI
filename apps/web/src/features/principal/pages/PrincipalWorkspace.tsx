@@ -48,12 +48,13 @@ export const PrincipalWorkspace = () => {
   const { user } = useAuth();
 
   const { data, isLoading, error, refetch } = usePrincipalDashboard();
-  const { data: analytics, isError: analyticsFailed } = useAnalytics('attendance', {});
+  const today = localDateString();
+  // Without a date range the report covers the last 30 days, not today.
+  const { data: analytics, isError: analyticsFailed } = useAnalytics('attendance', { dateFrom: today, dateTo: today });
   const { data: leaves, isError: leavesFailed } = usePendingLeaveRequests();
   const { data: tests, isError: testsFailed } = usePendingTestApprovals();
   const { data: discounts, isError: discountsFailed } = usePendingDiscounts();
   const { data: changeRequests, isError: editsFailed } = usePendingChangeRequests();
-  const today = localDateString();
   const { data: uncovered } = useNeedsSubstitute(today);
 
   const lowest = useMemo(() => {
