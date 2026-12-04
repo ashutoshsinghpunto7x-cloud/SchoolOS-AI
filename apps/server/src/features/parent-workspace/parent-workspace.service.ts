@@ -112,13 +112,20 @@ async function findParentEvents(schoolId: string, limit: number, days: number): 
   return events.filter(isParentFacing).slice(0, limit);
 }
 
+// The server runs on UTC; school days and period times are India time.
+const IST = 'Asia/Kolkata';
+const istDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: IST });
+
+/** Weekday (1=Mon..7=Sun, as timetables store it) and HH:mm right now in India. */
+function istClock(): { dayOfWeek: number; hhmm: string } {
+  const shifted = new Date(Date.now() + 330 * 60_000);
+  return { dayOfWeek: shifted.getUTCDay() || 7, hhmm: shifted.toISOString().slice(11, 16) };
+}
+
 function formatEventWhen(event: ISchoolEvent): string {
-  const now = new Date();
   const start = new Date(event.startDate);
-  const isToday = start.toDateString() === now.toDateString();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const isTomorrow = start.toDateString() === tomorrow.toDateString();
+  const isToday = istDate(start) === istDate(new Date());
+  const isTomorrow = istDate(start) === istDate(new Date(Date.now() + 86_400_000));
 
   const datePart = isToday ? 'Today' : isTomorrow ? 'Tomorrow' : start.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
   return event.startTime ? `${datePart} · ${event.startTime}` : datePart;
@@ -286,8 +293,8 @@ export const parentWorkspaceService = {
       };
     }
 
-    const today = new Date().toISOString().split('T')[0];
-    const yearStart = `${new Date().getFullYear()}-01-01`;
+    const today = attendanceRepository.todayString();
+    const yearStart = `${today.slice(0, 4)}-01-01`;
 
     const children: ChildSummary[] = await Promise.all(
       studentDocs.map(async (student) => {
@@ -321,7 +328,7 @@ export const parentWorkspaceService = {
           if (todayAttendance.status === 'present' || todayAttendance.status === 'late' || todayAttendance.status === 'half_day') {
             status = 'present';
             checkedInAt = todayAttendance.markedAt
-              ? new Date(todayAttendance.markedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+              ? new Date(todayAttendance.markedAt).toLocaleTimeString('en-US', { timeZone: IST, hour: 'numeric', minute: '2-digit' })
               : undefined;
           } else if (todayAttendance.status === 'leave_approved') {
             status = 'holiday';
@@ -354,9 +361,8 @@ export const parentWorkspaceService = {
       periodSlotRepository.findAll(ctx.schoolId),
     ]);
 
-    const dayOfWeek = new Date().getDay() === 0 ? 7 : new Date().getDay(); // 1=Mon..7=Sun, matches seed data's 1..6 range
+    const { dayOfWeek, hhmm: nowHHMM } = istClock();
     const slotById = new Map(periodSlots.map((s) => [s._id.toString(), s]));
-    const nowHHMM = new Date().toTimeString().slice(0, 5);
 
     const schedule: ScheduleEntry[] = (timetable?.entries ?? [])
       .filter((e) => e.dayOfWeek === dayOfWeek)
@@ -652,8 +658,7 @@ export const parentWorkspaceService = {
   async getAttendance(ctx: AuthContext, childId: string, month?: string): Promise<AttendanceBundle> {
     const student = await this.getOwnedStudent(ctx, childId);
 
-    const now = new Date();
-    const targetMonth = month && /^\d{4}-\d{2}$/.test(month) ? month : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const targetMonth = month && /^\d{4}-\d{2}$/.test(month) ? month : attendanceRepository.todayString().slice(0, 7);
     const [y, m] = targetMonth.split('-').map(Number);
     const monthStart = `${targetMonth}-01`;
     const lastDay = new Date(y, m, 0).getDate();

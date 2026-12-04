@@ -4,6 +4,7 @@ import { Timetable } from '../timetable/timetable.model';
 import { SchoolEvent } from '../events/event.model';
 import { FeeRecord } from '../fees/fee.model';
 import { Attendance } from '../attendance/attendance.model';
+import { attendanceRepository } from '../attendance/attendance.repository';
 import { SavedReport, ISavedReport } from './reports.model';
 import type {
   ReportFilters,
@@ -82,11 +83,9 @@ export async function getAttendanceAnalytics(
   schoolId: string,
   filters: ReportFilters,
 ): Promise<AttendanceAnalytics> {
-  const today = new Date().toISOString().split('T')[0];
-  const dateFrom = filters.dateFrom ?? (() => {
-    const d = new Date(); d.setDate(d.getDate() - 29); return d.toISOString().split('T')[0];
-  })();
-  const dateTo = filters.dateTo ?? today;
+  // Attendance is dated by the India calendar day, so the default window is too.
+  const dateFrom = filters.dateFrom ?? attendanceRepository.daysAgoString(29);
+  const dateTo = filters.dateTo ?? attendanceRepository.todayString();
 
   const matchBase: Record<string, unknown> = {
     schoolId,
