@@ -11,6 +11,7 @@ import {
 } from './communication.validation';
 import { Student, IStudent } from '../students/student.model';
 import { Attendance } from '../attendance/attendance.model';
+import { attendanceRepository } from '../attendance/attendance.repository';
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { ICommunication } from './communication.model';
 import { env } from '../../config/env';
@@ -345,7 +346,9 @@ export const communicationService = {
       filter.class = className.trim();
       if (section?.trim()) filter.section = section.trim().toUpperCase();
     } else if (audience === 'absent_today') {
-      const today = new Date().toISOString().slice(0, 10);
+      // Attendance is dated by the India calendar day; a UTC date is still
+      // "yesterday" until 05:30 IST and would reach the wrong parents.
+      const today = attendanceRepository.todayString();
       const absentRows = await Attendance.find({ schoolId, date: today, status: 'absent', isDeleted: false })
         .select('studentId')
         .lean<{ studentId: string }[]>();
