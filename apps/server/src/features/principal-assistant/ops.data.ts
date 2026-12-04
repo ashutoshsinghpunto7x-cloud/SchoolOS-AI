@@ -1,5 +1,5 @@
+import { planTeacherNames } from './plan-teacher-names';
 import { AcademicPlan } from '../academic-plan/academic-plan.model';
-import { Teacher } from '../teachers/teacher.model';
 import { Exam } from '../exams/exam.model';
 import { Marks } from '../marks/marks.model';
 import { MockTest } from '../mock-tests/mock-test.model';
@@ -33,9 +33,7 @@ async function getSyllabusProgress(ctx: AuthContext, message = '') {
     .select('teacherId class section subject days.date days.blockType days.status days.chapterName')
     .lean<{ teacherId: string; class: string; section?: string; subject: string;
       days: { date: Date; blockType: string; status: string; chapterName?: string }[] }[]>();
-  const teachers = await Teacher.find({ _id: { $in: [...new Set(plans.map((x) => x.teacherId))] }, schoolId: ctx.schoolId })
-    .select('fullName').lean<{ _id: unknown; fullName: string }[]>();
-  const tName = new Map(teachers.map((t) => [String(t._id), t.fullName]));
+  const tName = await planTeacherNames(ctx.schoolId, plans.map((x) => x.teacherId));
   const teacherFilter = p.teacherName?.toLowerCase();
   const now = startOfToday();
 

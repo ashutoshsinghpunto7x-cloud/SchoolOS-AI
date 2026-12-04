@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { CalendarCheck, Trash2, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useSyllabusDeadlines, useSetSyllabusDeadline, useRemoveSyllabusDeadline } from '../hooks/useAcademicPlan';
 import type { ReflowResult } from '../api/academic-plan.api';
+import { localDateString } from '@/lib/date';
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
+const todayKey = () => localDateString();
 const prettyDate = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 interface Props {

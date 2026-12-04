@@ -109,7 +109,7 @@ export const createEventAction: ActionDefinition<EventParams, Record<string, nev
   paramsSchema: eventSchema,
   paramsShapeDescription: `
 Fields:
-- title (string): short event name, e.g. "Diwali Holiday", "Parent Teacher Meeting".
+- title (string): short event name, e.g. "Diwali Holiday". Always give one when the type is clear (a PTM is "Parent Teacher Meeting").
 - eventType ("holiday" | "ptm" | "examination" | "school_event" | "general"): best fit.
 - date (string, YYYY-MM-DD): the (first) day. Resolve relative dates against today.
 - endDate (string, YYYY-MM-DD, optional): last day only for multi-day events.

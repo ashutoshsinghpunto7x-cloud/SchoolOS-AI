@@ -8,12 +8,13 @@ import { SendDefaultersModal } from '../components/SendDefaultersModal';
 import { GenerateDefaultersListModal } from '../components/GenerateDefaultersListModal';
 import type { FeeRecord, ClassDefaulterGroup } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
 
 function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  return localDateString();
 }
 
 // Every fee record returned is already dueDate <= selectedDate (server-side

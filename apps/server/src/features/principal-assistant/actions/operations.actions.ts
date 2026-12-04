@@ -45,11 +45,14 @@ async function resolveSubstitute(ctx: AuthContext, p: SubstituteParams) {
       : Promise.resolve([] as { _id: unknown; fullName: string }[]),
   ]);
   const slotName = new Map(slots.map((s) => [String(s._id), s]));
+  const teaching = slots.filter((s) => !s.isBreak).sort((a, b) => a.orderIndex - b.orderIndex);
+  const wanted = teaching.find((s) => new RegExp(`^period\\s*${p.period}$`, 'i').test(s.name.trim())) ?? teaching[p.period - 1];
+  const wantedSlotId = wanted ? String(wanted._id) : '';
   const classes = p.className ? new Set(classNameVariants(p.className).map((c) => c.toLowerCase())) : null;
   const periods = needed.filter((n) => {
     if (classes && !classes.has(n.class.toLowerCase())) return false;
     if (p.section && n.section.toUpperCase() !== p.section.toUpperCase()) return false;
-    if (p.period && slotName.get(n.slotId)?.orderIndex !== p.period) return false;
+    if (p.period && n.slotId !== wantedSlotId) return false;
     return true;
   });
   return { periods, teachers, slotName };

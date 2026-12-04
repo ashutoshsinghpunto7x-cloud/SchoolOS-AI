@@ -24,6 +24,7 @@ import {
   WANTS_SAVE,
 } from '@/features/accountant-workspace/assistant/parseFeeCommand';
 import { feeAssistBus } from '@/features/accountant-workspace/assistant/feeAssistBus';
+import { localDateString } from '@/lib/date';
 
 const BUDDY_CONFIG = companionConfigFor('accountant')!;
 const STORAGE_LANG = 'accountantAssistant.voiceLang';
@@ -208,7 +209,7 @@ export const AccountantAssistantWidget = () => {
         title: purpose ? `${purpose} — ${payee}` : `Payment to ${payee}`,
         category: guessCategory(purpose),
         amount: draft.amount,
-        date: new Date().toISOString().slice(0, 10),
+        date: localDateString(),
         paymentMode: toPaymentMode(draft.mode),
         notes: `Payee: ${payee} · Created by voice assistant`,
       });

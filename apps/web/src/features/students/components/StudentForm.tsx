@@ -8,6 +8,7 @@ import { FormSection } from './FormSection';
 import { TagEditor } from './TagEditor';
 import { useStudentsPaginated } from '../hooks/useStudents';
 import type { Student } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 // ── Zod schema ────────────────────────────────────────────────────────────────
 
@@ -285,7 +286,7 @@ export const StudentForm = ({
               {...register('dateOfBirth')}
               type="date"
               className={inputClass(!!errors.dateOfBirth)}
-              max={new Date().toISOString().split('T')[0]}
+              max={localDateString()}
             />
           </Field>
 

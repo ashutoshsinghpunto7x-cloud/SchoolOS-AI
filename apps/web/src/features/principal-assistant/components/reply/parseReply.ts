@@ -30,7 +30,8 @@ export interface ParsedReply {
 const BULLET = /^\s*(?:[-•*●▪]|\d{1,2}[.)])\s+(.+)$/;
 const ALL_CAPS_HEADING = /^[A-Z][A-Z0-9 &/'’-]{2,}:?$/;
 /** "Name (meta) — value", "Name: value", "Name - value". Name stays short so full sentences never match. */
-const ROW = /^(.{1,70}?)\s*(?:\(([^)]{1,40})\))?\s*(?:[:—–]|\s-\s)\s*(.+)$/;
+// A colon between two digits is a clock time ("8:52 am"), not a label separator.
+const ROW = /^(.{1,70}?)\s*(?:\(([^)]{1,40})\))?\s*(?:(?<!\d):|:(?!\d)|[—–]|\s-\s)\s*(.+)$/;
 
 const ATTENDANCE_WORDS = /attendance|absent|present|late\b|hazir|haazir|उपस्थित|अनुपस्थित|गैरहाज़िर|गैरहाजिर/i;
 const FEE_WORDS = /\bfees?\b|defaulter|dues?\b|pending amount|collection|collected|₹|फीस|बकाया/i;

@@ -86,7 +86,7 @@ export function ReportCardPreviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F0F1F5] dark:bg-transparent">
+    <div data-no-translate className="min-h-screen bg-[#F0F1F5] dark:bg-transparent">
       {printing && (
         <style>{`
           @page { size: A4 portrait; margin: 0; }

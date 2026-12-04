@@ -19,6 +19,7 @@ import { ExportMenu, exportToCSV } from '../components/ExportMenu';
 import { MiniBar, MiniBarList } from '../components/MiniBar';
 import { TrendSparkline } from '../components/TrendSparkline';
 import { ReportDataTable } from '../components/ReportDataTable';
+import { localDateString } from '@/lib/date';
 
 const CATEGORY_LABELS: Record<ReportCategory, string> = {
   students: 'Students',
@@ -304,7 +305,7 @@ export const ReportBuilderPage = () => {
   const handleExportCSV = () => {
     if (!data) return;
     const rows = flattenForCSV(data);
-    exportToCSV(rows, `${category}-report-${new Date().toISOString().slice(0, 10)}`);
+    exportToCSV(rows, `${category}-report-${localDateString()}`);
   };
 
   const renderData = () => {

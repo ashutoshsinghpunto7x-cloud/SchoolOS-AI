@@ -4,6 +4,7 @@ import { ArrowLeft, Camera, CheckCircle2, Loader2, AlertCircle, Upload, ChevronD
 import { useCreateStudent, useQuickImportStudents, useUploadStudentPhoto } from '@/features/students/hooks/useStudents';
 import { useTeacherWorkspace } from '../hooks/useTeacherWorkspace';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -14,7 +15,7 @@ const inputCls =
 
 const labelCls = 'block text-sm font-medium text-gray-700 mb-1.5';
 
-const todayStr = new Date().toISOString().slice(0, 10);
+const todayStr = localDateString();
 const minDobStr = `${new Date().getFullYear() - 100}-01-01`;
 const isValidIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 

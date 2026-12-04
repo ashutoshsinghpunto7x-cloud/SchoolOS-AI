@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { X, IndianRupee, AlertCircle } from 'lucide-react';
 import type { FeeRecord, PaymentMode, RecordPaymentPayload } from '@schoolos/types';
 import { useRecordPayment } from '../hooks/useFees';
+import { localDateString } from '@/lib/date';
 
 interface Props {
   fee: FeeRecord;
@@ -25,7 +26,7 @@ const PAYMENT_MODES: { value: PaymentMode; label: string }[] = [
 const fmt = (amount: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
 
-const todayStr = () => new Date().toISOString().split('T')[0];
+const todayStr = () => localDateString();
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#A855F7] bg-white';
 const labelCls = 'text-xs font-semibold text-gray-500 mb-1 block';

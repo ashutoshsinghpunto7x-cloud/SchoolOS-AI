@@ -3,6 +3,8 @@ import { AuthContext } from '../../lib/auth-context';
 import { Permission } from '../../lib/permissions';
 import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { LLMCompletionOutput } from '../ai/providers/llm/llm-provider.interface';
+import { attendanceRepository } from '../attendance/attendance.repository';
+import { dateContext, dropUnstatedSection } from './action-params';
 
 // ── AI Action Engine ──────────────────────────────────────────────────────────
 // Sibling registry to intent-router.ts's read-only IntentDefinition. Actions
@@ -120,13 +122,12 @@ export async function extractActionParams<TParams>(
   message: string,
   action: ActionDefinition<TParams, unknown, unknown>,
 ): Promise<ParamExtraction<TParams>> {
-  const todayISO = new Date().toISOString().slice(0, 10);
   const systemPrompt = `
 You extract structured parameters for the "${action.id}" action from a school Principal's
 natural-language request.
 
-Today's date is ${todayISO}. Resolve relative dates ("tomorrow", "next Monday", etc.) against
-this date, never against your training data.
+${dateContext(attendanceRepository.todayString())} Resolve relative dates ("tomorrow", "next Monday",
+etc.) against these dates, never against your training data.
 
 ${action.paramsShapeDescription}
 
@@ -151,6 +152,7 @@ did not state.
   }
 
   const cleaned = stripNullish(raw);
+  dropUnstatedSection(cleaned, message);
   const parsed = action.paramsSchema.safeParse(cleaned);
   // Every action's paramsSchema must supply a default for every field, so this
   // fallback always succeeds even when extraction returns nothing usable.

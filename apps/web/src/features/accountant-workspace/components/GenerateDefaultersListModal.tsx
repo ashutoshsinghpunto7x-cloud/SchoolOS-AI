@@ -3,6 +3,7 @@ import { X, Loader2, AlertCircle, Download, FileWarning } from 'lucide-react';
 import { feesApi } from '@/features/fees/api/fees.api';
 import { useSchoolClasses } from '@/features/school-classes/hooks/useSchoolClasses';
 import type { FeeRecord } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
@@ -22,7 +23,7 @@ function exportDefaultersCSV(records: FeeRecord[], klass: string, section: strin
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `fee-defaulters-${klass}-${section}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `fee-defaulters-${klass}-${section}-${localDateString()}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Attendance, AttendanceStatus } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 interface Props {
   records: Attendance[];
@@ -103,7 +104,7 @@ export function AttendanceCalendar({ records, loading }: Props) {
 
           const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
           const status  = recordMap.get(dateStr);
-          const isToday = dateStr === today.toISOString().split('T')[0];
+          const isToday = dateStr === localDateString(today);
 
           return (
             <div

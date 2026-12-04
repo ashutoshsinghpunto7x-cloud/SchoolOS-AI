@@ -18,7 +18,7 @@ export function PersonalitySheet({ profile, student, schoolSettings }: {
   const pct = (p: number) => `${4 + p * 92}%`;
 
   return (
-    <div
+    <div data-no-translate
       className="bg-white mx-auto"
       style={{
         width: '297mm', height: '210mm', padding: '12mm 16mm', color: '#000', boxSizing: 'border-box',

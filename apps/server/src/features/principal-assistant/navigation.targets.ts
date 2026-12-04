@@ -26,6 +26,7 @@ export const NAVIGATION_TARGETS: NavigationTarget[] = [
   { id: 'NAV_ACADEMIC_PLAN', label: 'Academic Plan', path: '/principal/academic-plan', description: 'Syllabus tracker, academic plan, teacher lesson planner, chapter progress; Hindi: पाठ्यक्रम, सिलेबस योजना' },
   { id: 'NAV_SCHOOL_TIMETABLE', label: 'School Timetable', path: '/timetable/school', description: 'Master timetable of the whole school; Hindi: टाइमटेबल, समय सारणी' },
   { id: 'NAV_CLASS_TIMETABLE', label: 'Class Timetable', path: '/timetable', description: 'Class period timetable' },
+  { id: 'NAV_SCHOOL_POSTS', label: 'School News & Activities', path: '/principal/updates', description: 'School news, activities, homework posts; Hindi: समाचार, गतिविधियाँ' },
   { id: 'NAV_CALENDAR', label: 'Calendar', path: '/calendar', description: 'School calendar, events, holidays; Hindi: कैलेंडर, छुट्टियाँ' },
   { id: 'NAV_EXAMS', label: 'Exams', path: '/exams', description: 'Exams and unit tests schedule; Hindi: परीक्षा' },
   { id: 'NAV_QUESTION_BANK', label: 'Question Bank', path: '/principal/question-bank-overview', description: 'Question bank overview' },

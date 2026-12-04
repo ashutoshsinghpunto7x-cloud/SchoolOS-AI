@@ -9,6 +9,7 @@ import type { AdmissionStatus, FeeHead, FeeRecord, PaymentMode, Student } from '
 import { cn } from '@/lib/utils';
 import { feeAssistBus, flashAssistTarget } from '../assistant/feeAssistBus';
 import type { FeeCmd } from '../assistant/parseFeeCommand';
+import { localDateString } from '@/lib/date';
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
@@ -296,7 +297,7 @@ export function ProcessFeePaymentView({ student, feeRecords, lastPaymentDate, in
   const [mode, setMode] = useState<PaymentMode>('cash');
   const [refNumber, setRefNumber] = useState('');
   const [bankBranch, setBankBranch] = useState('');
-  const [receiptDate, setReceiptDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [receiptDate, setReceiptDate] = useState(() => localDateString());
   const [error, setError] = useState('');
   const [success, setSuccess] = useState<{ lineItems: ReceiptLineItem[]; total: number; paymentMode: string; receiptNumber?: string; paymentIds: string[] } | null>(null);
 

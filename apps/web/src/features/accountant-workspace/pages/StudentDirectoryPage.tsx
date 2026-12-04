@@ -4,6 +4,7 @@ import { ArrowLeft, Download, Loader2, Users, Plus, X, Check } from 'lucide-reac
 import { useSchoolClasses } from '@/features/school-classes/hooks/useSchoolClasses';
 import { useStudentsPaginated, useUpdateStudent } from '@/features/students/hooks/useStudents';
 import type { Student } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 // ── Column config — one place to add/remove fixed fields ───────────────────────
 
@@ -195,7 +196,7 @@ export function StudentDirectoryPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `students-${selectedClass}-${selectedSection}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `students-${selectedClass}-${selectedSection}-${localDateString()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

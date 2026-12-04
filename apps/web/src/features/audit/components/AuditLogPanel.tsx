@@ -1,6 +1,7 @@
 import { Loader2, X, Download, Printer, History } from 'lucide-react';
 import { useAuditLog } from '../hooks/useAudit';
 import { exportToCSV } from '@/features/reports/components/ExportMenu';
+import { localDateString } from '@/lib/date';
 
 interface AuditLogPanelProps {
   resource: string;
@@ -35,7 +36,7 @@ export function AuditLogPanel({ resource, resourceId, title, onClose }: AuditLog
         By: l.userDisplayName,
         Details: formatDetails(l.details),
       })),
-      `${resource}-history-${new Date().toISOString().slice(0, 10)}`,
+      `${resource}-history-${localDateString()}`,
     );
   }
 

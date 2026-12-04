@@ -11,7 +11,7 @@ export function LanguageTogglePill({
   onChange: (lang: Language) => void;
 }) {
   return (
-    <div className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 p-0.5">
+    <div translate="no" className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 p-0.5">
       <button
         type="button"
         onClick={() => onChange('en')}

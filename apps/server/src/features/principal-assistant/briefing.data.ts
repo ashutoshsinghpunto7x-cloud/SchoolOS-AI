@@ -1,3 +1,4 @@
+import { attendanceRepository } from '../attendance/attendance.repository';
 import { principalAssistantData } from './principal-assistant.data';
 import { staffAssistantData } from './staff.data';
 import { studentsAssistantData } from './students.data';
@@ -41,7 +42,7 @@ export async function buildMorningBriefing(ctx: AuthContext): Promise<string> {
     safe('examGaps', opsAssistantData.getExamsMissingMarks(ctx)),
   ]);
 
-  const lines: string[] = [`Daily briefing for ${new Date().toISOString().slice(0, 10)}`, ''];
+  const lines: string[] = [`Daily briefing for ${attendanceRepository.todayString()}`, ''];
 
   if (alerts.length) lines.push('NEEDS ATTENTION', ...alerts.map((a) => `- ${a.text}`), '');
   lines.push('ATTENDANCE');

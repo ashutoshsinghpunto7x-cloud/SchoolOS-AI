@@ -1,4 +1,5 @@
 import { enquiryRepository } from '../enquiries/enquiry.repository';
+import { attendanceRepository } from '../attendance/attendance.repository';
 import { AuthContext } from '../../lib/auth-context';
 
 // ── Granular data fetchers ────────────────────────────────────────────────────
@@ -8,7 +9,7 @@ import { AuthContext } from '../../lib/auth-context';
 // plain JSON these return.
 
 function todayString(): string {
-  return new Date().toISOString().split('T')[0];
+  return attendanceRepository.todayString();
 }
 
 export interface TodaysEnquiries {

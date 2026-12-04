@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { useCreateEmployee, employeeKeys } from '../hooks/useEmployees';
 import { employeeApi } from '../api/employee.api';
 import type { CreateEmployeePayload } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 const phoneRule = z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number');
 
@@ -169,7 +170,7 @@ export function AddEmployeeModal({ onClose }: AddEmployeeModalProps) {
               </select>
             </Field>
             <Field label="Date of Birth" error={errors.dateOfBirth?.message}>
-              <input {...register('dateOfBirth')} type="date" max={new Date().toISOString().split('T')[0]} className={inputCls(!!errors.dateOfBirth)} />
+              <input {...register('dateOfBirth')} type="date" max={localDateString()} className={inputCls(!!errors.dateOfBirth)} />
             </Field>
             <Field label="Phone" required error={errors.phone?.message}>
               <input {...register('phone')} type="tel" maxLength={10} placeholder="10-digit mobile number" className={inputCls(!!errors.phone)} />

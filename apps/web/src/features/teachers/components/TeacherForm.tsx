@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { FormSection } from '@/features/students/components/FormSection';
 import { TagEditor } from '@/features/students/components/TagEditor';
 import type { Teacher } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 // ── Schema ────────────────────────────────────────────────────────────────────
 
@@ -123,7 +124,7 @@ export const TeacherForm = ({
           </Field>
           <Field label="Date of Birth" error={errors.dateOfBirth?.message}>
             <input {...register('dateOfBirth')} type="date" className={inputCls(!!errors.dateOfBirth)}
-              max={new Date().toISOString().split('T')[0]} />
+              max={localDateString()} />
           </Field>
           <Field label="Employment Status" error={errors.employmentStatus?.message}>
             <select {...register('employmentStatus')} className={selectCls(!!errors.employmentStatus)}>

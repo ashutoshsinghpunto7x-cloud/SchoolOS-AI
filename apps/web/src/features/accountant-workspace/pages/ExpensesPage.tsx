@@ -9,6 +9,7 @@ import {
 } from '../hooks/useExpense';
 import type { ExpenseRecord, ExpenseCategory, PaymentMode } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -105,7 +106,7 @@ function ExpenseFormModal({ existing, onClose }: { existing?: ExpenseRecord; onC
   const [title, setTitle] = useState(existing?.title ?? '');
   const [category, setCategory] = useState<ExpenseCategory>(existing?.category ?? 'other');
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
-  const [date, setDate] = useState(existing?.date.slice(0, 10) ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(existing?.date.slice(0, 10) ?? localDateString());
   const [mode, setMode] = useState<SimpleMode>(toSimpleMode(existing?.paymentMode));
   const [notes, setNotes] = useState(parsedNotes.rest);
   const [customCategory, setCustomCategory] = useState(parsedNotes.custom ?? '');
@@ -179,7 +180,7 @@ function ExpenseFormModal({ existing, onClose }: { existing?: ExpenseRecord; onC
             </div>
             <div>
               <label className={labelCls}>Date</label>
-              <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+              <input type="date" value={date} max={localDateString()} onChange={(e) => setDate(e.target.value)} className={inputCls} />
             </div>
           </div>
           <div>

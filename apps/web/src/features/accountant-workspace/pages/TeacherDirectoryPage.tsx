@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Download, Loader2, UserRound, Plus, X, Check } from 'lucide-react';
 import { useTeachersPaginated, useUpdateTeacher } from '@/features/teachers/hooks/useTeachers';
 import type { Teacher } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 // ── Column config ────────────────────────────────────────────────────────────
 
@@ -188,7 +189,7 @@ export function TeacherDirectoryPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `teachers-${selectedDept || 'all'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `teachers-${selectedDept || 'all'}-${localDateString()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

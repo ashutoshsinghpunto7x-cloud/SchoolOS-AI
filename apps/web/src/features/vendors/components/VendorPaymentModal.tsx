@@ -3,6 +3,7 @@ import { X, IndianRupee, AlertCircle, Banknote, CreditCard } from 'lucide-react'
 import type { Vendor, VendorBill, PaymentMode, RecordVendorPaymentPayload } from '@schoolos/types';
 import { useRecordVendorPayment } from '../hooks/useVendors';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 interface Props {
   vendor: Vendor;
@@ -16,7 +17,7 @@ interface Props {
 const fmt = (amount: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
 
-const todayStr = () => new Date().toISOString().split('T')[0];
+const todayStr = () => localDateString();
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20 focus:border-[#1B2A4E] bg-white';
 const labelCls = 'text-xs font-semibold text-gray-500 mb-1 block';

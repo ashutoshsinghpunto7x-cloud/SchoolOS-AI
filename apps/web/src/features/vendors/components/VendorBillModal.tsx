@@ -3,6 +3,7 @@ import { X, Loader2, AlertCircle, Package, Wrench, Zap, Briefcase, MoreHorizonta
 import { useRecordVendorBill } from '../hooks/useVendors';
 import type { Vendor, VendorBill, VendorCategory } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 const inputCls = 'w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20 focus:border-[#1B2A4E]';
 const labelCls = 'block text-xs font-semibold text-gray-600 mb-1';
@@ -28,7 +29,7 @@ export function VendorBillModal({ vendor, onClose, onSuccess }: Props) {
   const [category, setCategory] = useState<VendorCategory>(vendor.category);
   const [amount, setAmount] = useState('');
   const [billNumber, setBillNumber] = useState('');
-  const [billDate, setBillDate] = useState(new Date().toISOString().slice(0, 10));
+  const [billDate, setBillDate] = useState(localDateString());
   const [dueDate, setDueDate] = useState('');
   const [localErr, setLocalErr] = useState('');
 
@@ -99,7 +100,7 @@ export function VendorBillModal({ vendor, onClose, onSuccess }: Props) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Bill Date</label>
-              <input type="date" value={billDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setBillDate(e.target.value)} className={inputCls} />
+              <input type="date" value={billDate} max={localDateString()} onChange={(e) => setBillDate(e.target.value)} className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Due Date</label>

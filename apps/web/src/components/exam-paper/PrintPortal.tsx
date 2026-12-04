@@ -24,7 +24,7 @@ export function PrintPortal({ onDone, children }: { onDone: () => void; children
   }, []);
 
   return createPortal(
-    <div id={ROOT_ID} ref={rootRef}>
+    <div data-no-translate id={ROOT_ID} ref={rootRef}>
       <style>{`
         #${ROOT_ID} { display: none; }
         @media print {

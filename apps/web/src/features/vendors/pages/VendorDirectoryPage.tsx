@@ -5,6 +5,7 @@ import { useVendorList } from '../hooks/useVendors';
 import { VendorFormModal } from '../components/VendorFormModal';
 import type { VendorCategory, VendorStatus } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 const CATEGORIES: { value: 'all' | VendorCategory; label: string }[] = [
   { value: 'all',         label: 'All' },
@@ -38,7 +39,7 @@ export function VendorDirectoryPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `vendors-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `vendors-${localDateString()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

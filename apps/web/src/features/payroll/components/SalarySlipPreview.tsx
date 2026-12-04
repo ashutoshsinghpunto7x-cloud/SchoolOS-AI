@@ -37,7 +37,7 @@ function SlipBody({
   const periodLabel = `${MONTHS[record.month - 1]} ${record.year}`;
 
   return (
-    <div
+    <div data-no-translate
       className={`relative bg-white text-left w-full flex flex-col ${mm ? 'rounded-none border-0 p-[10mm]' : 'rounded-[24px] border border-gray-200 shadow-sm p-8'}`}
     >
       {/* Header */}

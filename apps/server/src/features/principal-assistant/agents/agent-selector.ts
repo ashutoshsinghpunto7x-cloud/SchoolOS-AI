@@ -241,7 +241,9 @@ export const agentSelector = {
     const pickedIds = new Set<MicroAgentId>(selectedAgents.map((m) => m.agentId));
     const scopedOptions: RouteOptions = {
       navigation: opts.navigation.filter((o) => pickedIds.has(resolveOptionOwner('navigate', o.id, o.description))),
-      actions: opts.actions.filter((o) => pickedIds.has(resolveOptionOwner('action', o.id, o.description))),
+      // Actions are never scoped out: a command whose action was not offered got a made-up
+      // "here is how you do it" answer, and the list is small enough to send every time.
+      actions: opts.actions,
       intents: opts.intents.filter((o) => pickedIds.has(resolveOptionOwner('intent', o.id, o.description))),
     };
 

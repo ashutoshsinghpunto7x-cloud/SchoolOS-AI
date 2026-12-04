@@ -4,15 +4,16 @@ import { PageContainer } from '@/components/workspace/PageContainer';
 import { BackLink } from '@/components/workspace/BackLink';
 import { useTeachersSummary } from '../hooks/usePrincipal';
 import { useLanguage } from '@/context/LanguageContext';
+import { localDateString } from '@/lib/date';
 
 function todayStr() {
-  return new Date().toISOString().split('T')[0];
+  return localDateString();
 }
 
 function addDays(dateStr: string, n: number) {
   const d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + n);
-  return d.toISOString().split('T')[0];
+  return localDateString(d);
 }
 
 function formatDisplayDate(dateStr: string) {

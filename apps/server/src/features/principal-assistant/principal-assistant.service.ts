@@ -2,7 +2,7 @@ import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { chatSchema } from './principal-assistant.validation';
 import { recordUsage, UNSUPPORTED_INTENT, IntentDefinition } from './intent-router';
 import { routeMessage } from './unified-router';
-import { matchDeterministicRoute, formatDeterministicData, REASONING_INTENTS } from './deterministic-router';
+import { matchCommand, matchDeterministicRoute, formatDeterministicData, REASONING_INTENTS } from './deterministic-router';
 import { NAVIGATION_TARGETS, findNavigationTarget } from './navigation.targets';
 import { attendanceIntents } from './principal-assistant.intents';
 import { principalAssistantData } from './principal-assistant.data';
@@ -287,7 +287,12 @@ export const principalAssistantService = {
       return { type: 'text', reply };
     }
 
-    const resolution = resolveFollowUp(message, state, today);
+    // A complete command needs nothing from earlier turns; carrying context into it
+    // attached the previous person to it. Pronoun commands still resolve normally.
+    const isCommand = !!matchCommand(message) && !/\b(his|her|their|him|them|it|that|this)\b/i.test(message);
+    const resolution = isCommand
+      ? { ...resolveFollowUp(message, state, today), message, deterministic: true, topicChanged: true }
+      : resolveFollowUp(message, state, today);
     message = resolution.message;
     // Fast deterministic check BEFORE any LLM rewrite so direct DB queries never wait on an LLM call.
     const preWriteDeterministic = matchDeterministicRoute(message, ctx.role);
@@ -313,7 +318,7 @@ export const principalAssistantService = {
       return { type: 'text', reply, quickReplies: ['Absent students today', 'Absent teachers today'] };
     }
 
-    if (NAMED_ATTENDANCE_WORDS.test(message) && !LIST_QUESTION_WORDS.test(message) && isIntentAllowed('STUDENT_LOOKUP', ctx.role)) {
+    if (!matchCommand(message) && NAMED_ATTENDANCE_WORDS.test(message) && !LIST_QUESTION_WORDS.test(message) && isIntentAllowed('STUDENT_LOOKUP', ctx.role)) {
       try {
         const qp = await extractQueryParams(message, ctx);
         const person = qp.studentName ?? qp.teacherName;

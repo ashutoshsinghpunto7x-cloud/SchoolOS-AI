@@ -2,9 +2,10 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useStudentsPaginated } from '@/features/students/hooks/useStudents';
 import { BulkAttendanceForm } from '../components/BulkAttendanceForm';
+import { localDateString } from '@/lib/date';
 
 function todayStr() {
-  return new Date().toISOString().split('T')[0];
+  return localDateString();
 }
 
 export function ClassAttendancePage() {

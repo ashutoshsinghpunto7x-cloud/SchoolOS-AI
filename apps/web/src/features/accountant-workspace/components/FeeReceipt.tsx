@@ -12,6 +12,7 @@ import { useWhatsappReceiptStatus, useRetryWhatsappReceipt } from '@/features/fe
 import { feesApi } from '@/features/fees/api/fees.api';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import fnicLogo from '@/assets/illustrations/fnic-logo.jpg';
+import { localDateString } from '@/lib/date';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -83,7 +84,7 @@ export function ReceiptCopy({
   const brand = useReceiptBrand();
 
   return (
-    <div className="receipt-copy relative bg-white rounded-[24px] border border-gray-200 shadow-sm p-6 text-left w-full">
+    <div data-no-translate className="receipt-copy relative bg-white rounded-[24px] border border-gray-200 shadow-sm p-6 text-left w-full">
       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-3 py-1 mb-3">
         <ShieldCheck className="w-3.5 h-3.5" />
         {copyLabel.toUpperCase()}
@@ -185,7 +186,7 @@ export function PrintReceiptCopy({
   const brand = useReceiptBrand();
 
   return (
-    <div className="print-receipt-copy relative bg-white rounded-[3mm] border border-gray-200 p-[6mm] text-left w-full h-full flex flex-col">
+    <div data-no-translate className="print-receipt-copy relative bg-white rounded-[3mm] border border-gray-200 p-[6mm] text-left w-full h-full flex flex-col">
       <span className="inline-flex items-center gap-[1mm] text-[7px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-[3mm] py-[1mm] mb-[2mm] self-start">
         <ShieldCheck className="w-[3mm] h-[3mm]" />
         {copyLabel.toUpperCase()}
@@ -385,7 +386,7 @@ export function FeeReceiptSuccessScreen({
   const { mutateAsync: sendEmail, isPending: sending, error, isSuccess } = useSendReceiptEmail();
   const { mutateAsync: updateStudent } = useUpdateStudent(context.studentId ?? '');
   const [email, setEmail] = useState(context.email ?? '');
-  const paymentDate = new Date().toISOString().slice(0, 10);
+  const paymentDate = localDateString();
   const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1');
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const autoPrinted = useRef(false);

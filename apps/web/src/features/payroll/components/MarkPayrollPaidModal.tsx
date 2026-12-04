@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useMarkPayrollPaid } from '../hooks/usePayroll';
 import type { PayrollRecord, PaymentMode } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -17,7 +18,7 @@ const PAYMENT_MODES: { value: PaymentMode; label: string }[] = [
 
 export function MarkPayrollPaidModal({ record, onClose }: { record: PayrollRecord; onClose: () => void }) {
   const { mutateAsync, isPending, error } = useMarkPayrollPaid();
-  const [paidDate, setPaidDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paidDate, setPaidDate] = useState(localDateString());
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('bank_transfer');
   const [notes, setNotes] = useState('');
 
@@ -40,7 +41,7 @@ export function MarkPayrollPaidModal({ record, onClose }: { record: PayrollRecor
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label className={labelCls}>Payment Date</label>
-            <input type="date" value={paidDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPaidDate(e.target.value)} className={inputCls} />
+            <input type="date" value={paidDate} max={localDateString()} onChange={(e) => setPaidDate(e.target.value)} className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>Payment Mode</label>

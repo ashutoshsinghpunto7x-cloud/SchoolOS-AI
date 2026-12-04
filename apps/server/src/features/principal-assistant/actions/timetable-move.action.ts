@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attendanceRepository } from '../../attendance/attendance.repository';
 import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField } from '../action-registry';
 import { AuthContext } from '../../../lib/auth-context';
 import { PERMISSIONS } from '../../../lib/permissions';
@@ -21,7 +22,8 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function tomorrowISO(): string {
-  const d = new Date();
+  // Noon UTC of India's today, so adding a day can never slip across a date boundary.
+  const d = new Date(`${attendanceRepository.todayString()}T12:00:00Z`);
   d.setDate(d.getDate() + 1);
   if (d.getDay() === 0) d.setDate(d.getDate() + 1); // Timetable entries only exist for days 1-6; skip Sunday
   return d.toISOString().slice(0, 10);
@@ -41,6 +43,7 @@ export const timetableMoveActionParamsSchema = z.object({
   class: z.string().trim().min(1).max(20).default(''),
   section: z.string().trim().min(1).max(10).default(''),
   date: z.string().regex(DATE_REGEX, 'Expected YYYY-MM-DD').default(tomorrowISO),
+  subject: z.string().trim().max(60).default(''),
   fromPeriod: z.number().int().min(1).default(1),
   toPeriod: z.number().int().min(1).default(2),
   bumpedSlotAction: z.array(z.enum(['swap', 'overwrite'])).max(1).default(['swap']),
@@ -106,6 +109,10 @@ async function resolveMoveContext(ctx: AuthContext, params: TimetableMoveActionP
   const dayOfWeek = dateToDayOfWeek(params.date);
   const sourceEntry = tt.entries.find((e) => e.dayOfWeek === dayOfWeek && e.slotId === fromSlot._id.toString());
   if (!sourceEntry) return null;
+  // Never move a different subject from the one that was asked for.
+  const wanted = params.subject.toLowerCase();
+  const actual = sourceEntry.subjectName.toLowerCase();
+  if (wanted && !actual.includes(wanted) && !wanted.includes(actual)) return null;
 
   const targetEntry = tt.entries.find((e) => e.dayOfWeek === dayOfWeek && e.slotId === toSlot._id.toString()) ?? null;
 
@@ -123,6 +130,7 @@ Fields:
 - class (string): the class level exactly as written in the message, with the word "Class"/"Grade" and the section stripped off. Preserve the numeral style used (e.g. "Class VIII-A" -> "VIII", "Class 8 A" -> "8") — do NOT convert between Roman numerals and digits, different schools use different conventions.
 - section (string): the section letter, e.g. "A" for "VIII-A" or "8th A".
 - date (string, YYYY-MM-DD): the date this move applies to. Resolve relative dates ("tomorrow", "next Monday") against today's actual date given above.
+- subject (string): the subject being moved, only if the message names one.
 - fromPeriod (number): the period number the class is currently moving FROM, e.g. "Period 2" -> 2.
 - toPeriod (number): the period number the class is moving TO, e.g. "Period 5" -> 5.
 - bumpedSlotAction: always omit/null — this is decided during preview review, not extracted from the message.
@@ -135,7 +143,7 @@ Fields:
     if (!moveCtx) {
       return {
         fatal: true,
-        fatalReason: `Couldn't find a Period ${params.fromPeriod} entry for Class ${params.class}-${params.section} on ${dayName} — check the class, section, and period are correct.`,
+        fatalReason: `Couldn't find ${params.subject ? `${params.subject} in` : 'an entry in'} Period ${params.fromPeriod} for Class ${params.class}-${params.section} on ${dayName} — check the class, section, and period are correct.`,
         dayName,
         warnings: [],
       };

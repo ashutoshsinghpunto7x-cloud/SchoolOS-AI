@@ -10,6 +10,7 @@ import { CalendarGrid } from '../components/CalendarGrid';
 import { WeekView } from '../components/WeekView';
 import { AgendaView } from '../components/AgendaView';
 import type { EventListOptions } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 type CalendarView = 'month' | 'week' | 'agenda';
 
@@ -53,8 +54,8 @@ export const CalendarWorkspace = () => {
     } else if (view === 'week') {
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekEnd.getDate() + 6);
-      base.startFrom = weekStart.toISOString().split('T')[0];
-      base.startTo   = weekEnd.toISOString().split('T')[0];
+      base.startFrom = localDateString(weekStart);
+      base.startTo   = localDateString(weekEnd);
     }
     return base;
   }, [view, year, month, weekStart]);

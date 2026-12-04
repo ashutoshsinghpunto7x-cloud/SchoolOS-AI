@@ -22,7 +22,9 @@ async function getTeachersOnLeave(ctx: AuthContext, message = '') {
   const { date } = await resolveDate(ctx, message);
   const today = attendanceRepository.todayString();
   // Without an explicit date, show today AND tomorrow so "who is on leave" is never silently half-answered.
-  const dates = message && date !== today ? [date] : [today, addDaysISO(today, 1)];
+  // A question that says "today" gets today only: with two days in the data the reply has mislabelled tomorrow as today.
+  const saysToday = date === today && /\btoday\b|\baaj\b|आज/i.test(message);
+  const dates = saysToday ? [today] : message && date !== today ? [date] : [today, addDaysISO(today, 1)];
   const out = [];
   for (const d of dates) {
     const leaves = await LeaveRequest.find({
@@ -30,6 +32,7 @@ async function getTeachersOnLeave(ctx: AuthContext, message = '') {
     }).select('teacherName leaveType dateFrom dateTo reason').lean<{ teacherName: string; leaveType: string; dateFrom: string; dateTo: string; reason: string }[]>();
     out.push({
       date: d,
+      day: d === today ? 'today' : d === addDaysISO(today, 1) ? 'tomorrow' : 'the date asked about',
       onLeave: leaves.map((l) => ({
         name: l.teacherName, type: l.leaveType === 'half_day' ? 'half day' : 'full day',
         from: l.dateFrom, to: l.dateTo, reason: l.reason,
@@ -155,7 +158,7 @@ async function getLateStaff(ctx: AuthContext, message = '') {
     lateCount: records.length,
     staff: records.map((r) => ({
       name: name.get(r.employeeId) ?? r.employeeId,
-      checkedInAt: r.checkIn?.time ? r.checkIn.time.toISOString().slice(11, 16) + ' UTC' : null,
+      checkedInAt: r.checkIn?.time ? r.checkIn.time.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }) : null,
     })),
   };
 }

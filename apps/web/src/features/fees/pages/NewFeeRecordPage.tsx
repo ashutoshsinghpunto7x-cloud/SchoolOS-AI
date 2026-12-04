@@ -6,6 +6,7 @@ import { useStudentsPaginated } from '@/features/students/hooks/useStudents';
 import { PageContainer } from '@/components/workspace/PageContainer';
 import { FormSection } from '@/features/students/components/FormSection';
 import type { CreateFeeRecordPayload, FeeHead } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 const FEE_HEADS: { value: FeeHead; label: string }[] = [
   { value: 'tuition',       label: 'Tuition Fee' },
@@ -30,7 +31,7 @@ const currentAcademicYear = () => {
   return m >= 3 ? `${y}-${String(y + 1).slice(-2)}` : `${y - 1}-${String(y).slice(-2)}`;
 };
 
-const todayStr = () => new Date().toISOString().split('T')[0];
+const todayStr = () => localDateString();
 
 export function NewFeeRecordPage() {
   const navigate      = useNavigate();

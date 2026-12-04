@@ -122,7 +122,7 @@ export function TermReportCardDocument({ reportCard, template, student, schoolSe
   const firstBySubject = new Map(reportCard.firstTerm.subjectRows.map((r) => [r.subjectId, r]));
 
   return (
-    <div
+    <div data-no-translate
       className="bg-white mx-auto"
       style={{
         width: '297mm', height: '210mm', padding: '12mm 16mm', color: '#000',

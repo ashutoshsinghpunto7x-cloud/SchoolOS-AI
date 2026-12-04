@@ -3,13 +3,14 @@ import { X, AlertCircle, CalendarDays, Sun } from 'lucide-react';
 import { useCreateLeaveRequest } from '@/features/leave-requests/hooks/useLeaveRequests';
 import type { LeaveType } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 interface Props {
   onClose: () => void;
   onSuccess?: () => void;
 }
 
-const todayStr = () => new Date().toISOString().split('T')[0];
+const todayStr = () => localDateString();
 
 const inputCls =
   'w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 ' +

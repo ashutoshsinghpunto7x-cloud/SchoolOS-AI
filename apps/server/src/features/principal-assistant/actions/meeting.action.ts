@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attendanceRepository } from '../../attendance/attendance.repository';
 import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField } from '../action-registry';
 import { AuthContext } from '../../../lib/auth-context';
 import { PERMISSIONS } from '../../../lib/permissions';
@@ -17,7 +18,8 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^\d{2}:\d{2}$/;
 
 function tomorrowISO(): string {
-  const d = new Date();
+  // Noon UTC of India's today, so adding a day can never slip across a date boundary.
+  const d = new Date(`${attendanceRepository.todayString()}T12:00:00Z`);
   d.setDate(d.getDate() + 1);
   return d.toISOString().slice(0, 10);
 }

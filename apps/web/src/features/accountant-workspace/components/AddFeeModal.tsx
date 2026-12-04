@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Loader2, AlertCircle, ChevronDown } from 'lucide-react';
 import { useCreateFeeRecord } from '@/features/fees/hooks/useFees';
 import type { FeeHead, FeeRecord, CreateFeeRecordPayload } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 interface Props {
   studentId: string;
@@ -28,7 +29,7 @@ const currentAcademicYear = () => {
   return m >= 3 ? `${y}-${String(y + 1).slice(-2)}` : `${y - 1}-${String(y).slice(-2)}`;
 };
 
-const todayStr = () => new Date().toISOString().split('T')[0];
+const todayStr = () => localDateString();
 
 const inputCls = 'w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20 focus:border-[#1B2A4E]';
 const labelCls = 'block text-xs font-semibold text-gray-600 mb-1';

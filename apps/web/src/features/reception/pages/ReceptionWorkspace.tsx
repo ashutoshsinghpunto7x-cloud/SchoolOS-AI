@@ -19,6 +19,7 @@ import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEvent
 import { OneClickParentBroadcastCard } from '@/features/communication/components/OneClickParentBroadcastCard';
 import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
+import { localDateString } from '@/lib/date';
 
 // ── Static data ──────────────────────────────────────────────────────────────
 
@@ -297,8 +298,8 @@ export const ReceptionWorkspace = () => {
   // below and never renders this, so there's no need to fetch it for them.
   const { data: attendanceSummary } = useAttendanceSummary(
     {
-      dateFrom: new Date().toISOString().slice(0, 10),
-      dateTo: new Date().toISOString().slice(0, 10),
+      dateFrom: localDateString(),
+      dateTo: localDateString(),
     },
     isAdmin,
   );

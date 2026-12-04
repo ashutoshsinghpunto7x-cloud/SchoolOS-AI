@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '@/context/LanguageContext';
 import type { PrincipalTranslationKey } from '@/i18n/principalTranslations';
 import type { PrincipalUpcomingEvent } from '@schoolos/types';
+import { localDateString } from '@/lib/date';
 
 const EVENT_TYPE_COLOR: Record<string, string> = {
   holiday:       'bg-green-100 text-green-700',
@@ -27,7 +28,7 @@ const EVENT_TYPE_KEY: Record<string, PrincipalTranslationKey> = {
 };
 
 const isToday = (dateStr: string) => {
-  return new Date().toISOString().split('T')[0] === dateStr.split('T')[0];
+  return localDateString() === dateStr.split('T')[0];
 };
 
 interface Props {

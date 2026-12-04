@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { principalTranslations, type Language, type PrincipalTranslationKey } from '@/i18n/principalTranslations';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { isPrincipalRole } from '@/features/auth/utils/roleHome';
 
 const STORAGE_KEY = 'workspace-language';
 
@@ -17,12 +19,28 @@ function readStoredLanguage(): Language {
   return window.localStorage.getItem(STORAGE_KEY) === 'hi' ? 'hi' : 'en';
 }
 
-/** App-wide language preference (currently only the Principal Workspace has
- *  translated strings — see i18n/principalTranslations.ts). Mounted at the
+/** App-wide language preference for the Principal Workspace. Screens that use
+ *  t() read i18n/principalTranslations.ts; everything else on the page is
+ *  translated in place by i18n/hindi (loaded only when Hindi is on). Mounted at the
  *  AppLayout root, mirroring TeacherThemeProvider, so the Settings toggle
  *  affects the whole session immediately without a page reload. */
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(readStoredLanguage);
+  const { user } = useAuth();
+  const translatePage = language === 'hi' && isPrincipalRole(user?.role);
+
+  useEffect(() => {
+    if (!translatePage) return;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void import('@/i18n/hindi/domTranslator').then(({ startHindiTranslation }) => {
+      if (!cancelled) stop = startHindiTranslation();
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [translatePage]);
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_KEY, language);

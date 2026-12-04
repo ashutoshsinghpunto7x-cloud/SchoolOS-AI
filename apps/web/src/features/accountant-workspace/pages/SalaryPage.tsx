@@ -9,6 +9,7 @@ import { BulkAddSalaryModal } from '../components/BulkAddSalaryModal';
 import { AuditLogPanel } from '@/features/audit/components/AuditLogPanel';
 import type { SalaryRecord, PaymentMode, SalaryStatus, SecurityDepositMode } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { localDateString } from '@/lib/date';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -387,7 +388,7 @@ function EditSalaryModal({ record, onClose }: { record: SalaryRecord; onClose: (
 
 function MarkPaidModal({ record, onClose }: { record: SalaryRecord; onClose: () => void }) {
   const { mutateAsync, isPending, error } = useMarkSalaryPaid();
-  const [paidDate, setPaidDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paidDate, setPaidDate] = useState(localDateString());
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('bank_transfer');
 
   async function handleSubmit(e: React.FormEvent) {
@@ -409,7 +410,7 @@ function MarkPaidModal({ record, onClose }: { record: SalaryRecord; onClose: () 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label className={labelCls}>Payment Date</label>
-            <input type="date" value={paidDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPaidDate(e.target.value)} className={inputCls} />
+            <input type="date" value={paidDate} max={localDateString()} onChange={(e) => setPaidDate(e.target.value)} className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>Payment Mode</label>
@@ -435,7 +436,7 @@ function MarkPaidModal({ record, onClose }: { record: SalaryRecord; onClose: () 
 
 function BulkMarkPaidModal({ records, onClose }: { records: SalaryRecord[]; onClose: () => void }) {
   const { mutateAsync, isPending, error } = useBulkMarkSalaryPaid();
-  const [paidDate, setPaidDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paidDate, setPaidDate] = useState(localDateString());
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('bank_transfer');
 
   const total = records.reduce((s, r) => s + r.amount, 0);
@@ -467,7 +468,7 @@ function BulkMarkPaidModal({ records, onClose }: { records: SalaryRecord[]; onCl
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label className={labelCls}>Payment Date</label>
-            <input type="date" value={paidDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPaidDate(e.target.value)} className={inputCls} />
+            <input type="date" value={paidDate} max={localDateString()} onChange={(e) => setPaidDate(e.target.value)} className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>Payment Mode</label>
@@ -633,7 +634,7 @@ function CollectSecurityDepositModal({ record, onClose }: { record: SalaryRecord
       ? String(Math.min(remaining, Math.round((deposit.totalAmount / deposit.installmentCount) * 100) / 100))
       : String(remaining),
   );
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localDateString());
   const [note, setNote] = useState('');
   const [localErr, setLocalErr] = useState('');
 
@@ -668,7 +669,7 @@ function CollectSecurityDepositModal({ record, onClose }: { record: SalaryRecord
           </div>
           <div>
             <label className={labelCls}>Date</label>
-            <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+            <input type="date" value={date} max={localDateString()} onChange={(e) => setDate(e.target.value)} className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>Note (optional)</label>

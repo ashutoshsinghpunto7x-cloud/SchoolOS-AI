@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { PrincipalAdmissionStats } from '@schoolos/types';
 import { useLanguage } from '@/context/LanguageContext';
 import { useEnquiries } from '@/features/enquiries/hooks/useEnquiries';
+import { localDateString } from '@/lib/date';
 
 interface AdmissionAssistantCardProps {
   data?: PrincipalAdmissionStats;
@@ -10,7 +11,7 @@ interface AdmissionAssistantCardProps {
 }
 
 function todayString(): string {
-  return new Date().toISOString().split('T')[0];
+  return localDateString();
 }
 
 // Descriptive-only admission funnel assistant — today's enquiries, pending

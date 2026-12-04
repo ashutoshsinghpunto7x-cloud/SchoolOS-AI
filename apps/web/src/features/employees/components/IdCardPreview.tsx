@@ -76,7 +76,7 @@ function CardFront({ employee, logoUrl, schoolName, mm, onUploadPhoto, uploading
   );
 
   return (
-    <div
+    <div data-no-translate
       className="relative bg-white rounded-[3mm] border border-gray-200 overflow-hidden flex flex-col items-center text-center shadow-sm"
       style={{ width: `${54 * scale}${u === 'mm' ? 'mm' : 'px'}`, height: `${86 * scale}${u === 'mm' ? 'mm' : 'px'}` }}
     >
@@ -157,7 +157,7 @@ function CardBack({
 }: { employee: Employee; logoUrl: string; schoolName: string; qrDataUri?: string }) {
   const [nameLine1, nameLine2] = splitSchoolName(schoolName);
   return (
-    <div
+    <div data-no-translate
       className="relative bg-white rounded-[3mm] border border-gray-200 overflow-hidden flex flex-col items-center text-center shadow-sm px-[7%] py-[6%]"
       style={{ width: '183.6px', height: '292.4px' }}
     >
@@ -204,7 +204,7 @@ function CardBack({
 function PrintCardFront({ employee, logoUrl, schoolName }: { employee: Employee; logoUrl: string; schoolName: string }) {
   const [nameLine1, nameLine2] = splitSchoolName(schoolName);
   return (
-    <div className="print-id-card relative bg-white overflow-hidden flex flex-col items-center text-center" style={{ width: '54mm', height: '86mm' }}>
+    <div data-no-translate className="print-id-card relative bg-white overflow-hidden flex flex-col items-center text-center" style={{ width: '54mm', height: '86mm' }}>
       <div className="w-full pt-[4mm] px-[4mm] flex flex-col items-center">
         <img src={logoUrl} alt={schoolName} className="object-contain shrink-0" style={{ width: '16mm' }} />
         <p className="font-serif font-bold leading-tight mt-[1mm]" style={{ fontSize: '6px', color: NAVY }}>{nameLine1}</p>
@@ -258,7 +258,7 @@ function PrintCardBack({
 }: { employee: Employee; logoUrl: string; schoolName: string; qrDataUri?: string }) {
   const [nameLine1, nameLine2] = splitSchoolName(schoolName);
   return (
-    <div className="print-id-card relative bg-white overflow-hidden flex flex-col items-center text-center px-[4mm] py-[3mm]" style={{ width: '54mm', height: '86mm' }}>
+    <div data-no-translate className="print-id-card relative bg-white overflow-hidden flex flex-col items-center text-center px-[4mm] py-[3mm]" style={{ width: '54mm', height: '86mm' }}>
       <img src={logoUrl} alt={schoolName} className="object-contain shrink-0" style={{ width: '12mm' }} />
       <p className="font-serif font-bold leading-tight mt-[1mm]" style={{ fontSize: '5px', color: NAVY }}>{nameLine1}</p>
       {nameLine2 && <p className="font-serif font-bold leading-tight" style={{ fontSize: '5px', color: ORANGE }}>{nameLine2}</p>}

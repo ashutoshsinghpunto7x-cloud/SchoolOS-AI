@@ -8,6 +8,12 @@ const NAV_PREFIX = /^\s*(?:please\s+)?(?:open|go\s+to|take\s+me\s+to|navigate\s+
 const NAV_SUFFIX = /^\s*(.+?)\s+(?:page|screen)?\s*(?:kholo|khol\s+do|open\s+karo)\s*$/i;
 
 const NAV_KEYWORDS: Array<{ id: string; pattern: RegExp }> = [
+  // Longer names first, so "front office reports" or "term report cards" are not caught by a shorter word.
+  { id: 'NAV_FRONT_OFFICE_REPORTS', pattern: /\bfront\s+office\s+reports?\b/i },
+  { id: 'NAV_REPORT_CARD_TEMPLATES', pattern: /\breport\s+card\s+templates?\b/i },
+  { id: 'NAV_TERM_REPORT_CARDS', pattern: /\bterm\s+report\s+cards?\b/i },
+  { id: 'NAV_MARKS', pattern: /\b(marks|report\s+cards?)\b/i },
+  { id: 'NAV_SCHOOL_POSTS', pattern: /\b(school\s+news|news\s+and\s+activities|school\s+posts|homework)\b/i },
   { id: 'NAV_CHANGE_PASSWORD', pattern: /\b(change\s+password|my\s+password|mera\s+password|password\s+badalna)\b|पासवर्ड/i },
   { id: 'NAV_ATTENDANCE_SCANNER', pattern: /\b(qr\s+scanner|attendance\s+scanner)\b/i },
   { id: 'NAV_TEACHERS_TODAY', pattern: /\b(teachers?\s+today|teachers?\s+summary)\b/i },
@@ -22,16 +28,15 @@ const NAV_KEYWORDS: Array<{ id: string; pattern: RegExp }> = [
   { id: 'NAV_ACADEMIC_PLAN', pattern: /\b(academic\s+plan|syllabus|lesson\s+plan\w*)\b|पाठ्यक्रम|सिलेबस/i },
   { id: 'NAV_NEW_ADMISSION', pattern: /\b(new\s+admission|admit\s+student)\b/i },
   { id: 'NAV_ENQUIRIES', pattern: /\b(enquir(?:y|ies)|admission\s+leads?)\b|पूछताछ/i },
-  { id: 'NAV_STUDENT_EDIT_REQUESTS', pattern: /\b(student\s+edit\s+requests?|edit\s+approvals?)\b/i },
+  { id: 'NAV_STUDENT_EDIT_REQUESTS', pattern: /\b(student(?:\s+record)?\s+edit\s+requests?|edit\s+approvals?)\b/i },
   { id: 'NAV_STUDENTS', pattern: /\b(students?|student\s+directory|bachche|vidyarthi)\b|छात्र|विद्यार्थी/i },
-  { id: 'NAV_CLASS_TEACHERS', pattern: /\b(class\s+teachers?\s+allocation)\b/i },
+  { id: 'NAV_CLASS_TEACHERS', pattern: /\b(class\s+teachers?(?:\s+allocation)?)\b/i },
   { id: 'NAV_TEACHERS', pattern: /\b(teachers?|teacher\s+directory|shikshak)\b|शिक्षक|टीचर/i },
   { id: 'NAV_EMPLOYEES', pattern: /\b(employees?|staff\s+directory|hr)\b/i },
   { id: 'NAV_RECRUITMENT', pattern: /\b(recruitment|hiring|interviews?)\b|भर्ती/i },
   { id: 'NAV_CALENDAR', pattern: /\b(calendar|holidays?)\b|कैलेंडर/i },
   { id: 'NAV_EXAMS', pattern: /\b(exams?|unit\s+tests?|pariksha)\b|परीक्षा/i },
   { id: 'NAV_QUESTION_BANK', pattern: /\b(question\s+bank)\b/i },
-  { id: 'NAV_REPORT_CARD_TEMPLATES', pattern: /\b(report\s+card\s+templates?)\b/i },
   { id: 'NAV_TRANSPORT', pattern: /\b(transport|buses|routes)\b|परिवहन|बस/i },
   { id: 'NAV_VISITORS', pattern: /\b(visitors?|visitor\s+log|gate\s+pass)\b|आगंतुक/i },
   { id: 'NAV_CANDIDATES', pattern: /\b(job\s+candidates?|resumes?|cvs?)\b/i },
@@ -85,7 +90,7 @@ const INTENT_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
   },
   {
     id: 'LATE_STAFF',
-    pattern: /\b(late\s+staff|late\s+teachers?|late\s+arrivals?|who\s+came\s+late|kaun\s+late\s+aaya)\b/i,
+    pattern: /\b(late\s+staff|late\s+teachers?|late\s+arrivals?|(?:staff|teachers?)\s+(?:are\s+|is\s+|came\s+)?late|who\s+came\s+late|kaun\s+late\s+aaya)\b/i,
   },
   {
     id: 'ATTENDANCE_TREND',
@@ -132,8 +137,12 @@ const INTENT_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
     pattern: /\b(syllabus\s+progress|academic\s+plan\s+progress|which\s+teacher\s+is\s+behind|chapters?\s+behind\s+schedule|pichhe\s+chal\s+rahe\s+chapters?)\b/i,
   },
   {
+    id: 'SUBSTITUTE_LEADERBOARD',
+    pattern: /\b(substitutes?\s+(?:leaderboard|ranking)|most\s+substitutes?|sabse\s+(?:zyada|jyada)\s+substitute)\b/i,
+  },
+  {
     id: 'PLAN_COMPLIANCE',
-    pattern: /\b(plan\s+compliance|who\s+has\s+not\s+ticked|plan\s+completion\s+today|kis\s+teacher\s+ne\s+aaj\s+ka\s+plan)\b/i,
+    pattern: /\b(plan\s+compliance|(?:who|which\s+teachers?)\s+(?:has|have|did)(?:\s+not|n'?t)\s+tick(?:ed)?|plan\s+completion\s+today|kis\s+teacher\s+ne\s+aaj\s+ka\s+plan)\b/i,
   },
   {
     id: 'VISITORS_TODAY',
@@ -181,7 +190,7 @@ const INTENT_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
   },
   {
     id: 'HOMEWORK_STATUS',
-    pattern: /\b(homework\s+status|which\s+classes?\s+have\s+no\s+homework|no\s+homework\s+today|aaj\s+homework\s+kis)\b/i,
+    pattern: /\b(homework\s+status|(?:what|which)\s+homework\s+(?:was|has\s+been|is)\s+(?:given|posted|assigned)|homework\s+(?:given|posted|assigned)\s+today|today'?s\s+homework|aaj\s+ka\s+homework|which\s+classes?\s+have\s+no\s+homework|no\s+homework\s+today|aaj\s+homework\s+kis)\b/i,
   },
   {
     id: 'CLASS_STRENGTH_ROSTER',
@@ -200,6 +209,31 @@ const INTENT_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
     pattern: /\b(results?\s+analysis|pass\s+(?:percentage|%)\s+(?:of\s+each\s+class|per\s+class)|weakest\s+subject|class\s+\d+\s*[a-z]?\s+\w+\s+average)\b/i,
   },
 ];
+
+// Plain imperative commands whose meaning cannot be mistaken. Deciding them in code stops them
+// being answered as questions ("mark X absent" used to return X's attendance record).
+// Order matters: the first match wins.
+const COMMAND_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
+  { id: 'REVIEW_PURCHASE_REQUEST', pattern: /^(?:please\s+)?(?:approve|reject)\b.*(?:\bpurchase\b|\bPR-\d)/i },
+  { id: 'REVIEW_EXPENSE', pattern: /^(?:please\s+)?approve\b.*\bexpense\b/i },
+  { id: 'REVIEW_STUDENT_CHANGE_REQUEST', pattern: /^(?:please\s+)?(?:approve|reject)\b.*\b(?:change\s+request|edit\s+request|profile\s+(?:edit|change))\b/i },
+  { id: 'REVIEW_LEAVE_REQUEST', pattern: /^(?:please\s+)?(?:approve|reject)\b.*\bleave\b(?!\s+it)/i },
+  { id: 'REVIEW_MOCK_TEST', pattern: /^(?:please\s+)?(?:approve|reject)\b.*\b(?:mock\s+test|test\s+paper|test)\b/i },
+  { id: 'MARK_STUDENT_EXCUSED', pattern: /^(?:please\s+)?mark\s+(?!all\b|everyone\b).+\b(?:excused|on\s+leave)\b/i },
+  { id: 'MARK_TEACHER_ABSENT', pattern: /^(?:please\s+)?mark\s+(?!all\b|everyone\b|attendance\b|students?\b|class\b).+\babsent\b/i },
+  // "parent teacher meeting" is a calendar event; any other "schedule a ... meeting" is a staff meeting.
+  { id: 'CREATE_EVENT', pattern: /^(?:please\s+)?(?:create|add|schedule|set\s+up|fix|plan)\b.*\b(?:ptm|parent[\s-]*teachers?|holiday|event|function)\b/i },
+  { id: 'SCHEDULE_STAFF_MEETING', pattern: /^(?:please\s+)?(?:create|schedule|set\s+up|fix|arrange|call)\b(?!.*\bparents?\b).*\bmeeting\b/i },
+  { id: 'ASSIGN_RECEPTION_TASK', pattern: /^(?:please\s+)?(?:(?:ask|tell)\s+(?!me\b).+?\s+to\s+.*\b(?:follow[\s-]?ups?|enquir\w*|visitors?|admission\s+forms?)\b|.*\breception\b.*\btask\b)/i },
+];
+
+/** The action a plainly worded command asks for, or null (questions are never commands). */
+export function matchCommand(message: string): RouteDecision | null {
+  const clean = message.trim();
+  if (!clean || clean.endsWith('?')) return null;
+  const hit = COMMAND_PATTERNS.find((c) => c.pattern.test(clean));
+  return hit ? { kind: 'action', id: hit.id } : null;
+}
 
 /** Fast deterministic router for database queries & screen navigation — zero LLM tokens or latency. */
 export function matchDeterministicRoute(message: string, role?: string): RouteDecision | null {
@@ -220,6 +254,9 @@ export function matchDeterministicRoute(message: string, role?: string): RouteDe
       }
     }
   }
+
+  const command = matchCommand(clean);
+  if (command) return command;
 
   // Do not hijack mutating action commands
   if (MUTATING_VERBS.test(clean)) return null;
@@ -244,8 +281,19 @@ export const REASONING_INTENTS = new Set<string>([
 
 /** Fast zero-LLM formatter for simple, self-contained database results so common lookups return in <50ms. */
 export function formatDeterministicData(intentId: string, data: unknown, hindi: boolean): string | null {
-  if (!data || typeof data !== 'object' || hindi) return null;
+  if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
+
+  // "0 present, 0 absent" before anyone has marked the register must not be read out as a count.
+  if (d.studentsTotal === 0 && ['STUDENT_PRESENT_COUNT', 'STUDENT_ABSENT_COUNT', 'ATTENDANCE_PERCENTAGE'].includes(intentId)) {
+    return hindi ? 'आज की छात्र उपस्थिति अभी दर्ज नहीं हुई है।' : "Today's student attendance has not been marked yet.";
+  }
+  if (d.teachersPresent === 0 && typeof d.teachersTotal === 'number' && ['TEACHER_ATTENDANCE', 'TEACHER_ABSENT_COUNT'].includes(intentId)) {
+    return hindi
+      ? `आज अभी तक किसी शिक्षक की हाज़िरी दर्ज नहीं हुई है (कुल ${d.teachersTotal} शिक्षक)।`
+      : `No teacher has checked in yet today (${d.teachersTotal} on the roll), so I can't say who is absent.`;
+  }
+  if (hindi) return null;
 
   if (intentId === 'TEACHER_ATTENDANCE' && typeof d.teachersPresent === 'number' && typeof d.teachersTotal === 'number') {
     return `${d.teachersPresent} of ${d.teachersTotal} teachers are present today (${d.teachersAbsent ?? d.teachersTotal - d.teachersPresent} absent).`;

@@ -1,3 +1,4 @@
+import { planTeacherNames } from './plan-teacher-names';
 import { BehaviorRecord } from '../behavior/behavior-record.model';
 import { Student } from '../students/student.model';
 import { Vehicle, StudentTransportAssignment } from '../transport/transport.model';
@@ -142,9 +143,7 @@ async function getPlanCompliance(ctx: AuthContext) {
   const plans = await AcademicPlan.find({ schoolId: ctx.schoolId, 'days.date': { $gte: start, $lte: end } })
     .select('teacherId class section subject days.date days.blockType days.status')
     .lean<{ teacherId: string; class: string; section?: string; subject: string; days: { date: Date; blockType: string; status: string }[] }[]>();
-  const teachers = await Teacher.find({ _id: { $in: [...new Set(plans.map((x) => x.teacherId))] }, schoolId: ctx.schoolId })
-    .select('fullName').lean<{ _id: unknown; fullName: string }[]>();
-  const name = new Map(teachers.map((t) => [String(t._id), t.fullName]));
+  const name = await planTeacherNames(ctx.schoolId, plans.map((x) => x.teacherId));
   const per = new Map<string, { due: number; done: number; open: string[] }>();
   for (const pl of plans) {
     for (const d of pl.days) {

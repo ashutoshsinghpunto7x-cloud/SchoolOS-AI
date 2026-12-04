@@ -36,7 +36,7 @@ interface LiveMapProps {
 
 export function LiveMap({ latitude, longitude, popupLabel, height = 320 }: LiveMapProps) {
   return (
-    <div style={{ height, borderRadius: 16, overflow: 'hidden' }}>
+    <div className="relative z-0 isolate" style={{ height, borderRadius: 16, overflow: 'hidden' }}>
       <MapContainer
         center={[latitude, longitude]}
         zoom={15}
@@ -69,7 +69,7 @@ export function LiveFleetMap({ vehicles, height = 420 }: { vehicles: MultiVehicl
     : [20.5937, 78.9629]; // India centroid fallback when nothing is active yet
 
   return (
-    <div style={{ height, borderRadius: 16, overflow: 'hidden' }}>
+    <div className="relative z-0 isolate" style={{ height, borderRadius: 16, overflow: 'hidden' }}>
       <MapContainer center={center} zoom={vehicles.length > 0 ? 13 : 4} style={{ height: '100%', width: '100%' }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
