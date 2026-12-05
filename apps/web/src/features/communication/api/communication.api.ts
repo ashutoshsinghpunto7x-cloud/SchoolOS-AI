@@ -58,9 +58,10 @@ export const communicationApi = {
     ),
 
   bulkWhatsApp: (payload: {
-    audience: 'all_parents' | 'class_parents' | 'absent_today';
+    audience: 'all_parents' | 'class_parents' | 'absent_today' | 'fee_defaulters' | 'specific_student';
     className?: string;
     section?: string;
+    studentIds?: string[];
     message: string;
   }) =>
     handle(
@@ -71,9 +72,10 @@ export const communicationApi = {
     ),
 
   bulkCall: (payload: {
-    audience: 'all_parents' | 'class_parents' | 'absent_today';
+    audience: 'all_parents' | 'class_parents' | 'absent_today' | 'fee_defaulters' | 'specific_student';
     className?: string;
     section?: string;
+    studentIds?: string[];
     script: string;
     voiceUrl?: string;
     voiceId?: string;
@@ -83,5 +85,104 @@ export const communicationApi = {
         '/communications/bulk-call',
         payload,
       ),
+    ),
+
+  getFeeDefaulters: () =>
+    handle(
+      apiClient.get<
+        ApiResponse<{
+          defaulters: Array<{
+            studentId: string;
+            studentName: string;
+            className: string;
+            section: string;
+            parentName: string;
+            parentPhone: string;
+            totalDue: number;
+          }>;
+        }>
+      >('/communications/fee-defaulters'),
+    ),
+
+  getAbsentToday: () =>
+    handle(
+      apiClient.get<
+        ApiResponse<{
+          date: string;
+          absentStudents: Array<{
+            studentId: string;
+            studentName: string;
+            className: string;
+            section: string;
+            parentName: string;
+            parentPhone: string;
+          }>;
+        }>
+      >('/communications/absent-today'),
+    ),
+
+  getCredits: () =>
+    handle(
+      apiClient.get<
+        ApiResponse<{
+          elevenLabs: {
+            configured: boolean;
+            tier?: string;
+            characterCount?: number;
+            characterLimit?: number;
+            remainingCharacters?: number;
+            estimatedMinutesLeft?: number;
+          };
+          providers: {
+            n8n: boolean;
+            whatsappCloud: boolean;
+            vapi: boolean;
+            exotel: boolean;
+            retell: boolean;
+          };
+          usage: {
+            voiceBroadcasts: number;
+            whatsappBroadcasts: number;
+          };
+        }>
+      >('/communications/credits'),
+    ),
+
+  getBroadcastJobs: () =>
+    handle(
+      apiClient.get<
+        ApiResponse<{
+          jobs: Array<{
+            _id: string;
+            type: string;
+            provider: string;
+            status: string;
+            payload: Record<string, unknown>;
+            createdAt: string;
+          }>;
+        }>
+      >('/communications/broadcast-jobs'),
+    ),
+
+  getProactiveInsights: () =>
+    handle(
+      apiClient.get<
+        ApiResponse<{
+          insights: Array<{
+            id: string;
+            severity: 'urgent' | 'info';
+            title: string;
+            message: string;
+            allowedRoles: string[];
+            suggestedActions: Array<{
+              id: string;
+              label: string;
+              channel?: 'whatsapp' | 'call' | 'navigate';
+              path?: string;
+            }>;
+            items?: Array<{ label: string; meta: string }>;
+          }>;
+        }>
+      >('/principal-assistant/proactive-insights'),
     ),
 };

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronUp, Radio, Send, Sparkles, Users, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, ChevronDown, ChevronUp, Send, Sparkles, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { StudentSearch } from '../components/StudentSearch';
 import { CommunicationCard } from '../components/CommunicationCard';
@@ -87,10 +88,10 @@ export const CommunicationWorkspace = ({
   initialStudent,
   initialAction,
 }: CommunicationWorkspaceProps = {}) => {
+  const navigate = useNavigate();
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(initialStudent ?? null);
   const [openModal, setOpenModal] = useState<ModalType>(initialAction ?? null);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [broadcastOpen, setBroadcastOpen] = useState(false);
 
   const studentId = selectedStudent?._id ?? '';
 
@@ -124,27 +125,18 @@ export const CommunicationWorkspace = ({
               selectedStudent ? 'hidden lg:flex' : 'flex flex-1 lg:flex-none'
             }`}
           >
-            <div className="flex-shrink-0 px-4 pt-3.5 pb-3 border-b border-[#E8E2D6]/60 flex items-center justify-between gap-2">
+            <div className="flex-shrink-0 px-3.5 pt-3 pb-2.5 border-b border-[#E8E2D6]/60 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-[#1B2A4E]">Students</h2>
-                <p className="text-xs text-[#55607A] mt-0.5 truncate">Select a student or broadcast</p>
+                <p className="text-[11px] text-[#55607A] mt-0.5 truncate">Select a student or open Agent Hub</p>
               </div>
               <button
                 type="button"
-                onClick={() => setBroadcastOpen(true)}
-                className="lg:hidden h-8 px-3 rounded-full bg-[#1B2A4E] hover:bg-[#152240] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
+                onClick={() => navigate('/communication/agent-hub')}
+                className="h-8 px-3 rounded-full bg-[#1B2A4E] hover:bg-[#152240] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
               >
                 <Send className="w-3.5 h-3.5" /> Message / Call
               </button>
-              {selectedStudent && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudent(null)}
-                  className="hidden lg:flex h-8 px-3 rounded-lg bg-[#EEF1F8] hover:bg-[#E2E8F5] text-[#1B2A4E] text-xs font-semibold items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Radio className="w-3.5 h-3.5 text-[#254A9A]" /> Broadcast
-                </button>
-              )}
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
               <StudentSearch selectedStudent={selectedStudent} onSelect={setSelectedStudent} />
@@ -237,27 +229,6 @@ export const CommunicationWorkspace = ({
       </div>
 
       {/* ── Modals ──────────────────────────────────────────────────────────── */}
-      {broadcastOpen && (
-        <div
-          className="fixed inset-0 z-50 lg:hidden flex items-end sm:items-center justify-center bg-black/40 p-3"
-          onClick={() => setBroadcastOpen(false)}
-        >
-          <div
-            className="w-full max-w-md max-h-[85vh] overflow-y-auto relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setBroadcastOpen(false)}
-              aria-label="Close"
-              className="absolute top-3 right-3 z-10 w-7 h-7 rounded-full bg-[#FBF8F3] hover:bg-[#EFEAE0] text-[#1B2A4E] flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <OneClickParentBroadcastCard />
-          </div>
-        </div>
-      )}
       {openModal === 'call' && selectedStudent && (
         <CallModal student={selectedStudent} onClose={closeModal} />
       )}

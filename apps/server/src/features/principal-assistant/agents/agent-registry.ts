@@ -21,11 +21,12 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
     keywords: [
       'attendance', 'present', 'absent', 'hazri', 'upasthiti', 'absentees',
       'bache', 'bachche', 'students', 'teacher', 'defaulter', 'marked',
+      'cleaner', 'cleaners', 'peon', 'peons', 'driver', 'drivers', 'non-teaching', 'support',
     ],
     idPrefixes: [
       'ATTENDANCE_', 'STUDENT_PRESENT', 'STUDENT_ABSENT', 'TEACHER_ATTENDANCE',
       'TEACHER_ABSENT', 'HIGHEST_ATTENDANCE', 'LOWEST_ATTENDANCE', 'CLASS_ATTENDANCE',
-      'MARK_ATTENDANCE', 'MARK_TEACHER_ABSENT', 'MARK_STUDENT_EXCUSED',
+      'MARK_ATTENDANCE', 'MARK_TEACHER_ABSENT', 'MARK_STUDENT_EXCUSED', 'ALL_STAFF_ATTENDANCE',
     ],
   },
   {
@@ -147,11 +148,12 @@ export const MICRO_AGENTS: AgentCapabilityDoc[] = [
       'whatsapp', 'call', 'voice', 'broadcast', 'message', 'msg', 'send', 'text',
       'bhejo', 'notify', 'notification', 'notice', 'circular', 'announcement',
       'sms', 'remind', 'reminder', 'phone', 'ptm', 'parents', 'everyone', 'bolo', 'bata',
+      'credit', 'credits', 'limit', 'minutes',
     ],
     idPrefixes: [
       'SEND_WHATSAPP', 'BULK_WHATSAPP', 'BULK_CALL', 'VOICE_CALL', 'MESSAGE_STAFF',
       'SEND_STAFF_MESSAGE', 'SEND_NOTICE', 'BROADCAST', 'CALL_PARENT', 'CALL_PARENTS_BROADCAST',
-      'WHATSAPP_PARENT', 'SEND_FEE_REMINDER',
+      'WHATSAPP_PARENT', 'SEND_FEE_REMINDER', 'WHATSAPP_CALLING_STATUS',
     ],
   },
   {

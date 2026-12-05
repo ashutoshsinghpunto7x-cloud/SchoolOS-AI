@@ -14,6 +14,7 @@ router.use(authenticate);
 router.post('/scan',   authorize('admin', 'principal', 'operations_manager'), staffAttendanceController.scan);
 router.post('/manual', authorize('admin', 'principal', 'operations_manager'), staffAttendanceController.markManual);
 router.get('/today',   authorize('admin', 'principal', 'operations_manager'), staffAttendanceController.today);
+router.get('/summary', authorize('admin', 'principal', 'incharge', 'operations_manager'), staffAttendanceController.summaryToday);
 
 // Teacher self check-in / check-out (shows up on the principal's live list).
 router.post('/me/punch', authorize('teacher'), staffAttendanceController.selfPunch);

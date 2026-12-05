@@ -333,16 +333,19 @@ export const communicationService = {
 
   async resolveBroadcastStudents(
     schoolId: string,
-    audience: 'all_parents' | 'class_parents' | 'absent_today',
+    audience: 'all_parents' | 'class_parents' | 'absent_today' | 'fee_defaulters' | 'specific_student',
     className?: string,
     section?: string,
+    studentIds?: string[],
   ): Promise<IStudent[]> {
     const filter: Record<string, unknown> = {
       schoolId,
       isDeleted: false,
       admissionStatus: { $in: ['active', 'enrolled'] },
     };
-    if (audience === 'class_parents' && className) {
+    if (studentIds && studentIds.length > 0) {
+      filter._id = { $in: studentIds };
+    } else if (audience === 'class_parents' && className) {
       filter.class = className.trim();
       if (section?.trim()) filter.section = section.trim().toUpperCase();
     } else if (audience === 'absent_today') {
@@ -353,6 +356,14 @@ export const communicationService = {
         .select('studentId')
         .lean<{ studentId: string }[]>();
       filter._id = { $in: absentRows.map((r) => r.studentId) };
+    } else if (audience === 'fee_defaulters') {
+      const { FeeRecord } = await import('../fees/fee.model');
+      const defaulterIds = await FeeRecord.distinct('studentId', {
+        schoolId,
+        isDeleted: false,
+        balance: { $gt: 0 },
+      });
+      filter._id = { $in: defaulterIds };
     }
     const students = await Student.find(filter).lean<IStudent[]>();
     return students.filter((s) => Boolean(s.parentPhone || s.alternatePhone));
@@ -360,7 +371,13 @@ export const communicationService = {
 
   async bulkWhatsApp(rawInput: unknown, ctx: AuthContext): Promise<{ jobId: string; totalRecipients: number; provider: string }> {
     const input = bulkWhatsAppSchema.parse(rawInput);
-    const students = await this.resolveBroadcastStudents(ctx.schoolId, input.audience, input.className, input.section);
+    const students = await this.resolveBroadcastStudents(
+      ctx.schoolId,
+      input.audience,
+      input.className,
+      input.section,
+      input.studentIds,
+    );
     const recipients = students.map((s) => ({
       studentId: String(s._id),
       studentName: s.fullName,
@@ -397,7 +414,13 @@ export const communicationService = {
 
   async bulkCall(rawInput: unknown, ctx: AuthContext): Promise<{ jobId: string; totalRecipients: number; provider: string }> {
     const input = bulkCallSchema.parse(rawInput);
-    const students = await this.resolveBroadcastStudents(ctx.schoolId, input.audience, input.className, input.section);
+    const students = await this.resolveBroadcastStudents(
+      ctx.schoolId,
+      input.audience,
+      input.className,
+      input.section,
+      input.studentIds,
+    );
     const recipients = students.map((s) => ({
       studentId: String(s._id),
       studentName: s.fullName,

@@ -179,4 +179,64 @@ export const staffAttendanceService = {
     if (!employeeId) throw new ValidationError('employeeId is required');
     return staffAttendanceRepository.listForEmployee(ctx.schoolId, employeeId, { from, to });
   },
+
+  /** Summary of today's attendance across Teaching + Non-Teaching staff (cleaners, peons, drivers, etc.). */
+  async summaryToday(ctx: AuthContext) {
+    const date = staffAttendanceRepository.todayString();
+    const { Employee } = await import('../employees/employee.model');
+    const [employees, records] = await Promise.all([
+      Employee.find({ schoolId: ctx.schoolId, isDeleted: false, status: 'active' })
+        .select('_id employeeId fullName role designation department')
+        .lean<{ _id: unknown; employeeId: string; fullName: string; role: string; designation?: string; department?: string }[]>(),
+      staffAttendanceRepository.listByDate(ctx.schoolId, date),
+    ]);
+
+    const byEmp = new Map(records.map((r) => [r.employeeId, r.status]));
+    const TEACHING_ROLES = new Set(['teacher', 'principal', 'vice_principal']);
+
+    const groups = new Map<string, { label: string; category: 'teaching' | 'non_teaching'; total: number; present: number; absent: number; late: number; unmarked: number }>();
+
+    for (const emp of employees) {
+      const isTeaching = TEACHING_ROLES.has(emp.role);
+      const label = isTeaching
+        ? 'Teachers & Academic'
+        : emp.designation?.trim() || (emp.role === 'peon' ? 'Cleaners & Support' : emp.role.replace(/_/g, ' '));
+      const key = `${isTeaching ? 'teaching' : 'non_teaching'}:${label.toLowerCase()}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          label,
+          category: isTeaching ? 'teaching' : 'non_teaching',
+          total: 0,
+          present: 0,
+          absent: 0,
+          late: 0,
+          unmarked: 0,
+        });
+      }
+      const g = groups.get(key)!;
+      g.total++;
+      const st = byEmp.get(emp.employeeId);
+      if (st === 'present') g.present++;
+      else if (st === 'late') g.late++;
+      else if (st === 'absent') g.absent++;
+      else g.unmarked++;
+    }
+
+    const breakdown = [...groups.values()];
+    const teaching = breakdown.filter((b) => b.category === 'teaching');
+    const nonTeaching = breakdown.filter((b) => b.category === 'non_teaching');
+    const sum = (arr: typeof breakdown) => ({
+      total: arr.reduce((s, x) => s + x.total, 0),
+      present: arr.reduce((s, x) => s + x.present + x.late, 0),
+      absent: arr.reduce((s, x) => s + x.absent, 0),
+      unmarked: arr.reduce((s, x) => s + x.unmarked, 0),
+    });
+
+    return {
+      date,
+      teaching: sum(teaching),
+      nonTeaching: sum(nonTeaching),
+      breakdown,
+    };
+  },
 };

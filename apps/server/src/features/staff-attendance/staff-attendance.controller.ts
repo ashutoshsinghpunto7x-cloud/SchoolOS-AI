@@ -66,4 +66,12 @@ export const staffAttendanceController = {
       sendSuccess(res, records);
     } catch (err) { next(err); }
   },
+
+  async summaryToday(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!);
+      const summary = await staffAttendanceService.summaryToday(ctx);
+      sendSuccess(res, summary);
+    } catch (err) { next(err); }
+  },
 };

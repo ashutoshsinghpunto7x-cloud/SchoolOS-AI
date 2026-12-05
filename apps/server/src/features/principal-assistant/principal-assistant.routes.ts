@@ -6,6 +6,14 @@ import { authorize } from '../../middlewares/authorize';
 const router = Router();
 
 router.use(authenticate);
+
+// Role-scoped proactive insights (guardrailed per position: reception, accountant, teacher, principal)
+router.get(
+  '/proactive-insights',
+  authorize('admin', 'principal', 'incharge', 'reception', 'teacher', 'accountant', 'operations_manager'),
+  principalAssistantController.proactiveInsights,
+);
+
 router.use(authorize('admin', 'principal'));
 
 router.post('/chat', principalAssistantController.chat);

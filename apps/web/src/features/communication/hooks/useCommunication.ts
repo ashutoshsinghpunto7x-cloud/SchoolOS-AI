@@ -49,9 +49,10 @@ export const useInitiateCall = () =>
 export const useBulkWhatsApp = () =>
   useMutation({
     mutationFn: (payload: {
-      audience: 'all_parents' | 'class_parents' | 'absent_today';
+      audience: 'all_parents' | 'class_parents' | 'absent_today' | 'fee_defaulters' | 'specific_student';
       className?: string;
       section?: string;
+      studentIds?: string[];
       message: string;
     }) => communicationApi.bulkWhatsApp(payload),
   });
@@ -59,9 +60,10 @@ export const useBulkWhatsApp = () =>
 export const useBulkCall = () =>
   useMutation({
     mutationFn: (payload: {
-      audience: 'all_parents' | 'class_parents' | 'absent_today';
+      audience: 'all_parents' | 'class_parents' | 'absent_today' | 'fee_defaulters' | 'specific_student';
       className?: string;
       section?: string;
+      studentIds?: string[];
       script: string;
       voiceUrl?: string;
       voiceId?: string;

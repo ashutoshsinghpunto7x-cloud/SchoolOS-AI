@@ -27,10 +27,10 @@ export const StudentSearch = ({ selectedStudent, onSelect }: StudentSearchProps)
   return (
     <div className="flex flex-col h-full">
       {/* Search input */}
-      <div className="p-4 flex-shrink-0">
+      <div className="px-3 pt-2.5 pb-2 flex-shrink-0">
         <div className="relative">
           <Search
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none"
             strokeWidth={2}
           />
           <input
@@ -38,8 +38,8 @@ export const StudentSearch = ({ selectedStudent, onSelect }: StudentSearchProps)
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search student…"
-            className="w-full h-11 pl-10 pr-4 bg-gray-50 border border-gray-200 rounded-xl
-                       text-sm text-gray-900 placeholder:text-gray-400
+            className="w-full h-9 pl-9 pr-3 bg-gray-50 border border-gray-200 rounded-xl
+                       text-xs text-gray-900 placeholder:text-gray-400
                        focus:outline-none focus:ring-2 focus:ring-[#1B2A4E]/20 focus:border-[#A855F7]
                        transition-colors"
           />
@@ -47,14 +47,14 @@ export const StudentSearch = ({ selectedStudent, onSelect }: StudentSearchProps)
       </div>
 
       {/* Section label */}
-      <div className="px-4 pb-2 flex-shrink-0">
+      <div className="px-3.5 pb-1.5 flex-shrink-0">
         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
           {query ? 'Results' : 'All Students'}
         </p>
       </div>
 
       {/* Student list */}
-      <div className="flex-1 overflow-y-auto px-3 pb-4">
+      <div className="flex-1 overflow-y-auto px-2.5 pb-3">
         {isLoading && (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
@@ -86,18 +86,18 @@ export const StudentSearch = ({ selectedStudent, onSelect }: StudentSearchProps)
                 onClick={() => onSelect(student)}
                 type="button"
                 className={cn(
-                  'w-full text-left rounded-xl px-3 py-3 mb-1',
-                  'flex items-center gap-3',
+                  'w-full text-left rounded-xl px-2.5 py-2 mb-0.5',
+                  'flex items-center gap-2.5',
                   'transition-all duration-150',
                   isSelected
-                    ? 'bg-[#1B2A4E] shadow-md'
+                    ? 'bg-[#1B2A4E] shadow-sm'
                     : 'hover:bg-gray-100'
                 )}
               >
                 {/* Avatar */}
                 <div
                   className={cn(
-                    'w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm font-bold',
+                    'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-bold',
                     isSelected ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
                   )}
                 >
@@ -108,7 +108,7 @@ export const StudentSearch = ({ selectedStudent, onSelect }: StudentSearchProps)
                 <div className="min-w-0 flex-1">
                   <p
                     className={cn(
-                      'text-sm font-semibold truncate leading-tight',
+                      'text-[13px] font-semibold truncate leading-tight',
                       isSelected ? 'text-white' : 'text-gray-900'
                     )}
                   >
@@ -116,7 +116,7 @@ export const StudentSearch = ({ selectedStudent, onSelect }: StudentSearchProps)
                   </p>
                   <p
                     className={cn(
-                      'text-xs truncate mt-0.5',
+                      'text-[11px] truncate mt-0.5',
                       isSelected ? 'text-blue-200' : 'text-gray-500'
                     )}
                   >

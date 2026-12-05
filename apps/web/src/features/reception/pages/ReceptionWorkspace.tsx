@@ -1,4 +1,10 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, ChevronDown, Coins, Loader2, MessageSquare, PhoneCall, Radio, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import { communicationApi } from '@/features/communication/api/communication.api';
+import { useBulkCall, useBulkWhatsApp } from '@/features/communication/hooks/useCommunication';
 import { PrincipalHeaderWidget } from '@/features/principal/components/PrincipalHeaderWidget';
 import { ReceptionActionCard } from '../components/ReceptionActionCard';
 import { Timeline, TimelineEntry } from '../components/Timeline';
@@ -16,9 +22,7 @@ import { useReceptionTasks } from '../hooks/useReceptionTasks';
 import { useFollowUps } from '@/features/enquiries/hooks/useFollowUps';
 import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
 import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEventsWidget';
-import { OneClickParentBroadcastCard } from '@/features/communication/components/OneClickParentBroadcastCard';
-import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
-import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
+import { ProactiveAgentInsightsCard } from '@/features/communication/components/ProactiveAgentInsightsCard';
 import { localDateString } from '@/lib/date';
 
 // ── Static data ──────────────────────────────────────────────────────────────
@@ -150,16 +154,234 @@ const RECEPTION_QUICK_LINKS: { label: string; path: string; d: string }[] = [
   { label: 'Attendance', path: '/reception/attendance', d: 'M5 6h14v13H5zM5 10h14M9 4v3M15 4v3M9 15l2 2 4-4' },
   { label: 'Print Inbox', path: '/reception/print-inbox', d: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z' },
   { label: 'Resumes', path: '/reception/candidates', d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8' },
-  { label: 'Messages', path: '/communication', d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' },
+  { label: 'Agent Hub', path: '/communication', d: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8' },
   { label: 'Staff Chat', path: '/chat', d: 'M3 6h18v12H3zM3 7l9 7 9-7' },
   { label: 'Reports', path: '/reception/reports', d: 'M18 20V10M12 20V4M6 20v-6' },
 ];
 
+function QuickParentReachCard({ onOpenHub }: { onOpenHub: () => void }) {
+  const bulkWhatsApp = useBulkWhatsApp();
+  const bulkCall = useBulkCall();
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    channel: 'whatsapp' | 'call';
+    audience: 'absent_today' | 'fee_defaulters' | 'all_parents';
+    title: string;
+    subtitle: string;
+  } | null>(null);
+  const [draftText, setDraftText] = useState('');
+
+  const credits = useQuery({
+    queryKey: ['communications', 'credits'],
+    queryFn: communicationApi.getCredits,
+    refetchInterval: 60_000,
+  });
+  const remainingChars = credits.data?.elevenLabs.remainingCharacters;
+  const estMins = credits.data?.elevenLabs.estimatedMinutesLeft;
+  const busy = bulkWhatsApp.isPending || bulkCall.isPending;
+
+  const confirmAndSend = async () => {
+    if (!pendingConfirm) return;
+    const text = draftText.trim();
+    if (!text) {
+      toast.error('Please enter a message template first');
+      return;
+    }
+    try {
+      if (pendingConfirm.channel === 'whatsapp') {
+        const res = await bulkWhatsApp.mutateAsync({ audience: pendingConfirm.audience, message: text });
+        toast.success(`${pendingConfirm.title}: WhatsApp queued for ${res.totalRecipients} parents`);
+      } else {
+        const res = await bulkCall.mutateAsync({
+          audience: pendingConfirm.audience,
+          script: text,
+          voiceUrl: 'https://schoolos-voices.vercel.app/ward-is-absent.mp3',
+        });
+        toast.success(`${pendingConfirm.title}: Voice calls queued for ${res.totalRecipients} parents`);
+      }
+      setPendingConfirm(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Action failed');
+    }
+  };
+
+  const presets = [
+    {
+      title: 'Absent Today',
+      subtitle: 'Notify parents of absent students',
+      audience: 'absent_today' as const,
+      text: 'Dear Parent, your ward is marked absent today. Kindly inform the school office if this is an unplanned absence.',
+    },
+    {
+      title: 'Fee Defaulters',
+      subtitle: 'Remind parents with pending fees',
+      audience: 'fee_defaulters' as const,
+      text: 'Gentle reminder from SchoolOS: Your child’s school fee payment is due. Kindly clear the pending dues at your earliest convenience.',
+    },
+    {
+      title: 'All Parents Notice',
+      subtitle: 'Quick school-wide update or call',
+      audience: 'all_parents' as const,
+      text: 'Important update from the school front office. Please check your SchoolOS portal for details.',
+    },
+  ];
+
+  const openConfirm = (
+    channel: 'whatsapp' | 'call',
+    p: (typeof presets)[number],
+  ) => {
+    setDraftText(p.text);
+    setPendingConfirm({
+      channel,
+      audience: p.audience,
+      title: p.title,
+      subtitle: p.subtitle,
+    });
+  };
+
+  return (
+    <div className="bg-white rounded-[18px] border border-[#E8E2D6] p-4 shadow-xs space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onOpenHub}
+          className="flex items-center gap-2.5 text-left group cursor-pointer min-w-0"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#EEF1F8] flex items-center justify-center shrink-0">
+            <Radio className="w-4 h-4 text-[#254A9A]" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm font-bold text-[#1B2A4E] group-hover:underline">Parent WhatsApp &amp; Calling</h3>
+              {typeof remainingChars === 'number' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                  <Coins className="w-3 h-3 text-amber-600" />
+                  {remainingChars.toLocaleString('en-IN')} credits{estMins !== undefined ? ` (~${estMins}m)` : ''}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-[#55607A] truncate">1-tap reminders or tap arrow for full console &amp; credits</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenHub}
+          aria-label="Open WhatsApp and Calling Hub"
+          title="Open dedicated WhatsApp & Calling Hub"
+          className="w-9 h-9 rounded-full bg-[#1B2A4E] hover:bg-[#254A9A] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+        >
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {presets.map((p) => (
+          <div key={p.title} className="rounded-xl border border-[#E8E2D6] bg-[#FBF8F3] p-3 flex flex-col justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-[#1B2A4E]">{p.title}</div>
+              <div className="text-[11px] text-[#55607A]">{p.subtitle}</div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => openConfirm('whatsapp', p)}
+                className="flex-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+              >
+                {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <MessageSquare className="w-3 h-3" />}
+                WhatsApp
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => openConfirm('call', p)}
+                className="flex-1 h-8 px-2.5 rounded-lg bg-[#1B2A4E] hover:bg-[#152240] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
+              >
+                {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <PhoneCall className="w-3 h-3" />}
+                Call
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {pendingConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-3"
+          onClick={() => !busy && setPendingConfirm(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-[#E8E2D6] p-4 shadow-xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-bold text-[#1B2A4E]">
+                  Confirm {pendingConfirm.channel === 'whatsapp' ? 'WhatsApp Message' : 'Voice Call'} · {pendingConfirm.title}
+                </h4>
+                <p className="text-[11px] text-[#55607A]">{pendingConfirm.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingConfirm(null)}
+                aria-label="Close"
+                className="w-7 h-7 rounded-full bg-[#FBF8F3] hover:bg-[#EFEAE0] text-[#1B2A4E] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#55607A]">
+                {pendingConfirm.channel === 'whatsapp' ? 'Message Template' : 'Voice Call Script Template'}
+              </label>
+              <textarea
+                rows={4}
+                value={draftText}
+                onChange={(e) => setDraftText(e.target.value)}
+                className="w-full rounded-xl border border-[#E8E2D6] bg-[#FBF8F3] px-3 py-2 text-xs text-[#1B2A4E] focus:outline-none focus:bg-white resize-y"
+              />
+              {pendingConfirm.channel === 'call' && (
+                <p className="text-[11px] text-[#55607A]">
+                  Est. call cost: ~{Math.max(80, draftText.trim().length)} credits / parent
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingConfirm(null)}
+                className="h-9 px-3.5 rounded-xl border border-[#E8E2D6] bg-white hover:bg-[#FBF8F3] text-xs font-semibold text-[#1B2A4E] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void confirmAndSend()}
+                className={`h-9 px-4 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer ${
+                  pendingConfirm.channel === 'whatsapp'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-[#1B2A4E] hover:bg-[#152240]'
+                }`}
+              >
+                {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {pendingConfirm.channel === 'whatsapp' ? 'Confirm & Send WhatsApp' : 'Confirm & Start Calls'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
   const { user } = useAuth();
-  const { theme } = useTeacherTheme();
-  const ambient = useAmbientWinter(user?.role);
-  const winterOn = ambient.active && theme !== 'dark';
+  const [showMoreLinks, setShowMoreLinks] = useState(false);
   const { data: waiting } = useVisitors({ status: 'waiting', limit: 1 });
   const { data: onSite } = useVisitors({ onlyOnSite: true, limit: 1 });
   const { data: tasks } = useReceptionTasks({ status: 'open', mine: true, limit: 1 });
@@ -169,67 +391,80 @@ function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
 
   return (
     <div className="flex-1 w-full overflow-x-hidden bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      <div className="w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
+      <div className="w-full max-w-[1200px] mx-auto px-2 sm:px-4 pt-4 pb-24 md:py-6 space-y-4">
         <div className="text-center">
-          {!winterOn && (
-            <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
-              {greeting()}
-              {firstName ? `, ${firstName}` : ''}
-            </h1>
-          )}
+          <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
           <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">
             Front office, visitors &amp; daily follow-ups.
           </p>
         </div>
 
-        {/* Quick launch */}
+        {/* Quick launch — 9 icons + Expand toggle (downward arrow) in slot 10; when expanded shows Staff Chat, Reports + upward arrow */}
         <div className="grid grid-cols-5 sm:grid-cols-5 lg:grid-cols-10 gap-2 sm:gap-3">
-          {RECEPTION_QUICK_LINKS.map((q) => (
+          {(showMoreLinks ? RECEPTION_QUICK_LINKS : RECEPTION_QUICK_LINKS.slice(0, 9)).map((q) => (
             <button
               key={q.label}
               type="button"
               onClick={() => onNavigate(q.path)}
               className="group flex flex-col items-center gap-1.5 text-[11px] sm:text-[12px] text-[#1B2A4E] font-medium cursor-pointer"
             >
-              <span className="relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full bg-[#EEF1F8] flex items-center justify-center transition-all group-hover:-translate-y-[2px] group-hover:bg-[#E2E8F5]">
-                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#254A9A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <span className="relative w-[50px] h-[50px] sm:w-[56px] sm:h-[56px] rounded-full bg-[#EEF1F8] flex items-center justify-center transition-all group-hover:-translate-y-[2px] group-hover:bg-[#E2E8F5]">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#254A9A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                   <path d={q.d} />
                 </svg>
               </span>
               <span className="text-center leading-tight">{q.label}</span>
             </button>
           ))}
-        </div>
 
-        {/* 3 Key Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button type="button" onClick={() => onNavigate('/reception/visitors')} className={`${card} p-5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
-            <div className="text-[13px] text-[#55607A]">Visitors Waiting</div>
-            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{waiting?.meta.total ?? '—'}</div>
-            <span className="text-[11px] font-semibold text-emerald-600">
-              {onSite?.meta.total ?? 0} visitor{(onSite?.meta.total ?? 0) === 1 ? '' : 's'} on site
+          <button
+            type="button"
+            onClick={() => setShowMoreLinks((v) => !v)}
+            aria-label={showMoreLinks ? 'Show less' : 'Show more'}
+            className="group flex flex-col items-center gap-1.5 text-[11px] sm:text-[12px] text-[#1B2A4E] font-medium cursor-pointer"
+          >
+            <span className="relative w-[50px] h-[50px] sm:w-[56px] sm:h-[56px] rounded-full bg-[#EEF1F8] flex items-center justify-center transition-all group-hover:-translate-y-[2px] group-hover:bg-[#E2E8F5]">
+              <ChevronDown className={`w-5 h-5 text-[#254A9A] transition-transform ${showMoreLinks ? 'rotate-180' : ''}`} />
             </span>
-          </button>
-
-          <button type="button" onClick={() => onNavigate('/reception/tasks')} className={`${card} p-5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
-            <div className="text-[13px] text-[#55607A]">Open Tasks</div>
-            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{tasks?.meta.total ?? '—'}</div>
-            <span className="text-[11px] font-semibold text-amber-600">
-              {(tasks?.meta.total ?? 0) > 0 ? `${tasks?.meta.total} assigned to you` : 'All caught up'}
-            </span>
-          </button>
-
-          <button type="button" onClick={() => onNavigate('/reception/follow-ups')} className={`${card} p-5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
-            <div className="text-[13px] text-[#55607A]">Follow-ups Due</div>
-            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{followUps?.meta.total ?? '—'}</div>
-            <span className="text-[11px] font-semibold text-[#254A9A]">
-              Admission leads due today
-            </span>
+            <span className="text-center leading-tight">{showMoreLinks ? 'Less' : 'More'}</span>
           </button>
         </div>
 
-        {/* 1-Click Parent WhatsApp & AI Voice Call Broadcast */}
-        <OneClickParentBroadcastCard />
+        {/* 3 Thin Key Metrics */}
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+          <button type="button" onClick={() => onNavigate('/reception/visitors')} className={`${card} p-2.5 sm:p-3.5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
+            <div className="text-[11px] sm:text-xs text-[#55607A] truncate">Visitors Waiting</div>
+            <div className="text-lg sm:text-2xl font-bold text-[#1B2A4E] mt-0.5 leading-tight">{waiting?.meta.total ?? '—'}</div>
+            <span className="block text-[10px] sm:text-[11px] font-semibold text-emerald-600 truncate">
+              {onSite?.meta.total ?? 0} on site
+            </span>
+          </button>
+
+          <button type="button" onClick={() => onNavigate('/reception/tasks')} className={`${card} p-2.5 sm:p-3.5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
+            <div className="text-[11px] sm:text-xs text-[#55607A] truncate">Open Tasks</div>
+            <div className="text-lg sm:text-2xl font-bold text-[#1B2A4E] mt-0.5 leading-tight">{tasks?.meta.total ?? '—'}</div>
+            <span className="block text-[10px] sm:text-[11px] font-semibold text-amber-600 truncate">
+              {(tasks?.meta.total ?? 0) > 0 ? `${tasks?.meta.total} assigned` : 'All caught up'}
+            </span>
+          </button>
+
+          <button type="button" onClick={() => onNavigate('/reception/follow-ups')} className={`${card} p-2.5 sm:p-3.5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
+            <div className="text-[11px] sm:text-xs text-[#55607A] truncate">Follow-ups Due</div>
+            <div className="text-lg sm:text-2xl font-bold text-[#1B2A4E] mt-0.5 leading-tight">{followUps?.meta.total ?? '—'}</div>
+            <span className="block text-[10px] sm:text-[11px] font-semibold text-[#254A9A] truncate">
+              Due today
+            </span>
+          </button>
+        </div>
+
+        {/* AI Agent Proactive Alerts (unpaid fees, absent parents, follow-ups) */}
+        <ProactiveAgentInsightsCard />
+
+        {/* Simple Home-Screen Parent WhatsApp & Calling Card (arrow opens dedicated Hub) */}
+        <QuickParentReachCard onOpenHub={() => onNavigate('/communication/agent-hub')} />
 
         {/* Emergency half-day student leave — same record the principal and
             class teachers see on their dashboards */}
@@ -308,11 +543,7 @@ export const ReceptionWorkspace = () => {
   // no icons or decoration (2026-10-03 feedback: match the clean Vought 7
   // admin dashboard style).
   if (isReception) {
-    return (
-      <PageContainer>
-        <ReceptionHome onNavigate={navigate} />
-      </PageContainer>
-    );
+    return <ReceptionHome onNavigate={navigate} />;
   }
 
   return (

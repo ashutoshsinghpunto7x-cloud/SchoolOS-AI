@@ -1,5 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { apiClient } from '@/services/api';
+import { ProactiveAgentInsightsCard } from '@/features/communication/components/ProactiveAgentInsightsCard';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { usePrincipalDashboard } from '../hooks/usePrincipal';
 import { useAnalytics } from '@/features/reports/hooks/useReports';
@@ -11,8 +15,6 @@ import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/Emer
 import { useNeedsSubstitute } from '@/features/timetable/hooks/useTimetable';
 import { SubstitutionPlan, localDateString } from '@/features/timetable/components/SubstitutionPlan';
 import { getPrincipalPagePath } from '@/components/topbar/AppLauncherModal';
-import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
-import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 
 // Principal home — every number on this page comes from the live API
 // (/principal/dashboard, attendance analytics, and the four pending-approval
@@ -46,6 +48,7 @@ export const PrincipalWorkspace = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  const [showMoreLinks, setShowMoreLinks] = useState(false);
 
   const { data, isLoading, error, refetch } = usePrincipalDashboard();
   const today = localDateString();
@@ -56,6 +59,29 @@ export const PrincipalWorkspace = () => {
   const { data: discounts, isError: discountsFailed } = usePendingDiscounts();
   const { data: changeRequests, isError: editsFailed } = usePendingChangeRequests();
   const { data: uncovered } = useNeedsSubstitute(today);
+  const { data: staffSummary } = useQuery({
+    queryKey: ['staff-attendance', 'summary'],
+    queryFn: async () => {
+      const res = await apiClient.get<{
+        data: {
+          date: string;
+          teaching: { total: number; present: number; absent: number; unmarked: number };
+          nonTeaching: { total: number; present: number; absent: number; unmarked: number };
+          breakdown: Array<{
+            label: string;
+            category: 'teaching' | 'non_teaching';
+            total: number;
+            present: number;
+            absent: number;
+            late: number;
+            unmarked: number;
+          }>;
+        };
+      }>('/staff-attendance/summary');
+      return res.data.data;
+    },
+    refetchInterval: 60_000,
+  });
 
   const lowest = useMemo(() => {
     const rows = analytics?.category === 'attendance' ? analytics.data.byClass : [];
@@ -70,9 +96,6 @@ export const PrincipalWorkspace = () => {
   }
 
   const firstName = user?.firstName ?? '';
-  const { theme } = useTeacherTheme();
-  const ambient = useAmbientWinter(user?.role);
-  const winterOn = ambient.active && theme !== 'dark';
   const attendance = data?.attendance.today;
   const attendanceRate = attendance && attendance.total > 0 ? Math.round(attendance.attendanceRate) : null;
   const pendingLeaves = leaves?.length ?? 0;
@@ -134,12 +157,10 @@ export const PrincipalWorkspace = () => {
     <div className="flex-1 w-full overflow-x-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       <div className="w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
         <div className="text-center">
-          {!winterOn && (
-            <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
-              {greeting()}
-              {firstName ? `, ${firstName}` : ''}
-            </h1>
-          )}
+          <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
           <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">Pick up where you left off.</p>
         </div>
 
@@ -156,9 +177,9 @@ export const PrincipalWorkspace = () => {
           </div>
         )}
 
-        {/* Quick launch */}
-        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-[repeat(13,minmax(0,1fr))] gap-2 sm:gap-3">
-          {QUICK_LINKS.map((q) => (
+        {/* Quick launch — 11 icons + Expand toggle (downward arrow) in slot 12; expands to show all 13 + upward arrow */}
+        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2 sm:gap-3">
+          {(showMoreLinks ? QUICK_LINKS : QUICK_LINKS.slice(0, 11)).map((q) => (
             <button
               key={q.label}
               type="button"
@@ -180,6 +201,18 @@ export const PrincipalWorkspace = () => {
               <span className="text-center leading-tight">{q.label}</span>
             </button>
           ))}
+
+          <button
+            type="button"
+            onClick={() => setShowMoreLinks((v) => !v)}
+            aria-label={showMoreLinks ? 'Show less' : 'Show more'}
+            className="group flex flex-col items-center gap-1.5 text-[11px] sm:text-[12px] text-[#1B2A4E] font-medium cursor-pointer"
+          >
+            <span className="relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full bg-[#EEF1F8] flex items-center justify-center transition-all group-hover:-translate-y-[2px] group-hover:bg-[#E2E8F5]">
+              <ChevronDown className={`w-5 h-5 text-[#254A9A] transition-transform ${showMoreLinks ? 'rotate-180' : ''}`} />
+            </span>
+            <span className="text-center leading-tight">{showMoreLinks ? 'Less' : 'More'}</span>
+          </button>
         </div>
 
         {/* Key metrics */}
@@ -311,6 +344,63 @@ export const PrincipalWorkspace = () => {
           </span>
           <span className="text-[12px] font-semibold text-[#D9822B]">View →</span>
         </button>
+
+        {/* AI Agent Proactive Insights & WhatsApp/Calling Hub */}
+        <ProactiveAgentInsightsCard />
+
+        {/* Teaching & Non-Teaching Staff Attendance (Cleaners, Drivers, Peons, Teachers) */}
+        {staffSummary && (
+          <div className={`${card} p-5 space-y-3`}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[16px] font-bold text-[#1B2A4E]">All Staff Attendance Today</div>
+                <p className="text-xs text-[#55607A] m-0">
+                  Teaching &amp; non-teaching staff (cleaners, peons, drivers, front desk)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/attendance-qr')}
+                className="text-[12px] font-semibold text-[#D9822B] hover:underline cursor-pointer shrink-0"
+              >
+                Mark / QR →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-xl bg-[#FBF8F3] border border-[#E8E2D6] p-3">
+                <div className="text-xs font-semibold text-[#55607A]">Teaching Staff</div>
+                <div className="text-xl font-bold text-[#1B2A4E] mt-0.5">
+                  {staffSummary.teaching.present} / {staffSummary.teaching.total} present
+                </div>
+                <div className="text-[11px] text-[#55607A]">
+                  {staffSummary.teaching.absent} absent · {staffSummary.teaching.unmarked} unmarked
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#FBF8F3] border border-[#E8E2D6] p-3">
+                <div className="text-xs font-semibold text-[#55607A]">Non-Teaching (Cleaners, Drivers, Support)</div>
+                <div className="text-xl font-bold text-[#1B2A4E] mt-0.5">
+                  {staffSummary.nonTeaching.present} / {staffSummary.nonTeaching.total} present
+                </div>
+                <div className="text-[11px] text-[#55607A]">
+                  {staffSummary.nonTeaching.absent} absent · {staffSummary.nonTeaching.unmarked} unmarked
+                </div>
+              </div>
+            </div>
+            {staffSummary.breakdown.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {staffSummary.breakdown.map((b) => (
+                  <span
+                    key={`${b.category}-${b.label}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#E8E2D6] text-[11px] text-[#1B2A4E]"
+                  >
+                    <span className="font-semibold capitalize">{b.label}</span>
+                    <span className="text-emerald-700 font-bold">{b.present + b.late}/{b.total}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <EmergencyHalfDayLeaveCard />
       </div>

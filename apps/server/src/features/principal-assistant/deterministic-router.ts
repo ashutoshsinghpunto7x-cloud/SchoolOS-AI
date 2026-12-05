@@ -208,6 +208,10 @@ const INTENT_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
     id: 'RESULTS_ANALYSIS',
     pattern: /\b(results?\s+analysis|pass\s+(?:percentage|%)\s+(?:of\s+each\s+class|per\s+class)|weakest\s+subject|class\s+\d+\s*[a-z]?\s+\w+\s+average)\b/i,
   },
+  {
+    id: 'ACCOUNT_LOGS',
+    pattern: /\b(account\s+logs?|audit\s+logs?|activity\s+logs?|login\s+logs?|user\s+logs?|accountant\s+logs?)\b/i,
+  },
 ];
 
 // Plain imperative commands whose meaning cannot be mistaken. Deciding them in code stops them
@@ -332,6 +336,30 @@ export function formatDeterministicData(intentId: string, data: unknown, hindi: 
   if (intentId === 'FEE_SUMMARY' && typeof d.totalCollected === 'number' && typeof d.totalOutstanding === 'number') {
     const pct = typeof d.collectionPercentage === 'number' ? ` (${d.collectionPercentage}% collected)` : '';
     return `Fee Summary: ₹${d.totalCollected.toLocaleString('en-IN')} collected, ₹${d.totalOutstanding.toLocaleString('en-IN')} outstanding${pct}.`;
+  }
+  if (intentId === 'ACCOUNT_LOGS' && Array.isArray(d.recentAuditLogs)) {
+    const logs = d.recentAuditLogs as Array<{ action?: string; user?: string; resource?: string; at?: string }>;
+    const payments = Array.isArray(d.recentAccountPayments)
+      ? (d.recentAccountPayments as Array<{ receipt?: string; amount?: number; mode?: string; by?: string }>)
+      : [];
+    const lines: string[] = [];
+    if (logs.length > 0) {
+      lines.push(`Recent Account & Audit Logs (${d.totalAuditEvents ?? logs.length} total):`);
+      for (const l of logs.slice(0, 8)) {
+        const when = l.at ? new Date(l.at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '';
+        lines.push(`• ${l.user ?? 'User'} — ${l.action ?? 'activity'} (${l.resource ?? 'system'})${when ? ` · ${when}` : ''}`);
+      }
+    } else {
+      lines.push('No user account/audit log events recorded yet.');
+    }
+    if (payments.length > 0) {
+      lines.push('');
+      lines.push(`Recent Fee / Account Entries (${payments.length}):`);
+      for (const p of payments.slice(0, 5)) {
+        lines.push(`• ${p.receipt ?? 'Receipt'}: ₹${(p.amount ?? 0).toLocaleString('en-IN')} (${p.mode ?? 'cash'})${p.by ? ` by ${p.by}` : ''}`);
+      }
+    }
+    return lines.join('\n');
   }
 
   return null;

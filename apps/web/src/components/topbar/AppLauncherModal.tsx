@@ -84,6 +84,7 @@ export const PRINCIPAL_SECTIONS: SubMenuGroup[] = [
       { id: 'enquiries', label: 'Admission Enquiries & Leads', path: '/enquiries' },
       { id: 'student_change_requests', label: 'Student Record Edit Requests', path: '/principal/approvals' },
       { id: 'student_communications', label: 'Parent & Student Messaging', path: '/communication' },
+      { id: 'agent_hub', label: 'WhatsApp & Calling Hub', path: '/communication/agent-hub' },
     ],
   },
   {
@@ -177,6 +178,7 @@ export const ADMIN_SECTIONS: SubMenuGroup[] = [
       { id: 'new_admission', label: 'New Admission', path: '/students/new' },
       { id: 'enquiries', label: 'Admissions & Enquiries', path: '/enquiries' },
       { id: 'student_communications', label: 'Communication', path: '/communication' },
+      { id: 'agent_hub', label: 'WhatsApp & Calling Hub', path: '/communication/agent-hub' },
     ],
   },
   {
@@ -277,6 +279,7 @@ export const RECEPTION_SECTIONS: SubMenuGroup[] = [
     items: [
       { id: 'enquiries', label: "Today's Follow-ups", path: '/reception/follow-ups' },
       { id: 'student_communications', label: 'Communication', path: '/communication' },
+      { id: 'agent_hub', label: 'WhatsApp & Calling Hub', path: '/communication/agent-hub' },
     ],
   },
   {

@@ -16,6 +16,10 @@ router.use(authenticate);
 // trigger outbound contact or read the school's communication history.
 const canAccessCommunications = authorize('admin', 'principal', 'reception');
 
+router.get('/credits', canAccessCommunications, communicationController.credits);
+router.get('/broadcast-jobs', canAccessCommunications, communicationController.broadcastJobs);
+router.get('/fee-defaulters', canAccessCommunications, communicationController.feeDefaulters);
+router.get('/absent-today', canAccessCommunications, communicationController.absentToday);
 router.get('/', canAccessCommunications, communicationController.list);
 router.get('/student/:studentId', canAccessCommunications, communicationController.listByStudent);
 router.get('/:id', canAccessCommunications, communicationController.getById);

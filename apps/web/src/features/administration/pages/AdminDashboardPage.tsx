@@ -3,8 +3,6 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAdminOverview } from '../hooks/useAdminOverview';
 import type { AdminOverviewData } from '@schoolos/types';
-import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
-import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 
 const QUICK_LINKS: { label: string; path: string; d: string }[] = [
   { label: 'Users', path: '/administration/users', d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
@@ -133,9 +131,6 @@ function Alerts({ alerts, onGo }: { alerts: AdminOverviewData['alerts']; onGo: (
 export const AdminDashboardPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { theme } = useTeacherTheme();
-  const ambient = useAmbientWinter(user?.role);
-  const winterOn = ambient.active && theme !== 'dark';
   const { data, isLoading, isError, error, refetch, isFetching } = useAdminOverview();
   const firstName = user?.firstName ?? '';
 
@@ -144,12 +139,10 @@ export const AdminDashboardPage = () => {
       <div className="w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-7">
         {/* Greeting */}
         <div className="text-center">
-          {!winterOn && (
-            <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
-              {greeting()}
-              {firstName ? `, ${firstName}` : ''}
-            </h1>
-          )}
+          <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
           <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">
             Pick up where you left off.{' '}
             <button

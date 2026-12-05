@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { principalAssistantService } from './principal-assistant.service';
 import { principalAssistantActionService } from './principal-assistant.action.service';
+import { getProactiveInsights } from './proactive-insights.service';
 import { exportAnswer } from './principal-assistant.export';
 import { sendSuccess } from '../../lib/response';
 import { buildAuthContext } from '../../lib/auth-context';
@@ -49,6 +50,15 @@ export const principalAssistantController = {
       const ctx    = buildAuthContext(req.user!, req.ip);
       const result = await principalAssistantActionService.execute(req.body, ctx);
       sendSuccess(res, result);
+    } catch (err) { next(err); }
+  },
+
+  /** GET /principal-assistant/proactive-insights — role-scoped AI action cards. */
+  async proactiveInsights(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx      = buildAuthContext(req.user!, req.ip);
+      const insights = await getProactiveInsights(ctx);
+      sendSuccess(res, { insights });
     } catch (err) { next(err); }
   },
 };

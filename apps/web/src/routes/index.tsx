@@ -149,6 +149,10 @@ const CommunicationWorkspace = lazyPage(
   () => import('@/features/communication/pages/CommunicationWorkspace'),
   'CommunicationWorkspace',
 );
+const WhatsAppCallingDashboardPage = lazyPage(
+  () => import('@/features/communication/pages/WhatsAppCallingDashboardPage'),
+  'WhatsAppCallingDashboardPage',
+);
 const OpsLayout = lazyPage(
   () => import('@/features/ops-center/layouts/OpsLayout'),
   'OpsLayout',
@@ -1295,6 +1299,7 @@ export const router = createBrowserRouter([
               { path: 'students/:id', element: <StudentProfilePage /> },
               { path: 'students/:id/edit', element: <EditStudentPage /> },
               { path: 'students/:id/communications', element: <StudentCommunicationsPage /> },
+              { path: 'communication/agent-hub', element: <WhatsAppCallingDashboardPage /> },
 
               // Attendance
               { path: 'attendance', element: <AttendanceWorkspace /> },
