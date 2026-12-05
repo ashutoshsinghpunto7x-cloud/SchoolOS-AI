@@ -195,7 +195,7 @@ export const principalAssistantService = {
       return {
         type: 'text',
         reply:
-          "Hi! I'm your SchoolOS Assistant. Ask me about today's attendance, a student's fees or marks, pending follow-ups, or tell me to message teachers or parents.",
+          "Hi. Ask about attendance, fees, marks, follow-ups, or tell me to message teachers/parents.",
       };
     }
 
