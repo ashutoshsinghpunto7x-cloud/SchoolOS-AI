@@ -178,11 +178,14 @@ export function MobileDock() {
             onClick={() => navigate(it.path ?? homePath)}
             aria-label={it.label}
             className={cn(
-              'flex-1 max-w-[48px] h-9 rounded-xl flex items-center justify-center text-white transition-all active:scale-90 cursor-pointer',
+              'flex-1 min-w-0 max-w-[64px] py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-white transition-all active:scale-90 cursor-pointer',
               it.isActive(location.pathname, key) ? 'bg-[#2C4177]' : 'text-white/80 hover:text-white',
             )}
           >
             {it.icon}
+            <span className="w-full px-0.5 text-center text-[10px] font-medium leading-tight tracking-tight truncate">
+              {it.label}
+            </span>
           </button>
         ))}
       </nav>
