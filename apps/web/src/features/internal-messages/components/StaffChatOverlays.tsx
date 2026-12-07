@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -58,7 +58,25 @@ export function PlusFlowModal({
   const [step, setStep] = useState<PlusFlowStep>('select');
   const [search, setSearch] = useState('');
 
-  // New Contact form state (Admin only)
+  // Lock modal geometry to window.visualViewport so mobile keyboard never pushes or shifts the modal while typing.
+  const [vp, setVp] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const syncVp = () => {
+      const vv = window.visualViewport;
+      if (!vv) return;
+      setVp({ top: vv.offsetTop, height: vv.height });
+    };
+    syncVp();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', syncVp);
+    vv?.addEventListener('scroll', syncVp);
+    return () => {
+      vv?.removeEventListener('resize', syncVp);
+      vv?.removeEventListener('scroll', syncVp);
+    };
+  }, []);
+
+  // New Contact form state (Admin/Principal only)
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -139,7 +157,7 @@ export function PlusFlowModal({
               key={c.userId}
               type="button"
               onClick={() => onStartChat(c.roomKey)}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-[#F5F6F6] text-left cursor-pointer transition-all duration-150 animate-in fade-in slide-in-from-bottom-1"
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-[#F5F6F6] text-left cursor-pointer transition-colors duration-150"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span className="w-9 h-9 rounded-full bg-[#1B2A4E] text-white text-xs font-bold flex items-center justify-center shrink-0">
@@ -190,11 +208,12 @@ export function PlusFlowModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4 animate-in fade-in duration-150"
+      className="fixed left-0 right-0 z-50 flex items-start sm:items-center justify-center bg-black/40 p-2 sm:p-4 animate-in fade-in duration-150"
+      style={vp ? { top: `${vp.top}px`, height: `${vp.height}px` } : { top: 0, bottom: 0 }}
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in slide-in-from-bottom-4 duration-200"
+        className="w-full sm:max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-full sm:max-h-[85vh] animate-in fade-in duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
