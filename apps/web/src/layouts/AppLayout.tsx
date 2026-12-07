@@ -110,7 +110,7 @@ function AppLayoutInner() {
           <Topbar onMenuToggle={() => setSidebarOpen(prev => !prev)} />
         )}
 
-        <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col">
+        <main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col">
           {activeRestriction ? (
             <ModuleRestrictedNotice restriction={activeRestriction} />
           ) : (

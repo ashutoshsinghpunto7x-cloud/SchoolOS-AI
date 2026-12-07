@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  CalendarPlus,
   Check,
   CheckCheck,
   CheckCircle2,
@@ -20,12 +22,14 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
+import { eventsApi } from '@/features/events/api/events.api';
 import {
   staffChatApi,
   type ChatAttachment,
   type ChatMessageItem,
   type ChatRoom,
 } from '../api/staff-chat.api';
+import { extractCalendarEventFromText } from '../utils/chatCalendarSync';
 import { ChatMediaView, formatBytes } from './ChatMedia';
 import {
   AcknowledgeStatusModal,
@@ -45,9 +49,12 @@ const unreadKey = ['staff-chat', 'unread'] as const;
 const messagesKey = (roomKey: string) => ['staff-chat', 'messages', roomKey] as const;
 
 const PINNED_STORAGE_KEY = 'schoolos:chat:pinned';
+const FAVORITES_STORAGE_KEY = 'schoolos:chat:favorites';
 const ACK_STORAGE_KEY = 'schoolos:chat:acknowledged';
 const CUSTOM_CONTACTS_KEY = 'schoolos:chat:custom_contacts';
 const CUSTOM_GROUPS_KEY = 'schoolos:chat:custom_groups';
+const CUSTOM_GROUP_MSGS_KEY = 'schoolos:chat:custom_group_msgs';
+const SYNCED_CALENDAR_KEY = 'schoolos:chat:synced_calendar';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -126,12 +133,24 @@ type ChatFilter = 'all' | 'unread' | 'favorites';
 
 export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | null }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
   const me = user?.userId ?? '';
-  const isPrincipal = isPrincipalRole(user?.role) || user?.role === 'admin';
+  const isAdmin = user?.role === 'admin';
+  const isPrincipal = isPrincipalRole(user?.role) || isAdmin;
 
-  const [activeKey, setActiveKey] = useState<string | null>(initialRoomKey ?? null);
-  const [bottomTab, setBottomTab] = useState<BottomTab>('chat');
+  const activeKey = searchParams.get('room') ?? initialRoomKey ?? null;
+  const rawView = searchParams.get('view');
+  const bottomTab: BottomTab = rawView === 'groups' || rawView === 'contacts' ? rawView : 'chat';
+
+  const setBottomTab = (next: BottomTab) => {
+    const p = new URLSearchParams(searchParams);
+    if (next === 'chat') p.delete('view');
+    else p.set('view', next);
+    setSearchParams(p, { replace: true });
+  };
+
   const [filter, setFilter] = useState<ChatFilter>('all');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
@@ -139,9 +158,13 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
   const [ackModalOpen, setAckModalOpen] = useState(false);
 
   const [pinnedKeys, setPinnedKeys] = useState<string[]>(() => readJson(PINNED_STORAGE_KEY, []));
+  const [favoriteKeys, setFavoriteKeys] = useState<string[]>(() => readJson(FAVORITES_STORAGE_KEY, []));
   const [acknowledgedMsgs, setAcknowledgedMsgs] = useState<Record<string, boolean>>(() => readJson(ACK_STORAGE_KEY, {}));
   const [customContacts, setCustomContacts] = useState<CustomContact[]>(() => readJson(CUSTOM_CONTACTS_KEY, []));
   const [customGroups, setCustomGroups] = useState<CustomGroup[]>(() => readJson(CUSTOM_GROUPS_KEY, []));
+  const [customGroupMsgs, setCustomGroupMsgs] = useState<Record<string, ChatMessageItem[]>>(() => readJson(CUSTOM_GROUP_MSGS_KEY, {}));
+  const [syncedCalendarMsgs, setSyncedCalendarMsgs] = useState<Record<string, boolean>>(() => readJson(SYNCED_CALENDAR_KEY, {}));
+  const [syncingMsgId, setSyncingMsgId] = useState<string | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -149,8 +172,6 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
   const [staged, setStaged] = useState<{ file: File; url?: string } | null>(null);
   const [uploads, setUploads] = useState<ChatMessageItem[]>([]);
   const [mediaError, setMediaError] = useState<string | null>(null);
-
-  useEffect(() => { if (initialRoomKey) setActiveKey(initialRoomKey); }, [initialRoomKey]);
 
   const rooms = useQuery({ queryKey: roomsKey, queryFn: staffChatApi.rooms, refetchInterval: 30_000, refetchOnWindowFocus: true });
   const contacts = rooms.data?.contacts ?? [];
@@ -172,26 +193,40 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
     return set;
   }, [rooms.data, contacts]);
 
-  const active: ChatRoom | undefined = useMemo(() => {
+  const activeCustomGroup = useMemo(
+    () => (activeKey ? customGroups.find((g) => g.roomKey === activeKey || g.id === activeKey) : undefined),
+    [activeKey, customGroups],
+  );
+
+  const active: (ChatRoom & { description?: string }) | undefined = useMemo(() => {
     if (!activeKey) return undefined;
+    if (activeCustomGroup) {
+      return {
+        roomKey: activeCustomGroup.roomKey,
+        type: 'group',
+        title: activeCustomGroup.name,
+        description: activeCustomGroup.description,
+        unreadCount: 0,
+      };
+    }
     const existing = rooms.data?.rooms.find((r) => r.roomKey === activeKey);
     if (existing) return existing;
-    const customGrp = customGroups.find((g) => g.roomKey === activeKey || g.id === activeKey);
-    if (customGrp) {
-      return { roomKey: 'group', type: 'group', title: customGrp.name, unreadCount: 0 };
-    }
     const c = contactByKey.get(activeKey);
     return c ? { roomKey: c.roomKey, type: 'direct', title: c.name, peerUserId: c.userId, peerRole: c.role, unreadCount: 0 } : undefined;
-  }, [activeKey, rooms.data, contactByKey, customGroups]);
+  }, [activeKey, activeCustomGroup, rooms.data, contactByKey]);
+
+  const isCustomGroupRoom = Boolean(activeCustomGroup);
 
   const messages = useQuery({
     queryKey: messagesKey(activeKey ?? ''),
     queryFn: () => staffChatApi.messages(activeKey as string),
-    enabled: !!activeKey,
+    enabled: !!activeKey && !isCustomGroupRoom,
     refetchInterval: 8_000,
     refetchOnWindowFocus: true,
   });
-  const lastId = messages.data?.messages[messages.data.messages.length - 1]?._id;
+  const lastId = isCustomGroupRoom
+    ? (customGroupMsgs[activeKey ?? ''] ?? []).slice(-1)[0]?._id
+    : messages.data?.messages[messages.data.messages.length - 1]?._id;
 
   useEffect(() => {
     if (!messages.data) return;
@@ -212,13 +247,59 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
     });
   };
 
-  const acknowledgeMsg = (msgId: string) => {
+  const toggleFavorite = (key: string) => {
+    setFavoriteKeys((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [key, ...prev];
+      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const acknowledgeMsg = async (msgId: string) => {
     setAcknowledgedMsgs((prev) => {
       const next = { ...prev, [msgId]: true };
       localStorage.setItem(ACK_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
+    if (!msgId.startsWith('temp-') && !msgId.startsWith('local-') && activeKey) {
+      try {
+        await staffChatApi.acknowledge(msgId);
+        qc.invalidateQueries({ queryKey: messagesKey(activeKey) });
+      } catch {
+        // local optimistic state remains
+      }
+    }
     toast.success('Principal message acknowledged');
+  };
+
+  const handleSyncToCalendar = async (msg: ChatMessageItem) => {
+    const detected = extractCalendarEventFromText(msg.body, msg.createdAt);
+    if (!detected) return;
+    setSyncingMsgId(msg._id);
+    try {
+      await eventsApi.create({
+        title: detected.title,
+        description: `Synced from Staff Chat (${msg.senderName}): ${msg.body}`,
+        eventType: 'staff_meeting',
+        status: 'published',
+        startDate: detected.startDate,
+        endDate: detected.endDate,
+        startTime: detected.startTime,
+        endTime: detected.endTime,
+        isAllDay: !detected.startTime,
+        audience: ['staff'],
+      });
+      setSyncedCalendarMsgs((prev) => {
+        const next = { ...prev, [msg._id]: true };
+        localStorage.setItem(SYNCED_CALENDAR_KEY, JSON.stringify(next));
+        return next;
+      });
+      toast.success(`Synced to School Calendar (${detected.label})`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not sync to calendar');
+    } finally {
+      setSyncingMsgId(null);
+    }
   };
 
   const handleSaveContact = (c: Omit<CustomContact, 'id'>) => {
@@ -228,22 +309,45 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
       localStorage.setItem(CUSTOM_CONTACTS_KEY, JSON.stringify(next));
       return next;
     });
-    toast.success(`Saved contact ${entry.firstName}`);
+    toast.success(`Saved contact ${entry.firstName} (${entry.department})`);
   };
 
-  const handleCreateGroup = (name: string, memberIds: string[]) => {
+  const openChat = (roomKey: string) => {
+    const p = new URLSearchParams(searchParams);
+    p.set('room', roomKey);
+    setSearchParams(p);
+    setDraft('');
+  };
+
+  const closeChat = () => {
+    if (searchParams.get('room')) {
+      navigate(-1);
+    } else {
+      const p = new URLSearchParams(searchParams);
+      p.delete('room');
+      setSearchParams(p);
+    }
+  };
+
+  const handleCreateGroup = (name: string, description: string, memberIds: string[]) => {
+    const roomKey = `custom-grp-${Date.now()}`;
     const grp: CustomGroup = {
-      id: `grp-${Date.now()}`,
+      id: roomKey,
       name,
+      description,
       memberIds,
-      roomKey: 'group',
+      roomKey,
     };
     setCustomGroups((prev) => {
       const next = [grp, ...prev];
       localStorage.setItem(CUSTOM_GROUPS_KEY, JSON.stringify(next));
       return next;
     });
-    setBottomTab('groups');
+    const p = new URLSearchParams(searchParams);
+    p.set('view', 'groups');
+    p.set('room', grp.roomKey);
+    setSearchParams(p);
+    setDraft('');
     toast.success(`Group "${name}" created`);
   };
 
@@ -310,6 +414,25 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
   const submit = () => {
     const body = draft.trim();
     if (!activeKey) return;
+    if (isCustomGroupRoom) {
+      if (!body) return;
+      const msg: ChatMessageItem = {
+        _id: `local-${Date.now()}`,
+        roomKey: activeKey,
+        senderUserId: me,
+        senderName: `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'You',
+        senderRole: user?.role ?? '',
+        body,
+        createdAt: new Date().toISOString(),
+      };
+      setCustomGroupMsgs((prev) => {
+        const next = { ...prev, [activeKey]: [...(prev[activeKey] ?? []), msg] };
+        localStorage.setItem(CUSTOM_GROUP_MSGS_KEY, JSON.stringify(next));
+        return next;
+      });
+      setDraft('');
+      return;
+    }
     if (staged) {
       const { file } = staged;
       clearStaged();
@@ -321,24 +444,20 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
   };
   const onSubmit = (e: FormEvent) => { e.preventDefault(); submit(); };
 
-  const openChat = (roomKey: string) => {
-    setActiveKey(roomKey);
-    setDraft('');
-  };
-
   if (rooms.isLoading) return <div className="flex flex-1 justify-center py-16"><Loader2 className="w-6 h-6 text-[#128C7E] animate-spin" /></div>;
   if (rooms.isError) return <div className="bg-white rounded-2xl border border-gray-200 py-12 text-center text-sm text-red-600">Could not load chats. {(rooms.error as Error).message}</div>;
 
   const q = search.trim().toLowerCase();
   const pinnedSet = new Set(pinnedKeys);
+  const favoriteSet = new Set(favoriteKeys);
   const allRooms = rooms.data?.rooms ?? [];
 
-  // Sort pinned chats to the top, then apply All / Unread / Favorites filter
+  // Pin chat stays on top of Chat list; Favorites filter goes to the top Favorites bubble
   const chatList = [...allRooms]
     .sort((a, b) => Number(pinnedSet.has(b.roomKey)) - Number(pinnedSet.has(a.roomKey)))
     .filter((r) => {
       if (filter === 'unread') return r.unreadCount > 0;
-      if (filter === 'favorites') return pinnedSet.has(r.roomKey);
+      if (filter === 'favorites') return favoriteSet.has(r.roomKey) || (r.peerUserId ? favoriteSet.has(r.peerUserId) : false);
       return true;
     })
     .filter((r) => !q || r.title.toLowerCase().includes(q));
@@ -351,12 +470,11 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
       title: g.title === 'All Staff' ? 'All Teachers & Staff' : g.title,
       subtitle: `${contacts.length + 1} members`,
     })),
-    { key: 'preset-accounts', roomKey: 'group', title: 'Accounts', subtitle: 'Accounts & fee desk' },
     ...customGroups.map((g) => ({
       key: g.id,
       roomKey: g.roomKey,
       title: g.name,
-      subtitle: `${g.memberIds.length} selected members`,
+      subtitle: g.description ? `${g.description} · ${g.memberIds.length} members` : `${g.memberIds.length} selected members`,
     })),
   ].filter((g) => !q || g.title.toLowerCase().includes(q));
 
@@ -365,9 +483,16 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
   );
   const totalUnread = rooms.data?.totalUnread ?? 0;
 
-  const msgs = [...(messages.data?.messages ?? []), ...uploads.filter((u) => u.roomKey === activeKey)];
+  const msgs = isCustomGroupRoom
+    ? (customGroupMsgs[activeKey ?? ''] ?? [])
+    : [...(messages.data?.messages ?? []), ...uploads.filter((u) => u.roomKey === activeKey)];
   const peerReadAt = messages.data?.peerLastReadAt;
   const isGroup = active?.type === 'group';
+  const acknowledgedUserIds = Array.from(
+    new Set(
+      msgs.flatMap((m) => (m.acknowledgedBy ?? []).map((a) => a.userId)),
+    ),
+  );
 
   return (
     <>
@@ -407,7 +532,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                   [
                     { id: 'all' as const, label: 'All' },
                     { id: 'unread' as const, label: `Unread${totalUnread ? ` (${allRooms.filter((r) => r.unreadCount > 0).length})` : ''}` },
-                    { id: 'favorites' as const, label: `Favorites${pinnedKeys.length ? ` (${pinnedKeys.length})` : ''}` },
+                    { id: 'favorites' as const, label: `Favorites${favoriteKeys.length ? ` (${favoriteKeys.length})` : ''}` },
                   ]
                 ).map((f) => (
                   <button
@@ -433,6 +558,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                   const lm = r.lastMessage;
                   const mine = lm?.senderUserId === me;
                   const isPinned = pinnedSet.has(r.roomKey);
+                  const isFav = favoriteSet.has(r.roomKey) || (r.peerUserId ? favoriteSet.has(r.peerUserId) : false);
                   const preview = lm
                     ? `${mine ? 'You: ' : r.type === 'group' ? `${lm.senderName.split(' ')[0]}: ` : ''}${lm.body}`
                     : r.type === 'group'
@@ -470,14 +596,25 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                       </button>
                       <button
                         type="button"
-                        onClick={() => togglePin(r.roomKey)}
-                        aria-label={isPinned ? 'Unpin chat' : 'Pin chat'}
-                        title={isPinned ? 'Unpin from Favorites' : 'Pin chat to Favorites'}
-                        className={`mr-2 p-1.5 rounded-full hover:bg-gray-200/70 cursor-pointer ${
-                          isPinned ? 'text-[#F59E0B]' : 'text-gray-300 group-hover:text-gray-500'
+                        onClick={() => toggleFavorite(r.roomKey)}
+                        aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                        title={isFav ? 'Remove from Favorites' : 'Add to Favorites'}
+                        className={`p-1.5 rounded-full hover:bg-gray-200/70 cursor-pointer ${
+                          isFav ? 'text-[#F59E0B]' : 'text-gray-300 group-hover:text-gray-500'
                         }`}
                       >
-                        <Star className={`w-3.5 h-3.5 ${isPinned ? 'fill-[#F59E0B]' : ''}`} />
+                        <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-[#F59E0B]' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => togglePin(r.roomKey)}
+                        aria-label={isPinned ? 'Unpin chat' : 'Pin chat'}
+                        title={isPinned ? 'Unpin chat' : 'Pin chat to top'}
+                        className={`mr-2 p-1.5 rounded-full hover:bg-gray-200/70 cursor-pointer ${
+                          isPinned ? 'text-[#1B2A4E]' : 'text-gray-300 group-hover:text-gray-500'
+                        }`}
+                      >
+                        <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-[#1B2A4E]' : ''}`} />
                       </button>
                     </li>
                   );
@@ -485,7 +622,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                 {chatList.length === 0 && (
                   <li className="p-8 text-center text-sm text-gray-400">
                     {filter === 'favorites'
-                      ? 'No pinned chats yet. Tap the star icon on any chat to pin it.'
+                      ? 'No favorite chats yet. Tap the star icon on any contact or chat.'
                       : filter === 'unread'
                         ? 'No unread chats.'
                         : 'No chats found.'}
@@ -519,12 +656,13 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                 <ul>
                   {filteredContacts.map((c) => {
                     const online = onlineSet.has(c.userId);
+                    const isFav = favoriteSet.has(c.userId) || favoriteSet.has(c.roomKey);
                     return (
-                      <li key={c.userId} className="border-b border-gray-100/70">
+                      <li key={c.userId} className="border-b border-gray-100/70 flex items-center">
                         <button
                           type="button"
                           onClick={() => openChat(c.roomKey)}
-                          className="w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F5F6F6] cursor-pointer"
+                          className="flex-1 min-w-0 text-left pl-4 pr-2 py-2.5 flex items-center justify-between gap-3 hover:bg-[#F5F6F6] cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <Avatar name={c.name} size={40} />
@@ -538,6 +676,17 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                             title={online ? 'Online' : 'Offline'}
                           />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorite(c.roomKey)}
+                          aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                          title={isFav ? 'Remove from Favorites' : 'Add to Favorites'}
+                          className={`mr-3 p-1.5 rounded-full hover:bg-gray-200/70 cursor-pointer ${
+                            isFav ? 'text-[#F59E0B]' : 'text-gray-300 hover:text-gray-500'
+                          }`}
+                        >
+                          <Star className={`w-4 h-4 ${isFav ? 'fill-[#F59E0B]' : ''}`} />
+                        </button>
                       </li>
                     );
                   })}
@@ -549,7 +698,10 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                           <span className="block text-[14px] font-semibold text-gray-900 truncate">
                             {c.firstName} {c.lastName}
                           </span>
-                          <span className="block text-xs text-gray-500 truncate">{c.phone || c.email}</span>
+                          <span className="block text-xs text-gray-500 truncate">
+                            {c.department ? `${c.department} · ` : ''}
+                            {c.phone || c.email}
+                          </span>
                         </div>
                       </div>
                       <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" title="Offline" />
@@ -569,7 +721,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
           </div>
 
           {/* Floating orange + icon */}
-          <FloatingPlusButton onClick={() => setPlusOpen(true)} />
+          <FloatingPlusButton open={plusOpen} onClick={() => setPlusOpen((v) => !v)} />
 
           {/* Bottom 3-tab bar: Chat | Groups | Contacts */}
           <div className="h-12 shrink-0 border-t border-gray-200 bg-white grid grid-cols-3 text-xs font-bold">
@@ -615,7 +767,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     type="button"
-                    onClick={() => setActiveKey(null)}
+                    onClick={closeChat}
                     className="md:hidden p-1.5 -ml-1 rounded-full text-gray-600 hover:bg-black/5 cursor-pointer"
                     aria-label="Back to chats"
                   >
@@ -626,7 +778,9 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                     <div className="text-[15px] font-semibold text-gray-900 truncate">{active.title}</div>
                     <div className="text-xs text-gray-500 truncate">
                       {isGroup
-                        ? `${contacts.length + 1} members · all school staff`
+                        ? active.description
+                          ? active.description
+                          : `${contacts.length + 1} members · all school staff`
                         : `${ROLE_LABEL[active.peerRole ?? ''] ?? 'Staff'}${
                             active.peerUserId && onlineSet.has(active.peerUserId) ? ' · Online' : ''
                           }`}
@@ -690,7 +844,9 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                   const pending = m._id.startsWith('temp-');
                   const read = !!peerReadAt && m.createdAt <= peerReadAt;
                   const fromLeadership = !mine && (m.senderRole === 'principal' || m.senderRole === 'incharge' || m.senderRole === 'admin');
-                  const isAcked = Boolean(acknowledgedMsgs[m._id]);
+                  const isAcked = Boolean(acknowledgedMsgs[m._id]) || Boolean((m.acknowledgedBy ?? []).some((a) => a.userId === me));
+                  const detectedEvent = m.body ? extractCalendarEventFromText(m.body, m.createdAt) : null;
+                  const isSynced = Boolean(syncedCalendarMsgs[m._id]);
 
                   return (
                     <div key={m._id} className="flex flex-col">
@@ -728,10 +884,35 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                               ) : (
                                 <button
                                   type="button"
-                                  onClick={() => acknowledgeMsg(m._id)}
+                                  onClick={() => void acknowledgeMsg(m._id)}
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EEF1F8] hover:bg-[#DCE3F2] text-[#1B2A4E] text-[11px] font-semibold cursor-pointer"
                                 >
                                   <CheckCircle2 className="w-3 h-3" /> Acknowledge
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {/* AI Calendar Sync chip when date/time/tomorrow is detected */}
+                          {detectedEvent && (
+                            <div className="mt-1.5 pt-1 border-t border-gray-100/80 clear-both">
+                              {isSynced ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                                  <CalendarPlus className="w-3 h-3" /> Synced to Calendar ({detectedEvent.label})
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={syncingMsgId === m._id}
+                                  onClick={() => void handleSyncToCalendar(m)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200/70 text-[#B45309] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  {syncingMsgId === m._id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <CalendarPlus className="w-3 h-3" />
+                                  )}
+                                  Sync to Calendar · {detectedEvent.label}
                                 </button>
                               )}
                             </div>
@@ -782,6 +963,12 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                     e.target.style.height = 'auto';
                     e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
                   }}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      const el = scrollRef.current;
+                      if (el) el.scrollTop = el.scrollHeight;
+                    }, 150);
+                  }}
                   rows={1} maxLength={2000} placeholder={staged ? 'Add a caption' : 'Message'}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
                   className="flex-1 min-w-0 resize-none px-4 py-2.5 text-[15px] rounded-3xl bg-white border-0 focus:outline-none max-h-[120px]"
@@ -807,6 +994,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
 
       {plusOpen && (
         <PlusFlowModal
+          isAdmin={isAdmin}
           contacts={contacts}
           customContacts={customContacts}
           onlineSet={onlineSet}
@@ -823,8 +1011,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
       {ackModalOpen && (
         <AcknowledgeStatusModal
           contacts={contacts}
-          acknowledgedIds={Object.keys(acknowledgedMsgs)}
-          peerReadAt={peerReadAt}
+          acknowledgedUserIds={acknowledgedUserIds}
           onClose={() => setAckModalOpen(false)}
         />
       )}

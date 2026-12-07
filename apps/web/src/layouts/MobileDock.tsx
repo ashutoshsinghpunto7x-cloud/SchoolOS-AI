@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -159,8 +159,42 @@ export function MobileDock() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  if (!user?.role) return null;
+  // Hide the bottom dock when a mobile virtual keyboard is open so the UI
+  // shifts cleanly and the chat composer / form inputs never glitch.
+  useEffect(() => {
+    const isInput = (el: EventTarget | null) =>
+      el instanceof HTMLElement &&
+      (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (window.innerWidth < 768 && isInput(e.target)) setKeyboardOpen(true);
+    };
+    const onFocusOut = () => {
+      setTimeout(() => {
+        if (!isInput(document.activeElement)) setKeyboardOpen(false);
+      }, 80);
+    };
+    const vv = window.visualViewport;
+    const onViewport = () => {
+      if (!vv || window.innerWidth >= 768) return;
+      const shrunk = vv.height < window.innerHeight * 0.78;
+      if (shrunk) setKeyboardOpen(true);
+      else if (!isInput(document.activeElement)) setKeyboardOpen(false);
+    };
+
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    vv?.addEventListener('resize', onViewport);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      vv?.removeEventListener('resize', onViewport);
+    };
+  }, []);
+
+  if (!user?.role || keyboardOpen) return null;
   const isPrincipal = user.role === 'principal' || user.role === 'incharge';
   const items = isPrincipal ? PRINCIPAL_DOCK : DOCKS[user.role];
   if (!items) return null;

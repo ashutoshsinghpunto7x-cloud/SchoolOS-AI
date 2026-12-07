@@ -1,4 +1,5 @@
 import { useMemo, useState, FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { StaffChatPanel, useChatUnread, CHAT_ROLE_SET } from '../components/StaffChatPanel';
 import { MessagesSquare, Mail, Send, Loader2, BookmarkPlus, Trash2, Inbox, PenSquare, CheckCircle2, ChevronDown, Search, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -40,19 +41,30 @@ function matchesRecipientFilter(role: UserRole, filter: RecipientFilter): boolea
 
 export const MessagesPage = () => {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canCompose = isPrincipalRole(user?.role) || user?.role === 'admin';
   const canChat = !!user?.role && CHAT_ROLE_SET.has(user.role);
   const chatUnread = useChatUnread(canChat).data ?? 0;
-  const [tab, setTab] = useState<'inbox' | 'compose' | 'chat'>(
-    () => (new URLSearchParams(window.location.search).get('tab') === 'chat' ? 'chat' : 'inbox'),
-  );
+  const rawTab = searchParams.get('tab');
+  const tab: 'inbox' | 'compose' | 'chat' =
+    rawTab === 'chat' ? 'chat' : rawTab === 'compose' && canCompose ? 'compose' : 'inbox';
+  const setTab = (next: 'inbox' | 'compose' | 'chat') => {
+    const p = new URLSearchParams(searchParams);
+    if (next === 'inbox') p.delete('tab');
+    else p.set('tab', next);
+    if (next !== 'chat') {
+      p.delete('room');
+      p.delete('view');
+    }
+    setSearchParams(p);
+  };
   const isChatTab = tab === 'chat' && canChat;
 
   return (
     <div
       className={
         isChatTab
-          ? 'w-full max-w-5xl mx-auto flex flex-col h-[calc(100dvh-128px)] md:h-[calc(100dvh-100px)] px-0 sm:px-4 pt-2 sm:pt-4 pb-0'
+          ? 'w-full max-w-5xl mx-auto flex flex-col flex-1 min-h-0 px-0 sm:px-4 pt-2 sm:pt-4 pb-0'
           : 'px-3.5 pt-3 pb-24 lg:p-6 max-w-4xl mx-auto lg:pb-6'
       }
     >

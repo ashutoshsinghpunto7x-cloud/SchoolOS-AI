@@ -23,6 +23,12 @@ export interface ChatAttachment {
   size: number;
   kind: 'image' | 'video' | 'audio' | 'file';
 }
+export interface ChatAck {
+  userId: string;
+  name: string;
+  at: string;
+}
+
 export interface ChatMessageItem {
   _id: string;
   roomKey: string;
@@ -31,6 +37,7 @@ export interface ChatMessageItem {
   senderRole: string;
   body: string;
   attachment?: ChatAttachment;
+  acknowledgedBy?: ChatAck[];
   createdAt: string;
   /** Client-only: local preview + upload progress for a message still being sent. */
   localUrl?: string;
@@ -76,4 +83,11 @@ export const staffChatApi = {
   },
   send: (roomKey: string, body: string) =>
     unwrap(apiClient.post<ApiResponse<ChatMessageItem>>(roomUrl(roomKey), { body }), null as unknown as ChatMessageItem),
+  acknowledge: (messageId: string) =>
+    unwrap(
+      apiClient.post<ApiResponse<{ messageId: string; acknowledgedBy: ChatAck[] }>>(
+        `/staff-chat/messages/${encodeURIComponent(messageId)}/acknowledge`,
+      ),
+      { messageId, acknowledgedBy: [] },
+    ),
 };

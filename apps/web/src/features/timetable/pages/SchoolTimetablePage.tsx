@@ -4,7 +4,7 @@ import { Loader2, LayoutGrid, Settings2, Plus, X, Trash2 } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
 import { BackLink } from '@/components/workspace/BackLink';
-import { useMasterGrid } from '../hooks/useTimetable';
+import { useMasterGrid, useEnsureStandardSlots } from '../hooks/useTimetable';
 import {
   useSchoolClasses, useCreateSchoolClass, useAddSection, useRemoveSection, useDeleteSchoolClass,
 } from '@/features/school-classes/hooks/useSchoolClasses';
@@ -91,8 +91,16 @@ export const SchoolTimetablePage = () => {
   const [activeCell, setActiveCell] = useState<{ klass: string; section: string; slot: PeriodSlot; cell: MasterGridCell | null } | null>(null);
 
   const { data: grid, isLoading } = useMasterGrid({ academicYear, term: term.trim() || undefined });
+  const { mutate: ensureStandard, isPending: ensuringStandard } = useEnsureStandardSlots();
 
   const periods = grid?.periods ?? [];
+  const missingStandardSlots = useMemo(() => {
+    if (!periods.length) return false;
+    const hasAttendance = periods.some((p) => p.slotType === 'attendance' || /attendance|^\s*(0|zero)\b/i.test(p.name));
+    const hasLunch = periods.some((p) => p.slotType === 'lunch' || /lunch/i.test(p.name));
+    const hasCca = periods.some((p) => p.slotType === 'cca' || /\bcca\b|co-?curricular/i.test(p.name));
+    return !hasAttendance || !hasLunch || !hasCca;
+  }, [periods]);
   const rows = useMemo(
     () => [...(grid?.rows ?? [])].sort((a, b) => compareClassNames(a.class, b.class) || naturalCompare(a.section, b.section)),
     [grid],
@@ -118,15 +126,29 @@ export const SchoolTimetablePage = () => {
           </div>
         </div>
         {isAdmin && (
-          <button
-            type="button"
-            onClick={() => setManageOpen(true)}
-            className="flex items-center gap-1.5 h-10 px-4 rounded-xl border border-[var(--tt-border)] bg-[var(--tt-hover)]
-                       text-sm font-semibold text-[var(--tt-text-secondary)] hover:opacity-90 transition-colors"
-          >
-            <Settings2 className="w-4 h-4" />
-            Manage Classes &amp; Sections
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {missingStandardSlots && (
+              <button
+                type="button"
+                onClick={() => ensureStandard()}
+                disabled={ensuringStandard}
+                className="flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#1B2A4E] hover:bg-[#2C4177]
+                           text-sm font-semibold text-white disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {ensuringStandard ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                Add 0 Period, Lunch &amp; CCA
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setManageOpen(true)}
+              className="flex items-center gap-1.5 h-10 px-4 rounded-xl border border-[var(--tt-border)] bg-[var(--tt-hover)]
+                         text-sm font-semibold text-[var(--tt-text-secondary)] hover:opacity-90 transition-colors"
+            >
+              <Settings2 className="w-4 h-4" />
+              Manage Classes &amp; Sections
+            </button>
+          </div>
         )}
       </div>
 

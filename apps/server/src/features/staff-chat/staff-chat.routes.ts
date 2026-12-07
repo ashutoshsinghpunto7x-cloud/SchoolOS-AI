@@ -47,6 +47,9 @@ router.get('/rooms/:roomKey/messages', wrap(async (req, res) => {
 router.post('/rooms/:roomKey/messages', wrap(async (req, res) => {
   sendSuccess(res, await staffChatService.sendMessage(req.params.roomKey, req.body, ctxOf(req)));
 }));
+router.post('/messages/:messageId/acknowledge', wrap(async (req, res) => {
+  sendSuccess(res, await staffChatService.acknowledgeMessage(req.params.messageId, ctxOf(req)));
+}));
 router.post('/rooms/:roomKey/media', withUpload, wrap(async (req, res) => {
   sendSuccess(res, await staffChatService.sendMedia(req.params.roomKey, req.body, req.file, ctxOf(req)));
 }));

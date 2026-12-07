@@ -12,6 +12,12 @@ export interface IChatAttachment {
   kind: 'image' | 'video' | 'audio' | 'file';
 }
 
+export interface IChatAck {
+  userId: string;
+  name: string;
+  at: Date;
+}
+
 export interface IChatMessage extends Document {
   schoolId: string;
   roomKey: string;
@@ -24,6 +30,8 @@ export interface IChatMessage extends Document {
   attachment?: IChatAttachment;
   /** Set on 'dm:' rooms only — the two participants, so a user's chats can be found by index. */
   participantIds?: string[];
+  /** Staff members who acknowledged this leadership/principal message. */
+  acknowledgedBy?: IChatAck[];
   createdAt: Date;
 }
 
@@ -46,6 +54,14 @@ const chatMessageSchema = new Schema<IChatMessage>(
       default: undefined,
     },
     participantIds: { type: [String], default: undefined },
+    acknowledgedBy: {
+      type: [new Schema<IChatAck>({
+        userId: { type: String, required: true },
+        name:   { type: String, required: true },
+        at:     { type: Date, default: Date.now },
+      }, { _id: false })],
+      default: undefined,
+    },
   },
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false }
 );

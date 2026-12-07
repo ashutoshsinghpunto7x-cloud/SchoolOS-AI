@@ -300,4 +300,23 @@ export const staffChatService = {
     if (!file) throw new NotFoundError('Attachment');
     return { ...file, name: msg.attachment.name };
   },
+
+  /** Records a staff member's acknowledgement on a Principal/leadership chat message. */
+  async acknowledgeMessage(messageId: string, ctx: AuthContext) {
+    if (!/^[a-f0-9]{24}$/i.test(messageId)) throw new ValidationError('Invalid message id');
+    const msg = await ChatMessage.findOne({ _id: messageId, schoolId: ctx.schoolId });
+    if (!msg) throw new NotFoundError('Message');
+    assertAccess(msg.roomKey, ctx);
+    const already = (msg.acknowledgedBy ?? []).some((a) => a.userId === ctx.userId);
+    if (!already) {
+      await ChatMessage.updateOne(
+        { _id: messageId, schoolId: ctx.schoolId },
+        { $push: { acknowledgedBy: { userId: ctx.userId, name: ctx.displayName, at: new Date() } } },
+      );
+    }
+    const updated = await ChatMessage.findById(messageId).select('acknowledgedBy').lean() as unknown as {
+      acknowledgedBy?: { userId: string; name: string; at: Date }[];
+    } | null;
+    return { messageId, acknowledgedBy: updated?.acknowledgedBy ?? [] };
+  },
 };
