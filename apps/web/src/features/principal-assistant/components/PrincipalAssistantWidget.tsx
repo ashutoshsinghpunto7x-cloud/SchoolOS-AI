@@ -8,6 +8,7 @@ import { useVoice, type VoiceLang } from '../hooks/useVoice';
 import { ChatMessage } from './ChatMessage';
 import { PLAN_SUGGESTIONS } from '@/features/academic-plan/assistant/usePlanAssistant';
 import { SiriMiniOrb } from '@/features/companion/CompanionBuddy';
+import { useMobileFloatingPanelStyle } from '@/hooks/useMobileViewport';
 
 const SUGGESTIONS = [
   "Today's attendance",
@@ -50,6 +51,7 @@ export const PrincipalAssistantWidget = () => {
   const panelRef = useRef<HTMLDivElement>(null);
 
   const [open, setOpen] = useState(false);
+  const mobileStyle = useMobileFloatingPanelStyle(open, 540);
 
   useEffect(() => {
     const onToggle = () => setOpen((v) => !v);
@@ -178,6 +180,7 @@ export const PrincipalAssistantWidget = () => {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
+          style={mobileStyle}
           className={cn(
             // Thinner, taller chatbox anchored below the topbar AI launcher.
             'fixed top-[58px] md:top-[82px] right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-24px)] h-[min(72dvh,540px)] sm:h-[540px] max-h-[calc(100dvh-100px)] rounded-[22px] border border-[#E8E2D6] bg-white shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',

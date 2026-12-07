@@ -10,9 +10,11 @@ import {
 } from './companionConfigs';
 import { TeacherAssistantWidget } from './TeacherAssistantWidget';
 import { AccountantAssistantWidget } from './AccountantAssistantWidget';
+import { useMobileFloatingPanelStyle } from '@/hooks/useMobileViewport';
 
 function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
   const [open, setOpen] = useState(false);
+  const mobileStyle = useMobileFloatingPanelStyle(open, 520);
   const [query, setQuery] = useState('');
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -73,6 +75,7 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
+          style={mobileStyle}
           className="fixed top-[58px] md:top-[82px] right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-24px)] h-[min(72dvh,520px)] sm:h-[520px] max-h-[calc(100dvh-100px)] rounded-[22px] border border-[#E8E2D6] bg-white shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"
         >
           <div className="flex-1 min-h-0 bg-white rounded-[20px] flex flex-col overflow-hidden">

@@ -12,6 +12,7 @@ import {
 } from '@/features/academic-plan/assistant/usePlanAssistant';
 import { useTeacherWorkspace } from '@/features/teacher-workspace/hooks/useTeacherWorkspace';
 import { useMyLeaveRequests } from '@/features/leave-requests/hooks/useLeaveRequests';
+import { useMobileFloatingPanelStyle } from '@/hooks/useMobileViewport';
 
 type Turn = { id: number; role: 'user' | 'assistant'; text: string; items?: FaqItem[]; plan?: PlanReply };
 
@@ -157,6 +158,7 @@ export const TeacherAssistantWidget = () => {
   const { data: myLeaves } = useMyLeaveRequests();
 
   const [open, setOpen] = useState(false);
+  const mobileStyle = useMobileFloatingPanelStyle(open, 540);
 
   useEffect(() => {
     const onToggle = () => setOpen((v) => !v);
@@ -292,6 +294,7 @@ export const TeacherAssistantWidget = () => {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
+          style={mobileStyle}
           className={cn(
             'fixed top-[58px] md:top-[82px] right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-24px)] h-[min(72dvh,540px)] sm:h-[540px] max-h-[calc(100dvh-100px)] rounded-[22px] border border-[#E8E2D6] dark:border-white/10 bg-white dark:bg-[#141722] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
           )}

@@ -6,6 +6,7 @@ import { SiriMiniOrb, SIRI_ORB_SIZE, useStaticOrbBottom } from './CompanionBuddy
 import { companionConfigFor, findCompanionRoute } from './companionConfigs';
 import { useVoice, type VoiceLang } from '@/features/principal-assistant/hooks/useVoice';
 import { useCreateExpenseRecord } from '@/features/accountant-workspace/hooks/useExpense';
+import { useMobileFloatingPanelStyle } from '@/hooks/useMobileViewport';
 import {
   amountInWords,
   guessCategory,
@@ -59,6 +60,7 @@ export const AccountantAssistantWidget = () => {
   const createExpense = useCreateExpenseRecord();
 
   const [open, setOpen] = useState(false);
+  const mobileStyle = useMobileFloatingPanelStyle(open, 520);
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState('');
   const [lang, setLang] = useState<VoiceLang>(readLang);
@@ -314,9 +316,10 @@ export const AccountantAssistantWidget = () => {
           role="dialog"
           aria-labelledby={titleId}
           style={
-            pos
+            mobileStyle ??
+            (pos
               ? { left: pos.x, top: pos.y }
-              : { bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }
+              : { bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` })
           }
           className={cn(
             'fixed z-50 max-w-[calc(100vw-24px)] max-h-[calc(100dvh-120px)] p-[2px] rounded-[22px] bg-gradient-to-br from-[#1B2A4E] via-[#254A9A] to-[#D9822B] shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-[\'DM_Sans\',\'Plus_Jakarta_Sans\',sans-serif]',
