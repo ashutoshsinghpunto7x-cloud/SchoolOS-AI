@@ -24,6 +24,8 @@ const SLIDES = [
   },
 ];
 
+const shownThisSession = new Set<string>();
+
 export function WhatsNewPopup() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -34,8 +36,14 @@ export function WhatsNewPopup() {
     if (!key) return;
     let seen = true;
     try { seen = localStorage.getItem(key) === '1'; } catch { /* private mode: just skip */ }
-    if (seen) return;
-    const t = setTimeout(() => setOpen(true), 1800);
+    if (seen || shownThisSession.has(key)) return;
+    // Mark as seen the moment it is shown, so it never reappears on another screen
+    // or after a reload, even if the user navigates away without pressing a button.
+    const t = setTimeout(() => {
+      try { localStorage.setItem(key, '1'); } catch { /* ignore */ }
+      shownThisSession.add(key);
+      setOpen(true);
+    }, 1800);
     return () => clearTimeout(t);
   }, [key]);
 

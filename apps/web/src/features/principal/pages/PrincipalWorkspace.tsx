@@ -5,6 +5,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '@/services/api';
 import { ProactiveAgentInsightsCard } from '@/features/communication/components/ProactiveAgentInsightsCard';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 import { usePrincipalDashboard } from '../hooks/usePrincipal';
 import { useAnalytics } from '@/features/reports/hooks/useReports';
 import { usePendingLeaveRequests } from '@/features/leave-requests/hooks/useLeaveRequests';
@@ -48,6 +49,7 @@ export const PrincipalWorkspace = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  const bannerShown = useAmbientWinter(user?.role).active;
   const [showMoreLinks, setShowMoreLinks] = useState(false);
 
   const { data, isLoading, error, refetch } = usePrincipalDashboard();
@@ -156,13 +158,15 @@ export const PrincipalWorkspace = () => {
   return (
     <div className="flex-1 w-full overflow-x-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       <div className="w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
-        <div className="text-center">
-          <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ''}
-          </h1>
-          <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">Pick up where you left off.</p>
-        </div>
+        {!bannerShown && (
+          <div className="text-center">
+            <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
+              {greeting()}
+              {firstName ? `, ${firstName}` : ''}
+            </h1>
+            <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">Pick up where you left off.</p>
+          </div>
+        )}
 
         {error && (
           <div className="px-4 py-3 bg-red-50 border border-red-100 rounded-xl flex items-center justify-between gap-3">

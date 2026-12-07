@@ -87,7 +87,7 @@
 .tw-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
 
 /* Slim banner (WinterHero in compact mode) — keeps dashboards from growing much. */
-.tw-ambient-banner { padding: 10px 12px 0; max-width: 1280px; width: 100%; margin: 0 auto; }
+.tw-ambient-banner { flex-shrink: 0; padding: 10px 12px 0; max-width: 1280px; width: 100%; margin: 0 auto; }
 .tw-hero-compact { height: 128px; border-radius: 20px; }
 .tw-hero-compact .tw-hero-text { left: 16px; top: 16px; right: 120px; }
 .tw-hero-compact .tw-hero-text h1 { font-size: 20px; max-width: 100%; }

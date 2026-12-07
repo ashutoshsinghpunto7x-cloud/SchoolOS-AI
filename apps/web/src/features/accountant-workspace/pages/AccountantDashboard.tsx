@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FilePlus2, Wallet, CheckCircle2, Download, Printer, Loader2, FileBarChart2 } from 'lucide-react';
 import { useAccountantDashboard } from '../hooks/useAccountantWorkspace';
@@ -138,6 +140,11 @@ export function AccountantDashboard() {
     } catch { /* error shown below the form */ }
   };
 
+  const { user } = useAuth();
+  const bannerShown = useAmbientWinter(user?.role).active;
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+
   const collectedTotal =
     (data?.todayCollected?.cash ?? 0) +
     (data?.todayCollected?.online ?? 0) +
@@ -150,6 +157,16 @@ export function AccountantDashboard() {
   return (
     <div className="flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       <div className="w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6">
+        {!bannerShown && (
+          <div className="text-center">
+            <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
+              {hello}{user?.firstName ? `, ${user.firstName}` : ''}
+            </h1>
+            <p className="text-[14px] md:text-[16px] text-[#55607A] mt-1">
+              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            </p>
+          </div>
+        )}
         {/* Desk Mode Tabs: Overview | Create Invoice | Accept Other Payment */}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {[
