@@ -87,6 +87,9 @@
 .tw-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
 
 /* Slim banner (WinterHero in compact mode) — keeps dashboards from growing much. */
+/* Dashboard wrapper must grow to its content (not scroll internally) so <main> is the
+   one scroller and the banner scrolls away with the page. */
+.tw-ambient main > :not(.tw-ambient-banner) { flex: 0 0 auto; }
 .tw-ambient-banner { flex-shrink: 0; padding: 10px 12px 0; max-width: 1280px; width: 100%; margin: 0 auto; }
 .tw-hero-compact { height: 128px; border-radius: 20px; }
 .tw-hero-compact .tw-hero-text { left: 16px; top: 16px; right: 120px; }

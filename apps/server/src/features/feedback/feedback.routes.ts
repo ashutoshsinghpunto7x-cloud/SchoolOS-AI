@@ -4,6 +4,7 @@ import { permit } from '../../middlewares/permit';
 import { PERMISSIONS } from '../../lib/permissions';
 import { buildAuthContext } from '../../lib/auth-context';
 import { sendSuccess, sendCreated } from '../../lib/response';
+import { AnnouncementSeenModel } from './announcementSeen.model';
 import { feedbackService, createFeedbackSchema, listFeedbackSchema, updateFeedbackSchema, replyFeedbackSchema } from './feedback.service';
 
 // Any signed-in school user can send feedback.
@@ -20,6 +21,25 @@ feedbackRouter.post('/', async (req: Request, res: Response, next: NextFunction)
 feedbackRouter.get('/mine', async (req: Request, res: Response, next: NextFunction) => {
   try {
     sendSuccess(res, await feedbackService.listMine(buildAuthContext(req.user!)));
+  } catch (err) { next(err); }
+});
+
+// "What's new" popup: has this user already seen a release announcement?
+feedbackRouter.get('/announcements/:releaseId/seen', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const found = await AnnouncementSeenModel.exists({ userId: String(req.user!.userId), releaseId: req.params.releaseId });
+    sendSuccess(res, { seen: !!found });
+  } catch (err) { next(err); }
+});
+
+feedbackRouter.post('/announcements/:releaseId/seen', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    await AnnouncementSeenModel.updateOne(
+      { userId: String(req.user!.userId), releaseId: req.params.releaseId },
+      { $setOnInsert: { userId: String(req.user!.userId), releaseId: req.params.releaseId } },
+      { upsert: true },
+    );
+    sendSuccess(res, { seen: true });
   } catch (err) { next(err); }
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MessageSquarePlus, Mic, BellRing, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { apiClient } from '@/services/api';
 
 /** Bump this id for each release you want announced — everyone sees it once. */
 const RELEASE_ID = '2026-11-feedback';
@@ -34,17 +35,29 @@ export function WhatsNewPopup() {
 
   useEffect(() => {
     if (!key) return;
-    let seen = true;
-    try { seen = localStorage.getItem(key) === '1'; } catch { /* private mode: just skip */ }
+    let seen = false;
+    try { seen = localStorage.getItem(key) === '1'; } catch { /* private mode: rely on server */ }
     if (seen || shownThisSession.has(key)) return;
-    // Mark as seen the moment it is shown, so it never reappears on another screen
-    // or after a reload, even if the user navigates away without pressing a button.
-    const t = setTimeout(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const markSeen = () => {
       try { localStorage.setItem(key, '1'); } catch { /* ignore */ }
       shownThisSession.add(key);
-      setOpen(true);
-    }, 1800);
-    return () => clearTimeout(t);
+      apiClient.post(`/feedback/announcements/${RELEASE_ID}/seen`).catch(() => { /* best effort */ });
+    };
+    // Ask the server too, so a new browser/device/re-login doesn't show it again.
+    apiClient
+      .get<{ data: { seen: boolean } }>(`/feedback/announcements/${RELEASE_ID}/seen`)
+      .then((r) => {
+        if (cancelled) return;
+        if (r.data.data.seen) {
+          try { localStorage.setItem(key, '1'); } catch { /* ignore */ }
+          return;
+        }
+        timer = setTimeout(() => { markSeen(); setOpen(true); }, 1800);
+      })
+      .catch(() => { /* if we can't confirm, stay quiet rather than nag */ });
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [key]);
 
   if (!open || !key) return null;
