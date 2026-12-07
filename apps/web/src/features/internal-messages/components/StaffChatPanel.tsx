@@ -994,7 +994,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
 
       {plusOpen && (
         <PlusFlowModal
-          isAdmin={isAdmin}
+          isAdmin={isPrincipal}
           contacts={contacts}
           customContacts={customContacts}
           onlineSet={onlineSet}

@@ -245,7 +245,7 @@ export function PlusFlowModal({
                   </span>
                   <div className="min-w-0">
                     <span className="block text-sm font-semibold text-[#1B2A4E]">New Contact</span>
-                    <span className="block text-[11px] text-gray-500">Admin only · add staff &amp; department</span>
+                    <span className="block text-[11px] text-gray-500">Principal / Admin only · add staff &amp; department</span>
                   </div>
                 </button>
               )}
