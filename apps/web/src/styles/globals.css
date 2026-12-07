@@ -612,5 +612,21 @@ progress.pw-ring::-moz-progress-bar {
   line-height: 1.1;
 }
 
+/* Keep fixed modals & bottom sheets anchored inside the visible mobile
+   viewport when the virtual keyboard opens so inputs never shift off-screen. */
+@media (max-width: 767px) {
+  html.mobile-kb-open .fixed.inset-0 {
+    top: var(--vv-top, 0px);
+    height: var(--vv-height, 100dvh);
+    bottom: auto;
+    align-items: flex-start !important;
+    padding-top: 8px;
+  }
+  html.mobile-kb-open .fixed.inset-0 > div {
+    max-height: calc(var(--vv-height, 100dvh) - 16px) !important;
+    overflow-y: auto;
+  }
+}
+
 
 

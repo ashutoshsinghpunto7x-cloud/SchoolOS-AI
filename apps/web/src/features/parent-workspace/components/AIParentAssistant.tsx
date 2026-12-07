@@ -6,6 +6,7 @@ import { SiriMiniOrb, SIRI_ORB_SIZE, useStaticOrbBottom } from '@/features/compa
 import { companionConfigFor } from '@/features/companion/companionConfigs';
 import { BEHAVIOUR_REMARK_OPTIONS } from '@schoolos/types';
 import { parentWorkspaceApi } from '../api/parent-workspace.api';
+import { useMobileFloatingPanelStyle } from '@/hooks/useMobileViewport';
 
 const PARENT_CONFIG = companionConfigFor('parent')!;
 
@@ -100,6 +101,7 @@ function detectTopic(q: string): 'attendance' | 'marks' | 'fees' | 'personality'
 export function AIParentAssistant({ open, onClose, childId, childName }: AIParentAssistantProps) {
   const navigate = useNavigate();
   const titleId = useId();
+  const mobileStyle = useMobileFloatingPanelStyle(open, 540);
   const orbBottom = useStaticOrbBottom(PARENT_CONFIG);
   const firstName = childName.split(' ')[0];
 
@@ -296,7 +298,7 @@ export function AIParentAssistant({ open, onClose, childId, childName }: AIParen
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             role="dialog"
             aria-labelledby={titleId}
-            style={{ bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }}
+            style={mobileStyle ?? { bottom: `calc(${orbBottom + SIRI_ORB_SIZE + 12}px + env(safe-area-inset-bottom, 0px))` }}
             className="fixed right-3 sm:right-6 z-50 w-[336px] max-w-[calc(100vw-36px)] h-[min(68dvh,540px)] sm:h-[540px] max-h-[calc(100vh-110px)] rounded-[22px] border border-[#E8E2D6] bg-white shadow-[0_14px_42px_rgba(27,42,78,0.18)] flex flex-col font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"
           >
             <div className="flex-1 min-h-0 bg-white rounded-[20px] flex flex-col overflow-hidden">
