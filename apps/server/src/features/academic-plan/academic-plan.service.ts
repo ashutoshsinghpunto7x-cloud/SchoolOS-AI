@@ -493,12 +493,29 @@ export const academicPlanService = {
   // principal overview, including the email-join caveat. ────────────────────
 
   async getPrincipalOverview(ctx: AuthContext) {
-    const teachers = await Teacher.find({ schoolId: ctx.schoolId, isDeleted: false })
-      .select('fullName email photoUrl')
-      .lean() as { _id: unknown; fullName: string; email?: string; photoUrl?: string }[];
+    // Move plans whose teacher left to whoever the timetable now says teaches them
+    // (throttled to once a minute, so the 30s screen refresh stays cheap).
+    await reassignOrphanedPlans(ctx.schoolId);
+
+    // Everything is loaded in bulk — one query per teacher made this screen slow.
+    const [teachers, ctAssignments, allPlans] = await Promise.all([
+      Teacher.find({ schoolId: ctx.schoolId, isDeleted: false })
+        .select('fullName email photoUrl')
+        .lean() as unknown as Promise<{ _id: unknown; fullName: string; email?: string; photoUrl?: string }[]>,
+      classTeacherRepository.findAll(ctx.schoolId),
+      academicPlanRepository.findSummaries(ctx.schoolId),
+    ]);
+    const users = await User.find({ schoolId: ctx.schoolId, email: { $in: teachers.flatMap((t) => (t.email ? [t.email] : [])) } })
+      .select('_id email').lean() as unknown as { _id: unknown; email: string }[];
+    const userIdByEmail = new Map(users.map((u) => [u.email.toLowerCase(), String(u._id)]));
+    const plansByTeacher = new Map<string, typeof allPlans>();
+    for (const plan of allPlans) {
+      const list = plansByTeacher.get(plan.teacherId) ?? [];
+      list.push(plan);
+      plansByTeacher.set(plan.teacherId, list);
+    }
 
     // Teacher._id → ["5-A", …] for the "CT Class 5-A" badge on the ring avatar.
-    const ctAssignments = await classTeacherRepository.findAll(ctx.schoolId);
     const ctByTeacher = new Map<string, string[]>();
     for (const a of ctAssignments) {
       const list = ctByTeacher.get(String(a.teacherId)) ?? [];
@@ -514,18 +531,15 @@ export const academicPlanService = {
     }[] = [];
     const ranges = periodRanges(new Date());
 
-    // Move plans whose teacher left to whoever the timetable now says teaches them.
-    await reassignOrphanedPlans(ctx.schoolId, { force: true });
     const shownPlanIds = new Set<string>();
 
     for (const teacher of teachers) {
       if (!teacher.email) continue;
-      const user = await User.findOne({ schoolId: ctx.schoolId, email: teacher.email }).select('_id').lean() as { _id: unknown } | null;
-      if (!user) continue;
-      const teacherId = String(user._id);
+      const teacherId = userIdByEmail.get(teacher.email.trim().toLowerCase());
+      if (!teacherId) continue;
       const who = { photoUrl: teacher.photoUrl, classTeacherOf: ctByTeacher.get(String(teacher._id)) ?? [] };
 
-      const plans = await academicPlanRepository.findByFilter({ schoolId: ctx.schoolId, teacherId });
+      const plans = plansByTeacher.get(teacherId) ?? [];
       if (plans.length === 0) {
         entries.push({ teacherId, teacherName: teacher.fullName, ...who, class: '', subject: '', planId: null, hasPlan: false, completedDays: 0, totalDays: 0 });
         continue;
@@ -549,7 +563,6 @@ export const academicPlanService = {
     }
 
     // Plans nobody currently holds (teacher left, no replacement timetabled yet) stay visible, never dropped.
-    const allPlans = await academicPlanRepository.findByFilter({ schoolId: ctx.schoolId });
     for (const plan of allPlans) {
       if (shownPlanIds.has(String(plan._id))) continue;
       const teachDays = plan.days.filter((d) => d.blockType === 'teach');

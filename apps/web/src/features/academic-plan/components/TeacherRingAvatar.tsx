@@ -35,7 +35,8 @@ export function TeacherRingAvatar({ name, photoUrl, percent, classTeacherOf = []
   const pct = percent ?? 0;
   const offset = CIRC * (1 - (mounted ? pct : 0) / 100);
   const ctLabel = classTeacherOf.length ? `CT · Class ${classTeacherOf.join(', ')}` : null;
-  const ease = 'duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
+  // Radii are 50% (not rounded-full's 9999px) so the circle → square morph interpolates evenly.
+  const ease = 'duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]';
 
   return (
     <button
@@ -47,7 +48,7 @@ export function TeacherRingAvatar({ name, photoUrl, percent, classTeacherOf = []
     >
       {/* white ring body → card */}
       <span
-        className={`absolute inset-0 bg-white dark:bg-[#1c1c1e] rounded-full shadow-[0_6px_24px_rgba(0,0,0,0.10)]
+        className={`absolute inset-0 bg-white dark:bg-[#1c1c1e] rounded-[50%] shadow-[0_6px_24px_rgba(0,0,0,0.10)]
           transition-[border-radius,box-shadow] ${ease} group-hover:rounded-[22px] group-hover:shadow-[0_14px_34px_rgba(0,0,0,0.16)] group-focus-visible:rounded-[22px]`}
       />
 
@@ -67,7 +68,7 @@ export function TeacherRingAvatar({ name, photoUrl, percent, classTeacherOf = []
       {/* photo: circle (grey) → rounded square (colour), lifts to the top of the card */}
       <span
         className={`absolute overflow-hidden bg-[#F1EBE4] dark:bg-white/10 transition-all ${ease}
-          left-[32px] top-[32px] w-[112px] h-[112px] rounded-full
+          left-[32px] top-[32px] w-[112px] h-[112px] rounded-[50%]
           group-hover:left-[36px] group-hover:top-[12px] group-hover:w-[104px] group-hover:h-[104px] group-hover:rounded-[16px]
           group-focus-visible:left-[36px] group-focus-visible:top-[12px] group-focus-visible:w-[104px] group-focus-visible:h-[104px] group-focus-visible:rounded-[16px]`}
       >

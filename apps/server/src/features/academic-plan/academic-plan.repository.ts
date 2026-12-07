@@ -75,6 +75,14 @@ export const academicPlanRepository = {
     return AcademicPlan.find(filter).sort({ class: 1, subject: 1 }).lean<IAcademicPlan[]>();
   },
 
+  /** Just what the principal overview counts — skips lesson text and the ever-growing history. */
+  async findSummaries(schoolId: string): Promise<IAcademicPlan[]> {
+    return AcademicPlan.find({ schoolId })
+      .select('teacherId class section subject days.date days.status days.blockType')
+      .sort({ class: 1, subject: 1 })
+      .lean<IAcademicPlan[]>();
+  },
+
   /** Every plan across every school — feeds the nightly PlanAlert detection
    *  job (plan-alert.job.ts), which groups results by schoolId itself. Same
    *  "no pagination, whole collection" trade-off Teacher Planner v2's
