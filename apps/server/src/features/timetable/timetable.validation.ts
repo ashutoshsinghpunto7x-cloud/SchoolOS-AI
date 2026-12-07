@@ -10,6 +10,7 @@ export const createPeriodSlotSchema = z.object({
   startTime:      timeSchema,
   endTime:        timeSchema,
   isBreak:        z.boolean().default(false),
+  slotType:       z.enum(['period', 'attendance', 'break', 'lunch', 'cca']).optional(),
   daysApplicable: z.array(z.number().int().min(1).max(6)).min(1).default([1, 2, 3, 4, 5]),
 });
 

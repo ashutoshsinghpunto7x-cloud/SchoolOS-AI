@@ -112,6 +112,15 @@ async function alertRemovedSubstitute(
   }
 }
 
+const toMinutes = (t: string): number => {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+};
+const toHHMM = (mins: number): string => {
+  const c = Math.max(0, Math.min(23 * 60 + 59, mins));
+  return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
+};
+
 export const timetableService = {
   // ── Period Slots ────────────────────────────────────────────────────────────
 
@@ -161,6 +170,83 @@ export const timetableService = {
 
   async reorderPeriodSlots(orderedIds: string[], ctx: AuthContext): Promise<void> {
     await periodSlotRepository.reorder(ctx.schoolId, orderedIds);
+  },
+
+  /**
+   * Makes sure the school's day has the three standard non-teaching slots:
+   * a 0 period before Period 1 (class-teacher attendance), a Lunch break
+   * mid-day, and CCA after the last period. Period slots are school-wide, so
+   * this puts them on every class timetable and the school master grid at once.
+   * Idempotent: slots that already exist (by type or by name) are kept and only
+   * tagged; nothing is deleted. Times are sensible defaults for the principal
+   * to adjust in Period Setup.
+   */
+  async ensureStandardSlots(ctx: AuthContext): Promise<{ created: string[]; tagged: string[]; slots: IPeriodSlot[] }> {
+    const all = await periodSlotRepository.findAll(ctx.schoolId);
+    const teaching = all.filter((s) => !s.isBreak);
+    if (!teaching.length) throw new ValidationError('Add your regular periods first, then add the 0 period, lunch and CCA.');
+
+    const created: string[] = [];
+    const tagged: string[] = [];
+    const detect: Array<['attendance' | 'lunch' | 'cca', RegExp]> = [
+      ['attendance', /attendance|^\s*(0|zero)\b/i],
+      ['lunch', /lunch/i],
+      ['cca', /\bcca\b|co-?curricular/i],
+    ];
+    const typeOf = new Map<string, IPeriodSlot['slotType']>();
+    for (const s of all) {
+      let type = s.slotType;
+      if (!type) {
+        const hit = detect.find(([, re]) => re.test(s.name));
+        if (hit) {
+          type = hit[0];
+          await periodSlotRepository.update(String(s._id), ctx.schoolId, { slotType: type, isBreak: true, updatedBy: ctx.displayName });
+          tagged.push(s.name);
+        }
+      }
+      typeOf.set(String(s._id), type);
+    }
+    const has = (t: string) => all.some((s) => typeOf.get(String(s._id)) === t);
+
+    const ordered = [...all].sort((a, b) => a.orderIndex - b.orderIndex);
+    const days = teaching[0].daysApplicable;
+    const make = (name: string, slotType: 'attendance' | 'lunch' | 'cca', start: number, end: number) =>
+      periodSlotRepository.create({
+        schoolId: ctx.schoolId, name, orderIndex: 0, startTime: toHHMM(start), endTime: toHHMM(end),
+        isBreak: true, slotType, daysApplicable: days, createdBy: ctx.displayName,
+      });
+
+    const firstStart = Math.min(...teaching.map((s) => toMinutes(s.startTime)));
+    const lastEnd = Math.max(...all.map((s) => toMinutes(s.endTime)));
+    const teachingOrdered = ordered.filter((s) => !s.isBreak);
+    const middle = teachingOrdered[Math.floor((teachingOrdered.length - 1) / 2)];
+
+    let list: IPeriodSlot[] = ordered;
+    if (!has('attendance')) {
+      const s = await make('0 Period (Attendance)', 'attendance', firstStart - 15, firstStart);
+      list = [s, ...list]; created.push(s.name);
+    }
+    if (!has('lunch')) {
+      const start = toMinutes(middle.endTime);
+      const s = await make('Lunch Break', 'lunch', start, start + 30);
+      const at = list.findIndex((x) => String(x._id) === String(middle._id));
+      list = [...list.slice(0, at + 1), s, ...list.slice(at + 1)]; created.push(s.name);
+    }
+    if (!has('cca')) {
+      const s = await make('CCA (Co-curricular Activity)', 'cca', lastEnd, lastEnd + 40);
+      list = [...list, s]; created.push(s.name);
+    }
+
+    if (created.length) await periodSlotRepository.reorder(ctx.schoolId, list.map((s) => String(s._id)));
+    if (created.length || tagged.length) {
+      auditService.log({
+        userId: ctx.userId, userDisplayName: ctx.displayName,
+        action: 'timetable.standard_slots_added', resource: 'period_slots',
+        resourceId: ctx.schoolId, ip: ctx.ip, schoolId: ctx.schoolId,
+        details: { created, tagged },
+      });
+    }
+    return { created, tagged, slots: await periodSlotRepository.findAll(ctx.schoolId) };
   },
 
   // ── Timetables ──────────────────────────────────────────────────────────────

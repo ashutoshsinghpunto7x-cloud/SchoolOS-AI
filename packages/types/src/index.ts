@@ -2812,12 +2812,17 @@ export interface VisitorReport {
 
 export type TimetableStatus = 'draft' | 'published' | 'archived';
 
+/** What a slot is for. Everything except 'period' is non-teaching (isBreak = true). */
+export type PeriodSlotType = 'period' | 'attendance' | 'break' | 'lunch' | 'cca';
+
 export interface PeriodSlot extends BaseEntity {
   name: string;
   orderIndex: number;
   startTime: string;
   endTime: string;
   isBreak: boolean;
+  /** Absent on slots created before slot types existed — treat as 'period' (or 'break' when isBreak). */
+  slotType?: PeriodSlotType;
   daysApplicable: number[];
   isDeleted: boolean;
   createdBy: string;
@@ -2941,6 +2946,7 @@ export interface CreatePeriodSlotPayload {
   startTime: string;
   endTime: string;
   isBreak?: boolean;
+  slotType?: PeriodSlotType;
   daysApplicable?: number[];
 }
 

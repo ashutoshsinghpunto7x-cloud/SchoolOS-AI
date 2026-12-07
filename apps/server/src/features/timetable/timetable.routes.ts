@@ -12,6 +12,7 @@ router.get('/periods',               timetableController.listPeriodSlots);
 // Teachers may create new period slots (e.g. when the seeded set doesn't cover their day),
 // but reorder/update/delete stay admin-only since those mutate shared periods every class relies on.
 router.post('/periods', authorize('admin', 'principal', 'teacher'), timetableController.createPeriodSlot);
+router.post('/periods/standard-slots', authorize('admin', 'principal'), timetableController.ensureStandardSlots);
 router.patch('/periods/reorder', authorize('admin', 'principal'), timetableController.reorderPeriodSlots);
 router.patch('/periods/:slotId', authorize('admin', 'principal'), timetableController.updatePeriodSlot);
 router.delete('/periods/:slotId', authorize('admin', 'principal'), timetableController.deletePeriodSlot);

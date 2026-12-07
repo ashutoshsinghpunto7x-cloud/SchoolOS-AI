@@ -63,6 +63,13 @@ export const timetableApi = {
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },
 
+  ensureStandardSlots: async (): Promise<{ created: string[]; tagged: string[]; slots: PeriodSlot[] }> => {
+    try {
+      const res = await apiClient.post<{ data: { created: string[]; tagged: string[]; slots: PeriodSlot[] } }>(`${BASE}/periods/standard-slots`);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
   reorderPeriodSlots: async (orderedIds: string[]): Promise<void> => {
     try {
       await apiClient.patch(`${BASE}/periods/reorder`, { orderedIds });

@@ -52,6 +52,17 @@ export const useUpdatePeriodSlot = (id: string) => {
   });
 };
 
+export const useEnsureStandardSlots = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => timetableApi.ensureStandardSlots(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: timetableKeys.periods() });
+      qc.invalidateQueries({ queryKey: ['timetable'] });
+    },
+  });
+};
+
 export const useDeletePeriodSlot = (id: string) => {
   const qc = useQueryClient();
   return useMutation({

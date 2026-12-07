@@ -7,6 +7,7 @@ export interface CreatePeriodSlotData {
   startTime: string;
   endTime: string;
   isBreak: boolean;
+  slotType?: IPeriodSlot['slotType'];
   daysApplicable: number[];
   createdBy: string;
 }

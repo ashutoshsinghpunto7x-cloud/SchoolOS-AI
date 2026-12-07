@@ -10,6 +10,7 @@ import {
 } from '@/features/school-classes/hooks/useSchoolClasses';
 import { MasterGridCellEditor } from '../components/MasterGridCellEditor';
 import { subjectAccent } from '../theme';
+import { slotLabel } from '../slotLabel';
 import type { PeriodSlot, MasterGridCell, MasterGridRow } from '@schoolos/types';
 
 const inputCls = `h-10 px-3 rounded-xl border border-[var(--tt-border)] bg-[var(--tt-card)] text-sm text-[var(--tt-text-primary)] placeholder:text-[var(--tt-text-muted)]
@@ -190,7 +191,7 @@ export const SchoolTimetablePage = () => {
                     if (slot.isBreak) {
                       return (
                         <td key={slot._id} className="px-2 py-2 border-r border-[var(--tt-border)] last:border-r-0 bg-[#F5A524]/[0.06]">
-                          <div className="flex items-center justify-center h-12 text-xs text-[#F5A524] font-medium">Break</div>
+                          <div className="flex items-center justify-center h-12 text-xs text-[#F5A524] font-medium">{slotLabel(slot)}</div>
                         </td>
                       );
                     }

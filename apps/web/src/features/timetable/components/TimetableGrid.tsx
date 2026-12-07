@@ -2,6 +2,7 @@
 import { cn } from '@/lib/utils';
 import type { Timetable, PeriodSlot, ConflictInfo, TimetableEntry } from '@schoolos/types';
 import { subjectAccent } from '../theme';
+import { slotLabel } from '../slotLabel';
 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_FULL  = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -59,7 +60,7 @@ export const TimetableGrid = ({
                 <p className="text-xs font-bold text-[var(--tt-text-primary)] leading-tight">{slot.name}</p>
                 <p className="text-[11px] text-[var(--tt-text-muted)] mt-0.5">{slot.startTime} – {slot.endTime}</p>
                 {slot.isBreak && (
-                  <span className="text-[10px] font-semibold text-[#F5A524] uppercase tracking-wider">Break</span>
+                  <span className="text-[10px] font-semibold text-[#F5A524] uppercase tracking-wider">{slotLabel(slot)}</span>
                 )}
               </td>
               {days.map((day) => {
@@ -70,7 +71,7 @@ export const TimetableGrid = ({
                   return (
                     <td key={day} className="px-2 py-2 border-r border-[var(--tt-border)] last:border-r-0">
                       <div className="flex items-center justify-center h-12 text-xs text-[#F5A524] font-medium">
-                        Break
+                        {slotLabel(slot)}
                       </div>
                     </td>
                   );

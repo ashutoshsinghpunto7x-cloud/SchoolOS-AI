@@ -192,6 +192,7 @@ export type AuditAction =
   | 'timetable.period_created'
   | 'timetable.period_updated'
   | 'timetable.period_deleted'
+  | 'timetable.standard_slots_added'
   | 'teacher_timetable.entries_updated'
   | 'teacher_timetable.published'
   | 'teacher_timetable.updated'

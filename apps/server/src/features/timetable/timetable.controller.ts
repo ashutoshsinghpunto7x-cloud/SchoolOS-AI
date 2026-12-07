@@ -49,6 +49,14 @@ export const timetableController = {
     } catch (err) { next(err); }
   },
 
+  async ensureStandardSlots(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!);
+      const result = await timetableService.ensureStandardSlots(ctx);
+      sendSuccess(res, result, result.created.length ? 'Standard slots added' : 'Standard slots already set up');
+    } catch (err) { next(err); }
+  },
+
   // ── Timetables ──────────────────────────────────────────────────────────────
 
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {

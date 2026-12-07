@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, Plus, Pencil, Trash2, Loader2, GripVertical, X, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { usePeriodSlots, useCreatePeriodSlot, useUpdatePeriodSlot, useDeletePeriodSlot } from '../hooks/useTimetable';
+import { usePeriodSlots, useCreatePeriodSlot, useUpdatePeriodSlot, useDeletePeriodSlot, useEnsureStandardSlots } from '../hooks/useTimetable';
+import { slotLabel } from '../slotLabel';
 import type { PeriodSlot, CreatePeriodSlotPayload } from '@schoolos/types';
 
 const inputCls = `h-10 w-full rounded-xl border border-gray-200 px-3 text-sm
@@ -127,7 +128,7 @@ const SlotRow = ({ slot, index }: { slot: PeriodSlot; index: number }) => {
           <span className="w-6 text-xs font-bold text-gray-400">{index + 1}</span>
           <div className="flex-1 min-w-0">
             <span className="text-sm font-bold text-gray-800">{slot.name}</span>
-            {slot.isBreak && <span className="ml-2 text-xs text-amber-600 font-semibold">Break</span>}
+            {slot.isBreak && <span className="ml-2 text-xs text-amber-600 font-semibold">{slotLabel(slot)}</span>}
           </div>
           <span className="text-sm text-gray-500 tabular-nums">{slot.startTime} – {slot.endTime}</span>
           <div className="flex gap-1 ml-2">
@@ -162,6 +163,7 @@ export const PeriodSetupPage = () => {
   const navigate = useNavigate();
   const { data: slots = [], isLoading } = usePeriodSlots();
   const { mutate: create, isPending: creating }   = useCreatePeriodSlot();
+  const { mutate: ensureStandard, isPending: ensuring, data: ensured, error: ensureError } = useEnsureStandardSlots();
   const [adding, setAdding] = useState(false);
 
   return (
@@ -174,6 +176,28 @@ export const PeriodSetupPage = () => {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Period Setup</h1>
           <p className="text-sm text-gray-500 mt-0.5">Define daily periods and break times</p>
+        </div>
+      </div>
+
+      <div className="mb-4 rounded-2xl border border-[#1B2A4E]/15 bg-[#EEF1F8]/60 p-4 flex flex-col gap-2">
+        <p className="text-sm font-bold text-gray-800">Standard day slots</p>
+        <p className="text-sm text-gray-600">
+          Adds a <b>0 Period (Attendance)</b> before Period 1, a <b>Lunch Break</b> mid-day and <b>CCA</b> after the
+          last period. They appear on every class timetable, the school timetable and teacher timetables. Existing
+          periods are not changed — adjust the new times below if needed.
+        </p>
+        <div className="flex items-center gap-3 flex-wrap">
+          <button type="button" onClick={() => ensureStandard()} disabled={ensuring || slots.length === 0}
+            className="h-10 px-4 rounded-xl bg-[#1B2A4E] hover:bg-[#2C4177] text-sm font-bold text-white disabled:opacity-50 flex items-center gap-2">
+            {ensuring && <Loader2 className="w-4 h-4 animate-spin" />}
+            Add 0 Period, Lunch &amp; CCA
+          </button>
+          {ensured && (
+            <span className="text-sm font-medium text-green-700">
+              {ensured.created.length ? `Added: ${ensured.created.join(', ')}` : 'Already set up'}
+            </span>
+          )}
+          {ensureError && <span className="text-sm font-medium text-red-600">{ensureError.message}</span>}
         </div>
       </div>
 

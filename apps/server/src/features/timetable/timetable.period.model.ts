@@ -7,6 +7,7 @@ export interface IPeriodSlot extends Document {
   startTime: string;
   endTime: string;
   isBreak: boolean;
+  slotType?: 'period' | 'attendance' | 'break' | 'lunch' | 'cca';
   daysApplicable: number[];
   isDeleted: boolean;
   createdBy: string;
@@ -23,6 +24,7 @@ const periodSlotSchema = new Schema<IPeriodSlot>(
     startTime:       { type: String, required: true, match: /^\d{2}:\d{2}$/ },
     endTime:         { type: String, required: true, match: /^\d{2}:\d{2}$/ },
     isBreak:         { type: Boolean, default: false },
+    slotType:        { type: String, enum: ['period', 'attendance', 'break', 'lunch', 'cca'] },
     daysApplicable:  { type: [Number], default: [1, 2, 3, 4, 5] },
     isDeleted:       { type: Boolean, default: false, index: true },
     createdBy:       { type: String, required: true },
