@@ -1,7 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { createRequire } from 'module';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
+
+// recharts (hoisted to the repo root) imports react-is, but a web-only install (as on
+// Vercel) puts web's own react-is under apps/web/node_modules where the root copy
+// can't see it. Pin it to the copy this app declares.
+const reactIsDir = path.dirname(
+  createRequire(path.resolve(__dirname, 'package.json')).resolve('react-is/package.json'),
+);
 
 export default defineConfig({
   plugins: [
@@ -19,6 +27,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
+      'react-is': reactIsDir,
       '@': path.resolve(__dirname, './src'),
       '@schoolos/types': path.resolve(__dirname, '../../packages/types/src'),
       '@schoolos/utils': path.resolve(__dirname, '../../packages/utils/src'),
