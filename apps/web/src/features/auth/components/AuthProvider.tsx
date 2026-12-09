@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import * as Sentry from '@sentry/react';
 import { startRegistration, startAuthentication, browserSupportsWebAuthn, platformAuthenticatorIsAvailable } from '@simplewebauthn/browser';
 import { authApi } from '../api/auth.api';
 import { recoveryApi } from '../api/recovery.api';
@@ -18,6 +19,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [isPasskeyAvailable, setIsPasskeyAvailable] = useState(false);
   const navigate = useNavigate();
+
+  // Tag error reports with the internal user ID only — never name, email or role —
+  // so an issue can be traced back to a user in our own database.
+  useEffect(() => {
+    Sentry.setUser(user ? { id: user.userId } : null);
+  }, [user]);
 
   useEffect(() => {
     if (!browserSupportsWebAuthn()) return;

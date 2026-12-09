@@ -106,7 +106,7 @@ export const errorHandler = (
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
       // 503 maintenance mode is intentional, not a fault.
-      if (!(err instanceof MaintenanceModeError)) Sentry.captureException(err);
+      if (!(err instanceof MaintenanceModeError)) Sentry.captureException(err, { user: req.user ? { id: req.user.userId } : undefined });
       logger.error(`[${err.code}] ${err.message}`, { path: req.path, stack: err.stack });
     } else {
       logger.warn(`[${err.code}] ${err.message}`, { path: req.path });
