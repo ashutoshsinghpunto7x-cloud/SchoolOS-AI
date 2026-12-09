@@ -1,3 +1,4 @@
+import './instrument'; // must stay first: Sentry has to load before express
 import express, { Application } from 'express';
 import path from 'path';
 import cors from 'cors';

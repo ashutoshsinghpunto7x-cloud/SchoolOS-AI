@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/node';
 import app from './app';
 import { env } from './config/env';
 import { connectDatabase, disconnectDatabase } from './config/database';
@@ -45,6 +46,7 @@ const start = async (): Promise<void> => {
     server.close(async () => {
       await disconnectDatabase();
       logger.info('Server shut down cleanly');
+      await Sentry.close(2000);
       process.exit(0);
     });
 
@@ -59,11 +61,13 @@ const start = async (): Promise<void> => {
 
   process.on('unhandledRejection', (reason) => {
     logger.error('Unhandled promise rejection', { reason });
+    Sentry.captureException(reason);
   });
 
   process.on('uncaughtException', (error) => {
     logger.error('Uncaught exception', { error: error.message, stack: error.stack });
-    process.exit(1);
+    Sentry.captureException(error);
+    void Sentry.close(2000).finally(() => process.exit(1));
   });
 };
 

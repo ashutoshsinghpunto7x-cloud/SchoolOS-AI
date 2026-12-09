@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/node';
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { MulterError } from 'multer';
@@ -104,6 +105,8 @@ export const errorHandler = (
 
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
+      // 503 maintenance mode is intentional, not a fault.
+      if (!(err instanceof MaintenanceModeError)) Sentry.captureException(err);
       logger.error(`[${err.code}] ${err.message}`, { path: req.path, stack: err.stack });
     } else {
       logger.warn(`[${err.code}] ${err.message}`, { path: req.path });
@@ -135,6 +138,7 @@ export const errorHandler = (
     return;
   }
 
+  Sentry.captureException(err, { user: req.user ? { id: req.user.userId } : undefined });
   logger.error('Unhandled error', {
     message: err.message,
     stack: err.stack,

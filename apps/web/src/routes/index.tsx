@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
+import { RouteError } from '@/components/RouteError';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { AuthProvider } from '@/features/auth/components/AuthProvider';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
@@ -993,7 +994,9 @@ const Forbidden = lazyPage(
 
 // ── Router ────────────────────────────────────────────────────────────────────
 
-export const router = createBrowserRouter([
+// React Router catches render/loader errors itself, so they never reach the
+// <ErrorBoundary> in main.tsx. This root errorElement reports them to Sentry.
+export const router = createBrowserRouter([{ errorElement: <RouteError />, children: [
   // ── Public routes ────────────────────────────────────────────────────────────
   {
     path: '/tour',
@@ -1544,4 +1547,4 @@ export const router = createBrowserRouter([
     path: '*',
     element: <NotFound />,
   },
-]);
+] }]);

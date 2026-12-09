@@ -1,9 +1,22 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    // Uploads source maps so production stack traces are readable. Only runs when
+    // SENTRY_AUTH_TOKEN is set at build time (Vercel), so local builds are unaffected.
+    ...(process.env.SENTRY_AUTH_TOKEN
+      ? [sentryVitePlugin({
+          org: 'blurrycat-studio',
+          project: 'schoolos-web',
+          authToken: process.env.SENTRY_AUTH_TOKEN,
+          sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+        })]
+      : []),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
