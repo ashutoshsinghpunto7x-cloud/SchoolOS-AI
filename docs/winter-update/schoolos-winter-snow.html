@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SchoolOS — Winter Update</title>
+<style>
+  :root{
+    --ink:#0f1d33; --muted:#5a6b82; --line:#d6e2f0; --card:#ffffff;
+    --accent:#2457d6; --good:#15803d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink); font-size:16px; line-height:1.45; -webkit-font-smoothing:antialiased;
+    background:linear-gradient(180deg,#c6daf1 0%,#dce8f6 40%,#edf3fa 100%) fixed;
+    min-height:100vh; overflow-x:hidden;
+  }
+  html.snow-grab, html.snow-grab *{cursor:grab !important}
+  html.snow-grabbing, html.snow-grabbing *{cursor:grabbing !important; user-select:none !important}
+
+  #snow{position:fixed; inset:0; pointer-events:none; z-index:40}
+
+  .topbar{
+    position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:14px;
+    padding:12px clamp(16px,4vw,40px);
+    background:rgba(255,255,255,.74); backdrop-filter:saturate(160%) blur(16px); -webkit-backdrop-filter:saturate(160%) blur(16px);
+    border-bottom:1px solid rgba(160,185,215,.45);
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; letter-spacing:-.01em}
+  .logo{width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:#fff;
+    background:linear-gradient(135deg,#3b82f6,#1d4ed8); box-shadow:0 4px 12px rgba(37,99,235,.35)}
+  .spacer{flex:1}
+  .pill{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:650; padding:6px 11px; border-radius:999px;
+    background:#e7f0fd; color:#1e4fae; border:1px solid #c9dbf7}
+  .date{color:var(--muted); font-size:14px}
+  .avatar{width:36px; height:36px; border-radius:50%; background:#fde7c7; color:#8a4b0b; display:grid; place-items:center; font-weight:700; font-size:14px}
+  @media (max-width:640px){ .date{display:none} }
+
+  main{max-width:1180px; margin:0 auto; padding:26px clamp(16px,4vw,40px) 190px}
+  h1{font-size:clamp(26px,3.4vw,34px); margin:6px 0 4px; letter-spacing:-.02em}
+  .sub{color:var(--muted); margin:0; font-size:16px}
+
+  .hero{position:relative; display:flex; gap:18px; align-items:flex-start; padding:22px 56px 22px 24px; border-radius:22px; color:#fff;
+    background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 55%,#60a5fa 100%);
+    box-shadow:0 18px 40px -18px rgba(30,64,175,.6); margin:34px 0 34px}
+  .hero .flake{flex:none; width:46px; height:46px; border-radius:14px; background:rgba(255,255,255,.18); display:grid; place-items:center}
+  .hero h2{margin:0 0 8px; font-size:20px; letter-spacing:-.01em}
+  .hero ul{margin:0; padding:0; list-style:none; display:grid; gap:6px; font-size:15px}
+  .hero li{display:flex; gap:10px; opacity:.95}
+  .hero li b{font-weight:650}
+  .hero .x{position:absolute; top:12px; right:12px; background:rgba(255,255,255,.18); border:0; color:#fff; width:34px; height:34px;
+    border-radius:10px; font-size:20px; line-height:1; cursor:pointer}
+  .hero .x:hover{background:rgba(255,255,255,.3)}
+
+  .tabs{display:flex; gap:12px; flex-wrap:wrap; margin:0 0 40px; padding-top:16px; row-gap:26px}
+  .tab{appearance:none; border:1px solid var(--line); background:rgba(255,255,255,.72); color:var(--ink); font:inherit; font-weight:650;
+    font-size:15px; padding:11px 18px; border-radius:14px; cursor:pointer; transition:background .2s, box-shadow .2s, color .2s}
+  .tab:hover{background:#fff}
+  .tab[aria-selected="true"]{background:#fff; color:var(--accent); border-color:#bcd0f5; box-shadow:0 6px 18px -8px rgba(36,87,214,.45)}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); column-gap:22px; row-gap:42px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:20px; padding:20px 22px;
+    box-shadow:0 1px 2px rgba(15,29,51,.04),0 10px 30px -14px rgba(15,29,51,.18)}
+  .card.wide{grid-column:span 2}
+  @media (max-width:620px){ .card.wide{grid-column:auto} }
+  .label{font-size:14px; color:var(--muted); font-weight:650}
+  .value{font-size:34px; font-weight:750; letter-spacing:-.02em; margin:6px 0 2px}
+  .meta{font-size:14px; color:var(--muted)}
+  .meta b{color:var(--good)}
+  .card h3{margin:0 0 12px; font-size:17px}
+  .rows{display:grid; gap:10px}
+  .row{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; background:#f5f8fc}
+  .row .t{font-weight:650; font-size:14px; color:#1e40af; min-width:62px}
+  .row .n{flex:1; font-size:15px}
+  .tag{font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:#e3ecff; color:#1e4fae; white-space:nowrap}
+  .tag.ok{background:#dcfce7; color:#166534}
+  .tag.warn{background:#fef3c7; color:#92400e}
+  .bar{height:8px; border-radius:99px; background:#e6edf6; overflow:hidden; margin-top:12px}
+  .bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#3b82f6,#60a5fa)}
+  .fade-in{animation:fade .35s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(6px)}}
+
+  .dock{position:fixed; left:0; right:0; margin:0 auto; width:max-content; bottom:44px; z-index:35; display:flex; gap:4px; align-items:center;
+    padding:7px; border-radius:20px; background:rgba(255,255,255,.8); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    border:1px solid rgba(170,195,225,.6); box-shadow:0 18px 40px -16px rgba(15,29,51,.35);
+    max-width:calc(100vw - 20px); flex-wrap:wrap; justify-content:center}
+  .dock button{appearance:none; border:0; background:transparent; font:inherit; font-size:14px; font-weight:650; color:var(--ink);
+    padding:10px 13px; border-radius:14px; cursor:pointer; display:inline-flex; gap:7px; align-items:center; white-space:nowrap}
+  .dock button:hover{background:#eef3fb}
+  .dock button[aria-pressed="false"]{color:var(--muted)}
+  .dock button[aria-pressed="false"] .dot{background:#cbd5e1}
+  .dock .dot{width:8px; height:8px; border-radius:50%; background:#22c55e}
+  .dock .sep{width:1px; height:22px; background:var(--line); margin:0 2px}
+  .dock .counter{font-size:13px; color:var(--muted); padding:0 10px 0 6px; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .dock svg{flex:none}
+  #motionBtn{display:none}
+
+  .toast{position:fixed; left:50%; top:78px; transform:translate(-50%,-10px); background:#0f1d33; color:#fff; padding:10px 16px;
+    border-radius:12px; font-size:14px; font-weight:650; opacity:0; transition:opacity .25s, transform .25s; z-index:60; pointer-events:none;
+    box-shadow:0 12px 30px -12px rgba(15,29,51,.6)}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4.9 6.5l14.2 11M4.9 17.5l14.2-11M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg>
+      </div>
+      SchoolOS
+    </div>
+    <div class="spacer"></div>
+    <span class="pill">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/></svg>
+      Winter update
+    </span>
+    <span class="date" id="today"></span>
+    <div class="avatar" aria-label="Signed in as Anita Verma">AV</div>
+  </header>
+
+  <main>
+    <h1 id="greet">Good morning, Anita</h1>
+    <p class="sub">Class teacher · 8-B · Winter term</p>
+
+    <section class="hero" id="hero" data-snow data-snow-max="22">
+      <div class="flake" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg>
+      </div>
+      <div>
+        <h2>It’s snowing on SchoolOS</h2>
+        <ul>
+          <li><span>📱</span><span><b>Shake your phone</b> — or wiggle the mouse fast, or drag this browser window — and the snow slides off.</span></li>
+          <li><span>⛄</span><span><b>Press and hold on any snow</b> to pack a snowball, then flick to throw it. A quick tap throws one at the screen.</span></li>
+          <li><span>🚜</span><span><b>Too much snow?</b> The little cleaner drives by on its own — or call it from the bar below.</span></li>
+        </ul>
+      </div>
+      <button class="x" id="heroClose" aria-label="Dismiss winter tips">×</button>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" data-snow data-snow-max="9" data-view="dashboard" aria-selected="true">Dashboard</button>
+      <button class="tab" role="tab" data-snow data-snow-max="9" data-view="attendance" aria-selected="false">Attendance</button>
+      <button class="tab" role="tab" data-snow data-snow-max="9" data-view="plan" aria-selected="false">Academic Plan</button>
+      <button class="tab" role="tab" data-snow data-snow-max="9" data-view="marks" aria-selected="false">Marks</button>
+      <button class="tab" role="tab" data-snow data-snow-max="9" data-view="chat" aria-selected="false">Staff Chat</button>
+    </nav>
+
+    <section id="panel" role="tabpanel"></section>
+  </main>
+</div>
+
+<div class="dock" id="dock" data-snow data-snow-max="10" role="toolbar" aria-label="Winter controls">
+  <button id="shakeBtn" title="Knock the snow off">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3 9v6M21 9v6"/></svg>
+    Shake
+  </button>
+  <button id="cleanBtn" title="Call the snow cleaner">
+    <svg width="20" height="18" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="14" height="6" rx="2"/><path d="M5 8V4h6v4"/><path d="M19 4c3 3 3 8 0 12"/><path d="M16 11h3"/><circle cx="6" cy="16" r="2"/><circle cx="13" cy="16" r="2"/></svg>
+    Snow cleaner
+  </button>
+  <span class="sep"></span>
+  <button id="snowBtn" aria-pressed="true" title="Turn snowfall on or off"><span class="dot"></span>Snowfall</button>
+  <button id="autoBtn" aria-pressed="true" title="Let the cleaner come by itself"><span class="dot"></span>Auto-clean</button>
+  <button id="motionBtn" title="Allow motion so shaking your phone works">Enable shake</button>
+  <span class="counter" id="counter" aria-live="polite">0 snowballs</span>
+</div>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ *  Page content (mock SchoolOS teacher dashboard)
+ * ------------------------------------------------------------------ */
+const $ = s => document.querySelector(s);
+const stat = (label, value, meta, pct) => `
+  <div class="card" data-snow data-snow-max="16">
+    <div class="label">${label}</div>
+    <div class="value">${value}</div>
+    <div class="meta">${meta}</div>
+    ${pct != null ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+  </div>`;
+const rows = items => `<div class="rows">${items.map(([t, n, tag, cls]) =>
+  `<div class="row"><span class="t">${t}</span><span class="n">${n}</span>${tag ? `<span class="tag ${cls || ''}">${tag}</span>` : ''}</div>`).join('')}</div>`;
+const wide = (title, body) => `<div class="card wide" data-snow data-snow-max="20"><h3>${title}</h3>${body}</div>`;
+
+const VIEWS = {
+  dashboard: () => `<div class="grid">
+    ${stat('Student attendance today', '94%', '<b>812</b> of 864 present', 94)}
+    ${stat('Classes today', '6', 'Next: 8-B Science · 10:20')}
+    ${stat('Homework to check', '23', 'From 4 classes')}
+    ${stat('Staff present', '41 / 44', '3 on leave', 93)}
+    ${wide('Today’s timetable', rows([['08:40', '8-B · Science — Light: reflection', 'Now', 'ok'], ['10:20', '7-A · Science — Heat transfer'], ['12:10', '8-B · Class teacher period', 'Attendance']]))}
+    ${wide('Notices', rows([['Mon', 'Winter break from 25 December', 'All staff'], ['Wed', 'Annual Day rehearsal, 2nd period', 'Hall'], ['Sat', 'Parent–teacher meeting, 9:30 AM', 'Due', 'warn']]))}
+  </div>`,
+  attendance: () => `<div class="grid">
+    ${stat('8-B (your class)', '38 / 40', '<b>95%</b> present today', 95)}
+    ${stat('Late arrivals', '4', 'Marked before 9:00 AM')}
+    ${stat('This month', '92.6%', 'Class average', 93)}
+    ${stat('On leave', '2', 'Approved by principal')}
+    ${wide('Absent today', rows([['Roll 07', 'Kabir Sharma', 'Informed', 'ok'], ['Roll 23', 'Isha Gupta', 'Not informed', 'warn']]))}
+    ${wide('Register', rows([['Mon', '39 / 40 present'], ['Tue', '40 / 40 present', 'Full', 'ok'], ['Wed', '37 / 40 present']]))}
+  </div>`,
+  plan: () => `<div class="grid">
+    ${stat('Science · 8-B', 'Ch 11', 'Force and pressure', 62)}
+    ${stat('Science · 7-A', 'Ch 9', 'Soil', 48)}
+    ${stat('Chapters done', '10 / 16', 'On track for the term', 63)}
+    ${stat('Tests planned', '3', 'Next: Unit Test 3 · 8 Jan')}
+    ${wide('This week', rows([['Mon', 'Contact and non-contact forces'], ['Wed', 'Pressure in liquids — activity', 'Lab', 'ok'], ['Fri', 'Revision + worksheet']]))}
+    ${wide('Next week', rows([['Mon', 'Atmospheric pressure'], ['Thu', 'Chapter 11 quiz', 'Quiz', 'warn']]))}
+  </div>`,
+  marks: () => `<div class="grid">
+    ${stat('Unit Test 2 · 8-B', '36 / 40', 'Marks entered', 90)}
+    ${stat('Class average', '71%', 'Up from 66% in UT-1', 71)}
+    ${stat('Above 90%', '6', 'Students')}
+    ${stat('Need support', '5', 'Below 40%')}
+    ${wide('Pending entry', rows([['Roll 07', 'Kabir Sharma', 'Absent', 'warn'], ['Roll 15', 'Meera Joshi', 'Re-test'], ['Roll 23', 'Isha Gupta', 'Absent', 'warn']]))}
+    ${wide('Top scores', rows([['40', 'Aarav Mehta', '100%', 'ok'], ['39', 'Sara Khan', '98%', 'ok'], ['38', 'Dev Patel', '95%', 'ok']]))}
+  </div>`,
+  chat: () => `<div class="grid">
+    ${wide('All Staff', rows([['9:02', 'Principal: Please share the PTM list by Friday.'], ['9:15', 'Ritu (Maths): Done for 7-A ✔'], ['9:31', 'Reception: Hot tea in the staff room ☕', 'New']]))}
+    ${stat('Unread', '3', 'Across 2 chats')}
+    ${stat('Direct messages', '5', 'Today')}
+    ${wide('Science department', rows([['Yesterday', 'Lab booking for Wednesday confirmed'], ['Yesterday', 'Please return the projector remote 🙂']]))}
+  </div>`,
+};
+
+const panel = $('#panel');
+function showView(name) {
+  panel.innerHTML = VIEWS[name]();
+  panel.firstElementChild.classList.add('fade-in');
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === name)));
+  refreshPiles(0.12);
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
+$('#heroClose').addEventListener('click', () => { $('#hero').remove(); refreshPiles(0); });
+
+const now0 = new Date();
+$('#today').textContent = now0.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+const hr = now0.getHours();
+$('#greet').textContent = `${hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'}, Anita`;
+
+/* ------------------------------------------------------------------ *
+ *  Snow engine
+ * ------------------------------------------------------------------ */
+const canvas = $('#snow'), ctx = canvas.getContext('2d');
+const app = $('#app'), topbar = $('.topbar'), toastEl = $('#toast'), counterEl = $('#counter'), dockEl = $('#dock');
+let dockRect = dockEl.getBoundingClientRect();
+// a pile sitting behind the floating dock can't be seen or touched
+const behindDock = p => p.el !== dockEl && !p.ground && p.top >= dockRect.top - 2 && p.top <= dockRect.bottom &&
+  p.right > dockRect.left && p.left < dockRect.right;
+const inDock = (x, y) => x >= dockRect.left && x <= dockRect.right && y >= dockRect.top && y <= dockRect.bottom;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse = matchMedia('(pointer: coarse)').matches;
+const BUCKET = 3;            // px per height sample
+const GRAVITY = 1500;
+const MAX_BALL = 900;        // max snowball volume
+const FLAKES = reduceMotion ? 60 : (coarse ? 110 : 200);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+const state = {
+  snowing: store.get('so-winter-snow', 'on') !== 'off',
+  autoClean: store.get('so-winter-auto', 'on') !== 'off',
+  thrown: 0,
+};
+
+let W = 0, H = 0, DPR = 1, clipTop = 0, time = 0;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resize();
+addEventListener('resize', resize);
+
+/* Pre-rendered snow dot: white disc, soft blue rim + shadow so it reads on white UI. */
+const SPR = 64, SPR_R = 22;
+const sprite = document.createElement('canvas');
+sprite.width = sprite.height = SPR;
+{
+  const s = sprite.getContext('2d'), c = SPR / 2;
+  const sh = s.createRadialGradient(c, c + 3, SPR_R * 0.6, c, c + 3, SPR_R + 9);
+  sh.addColorStop(0, 'rgba(40,70,120,.30)'); sh.addColorStop(1, 'rgba(40,70,120,0)');
+  s.fillStyle = sh; s.beginPath(); s.arc(c, c + 3, SPR_R + 9, 0, Math.PI * 2); s.fill();
+  const g = s.createRadialGradient(c - 7, c - 8, 2, c, c, SPR_R);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.65, '#f7fbff'); g.addColorStop(1, '#d9e6f5');
+  s.fillStyle = g; s.beginPath(); s.arc(c, c, SPR_R, 0, Math.PI * 2); s.fill();
+  s.strokeStyle = 'rgba(120,150,195,.55)'; s.lineWidth = 1.6; s.stroke();
+}
+function drawDot(x, y, r) {
+  const sz = SPR * (r / SPR_R);
+  ctx.drawImage(sprite, x - sz / 2, y - sz / 2, sz, sz);
+}
+function rrPath(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* A pile of snow resting on the top edge of an element (or on the bottom of the screen). */
+class Pile {
+  constructor(el, max, ground = false) {
+    this.el = el; this.max = max; this.ground = ground;
+    this.h = new Float32Array(0); this.cap = new Float32Array(0); this.capSum = 1;
+    this.left = 0; this.right = 0; this.top = 0; this.visible = false; this.flip = false;
+  }
+  measure() {
+    if (this.ground) {
+      this.left = 0; this.right = W; this.top = H; this.visible = true;
+    } else {
+      const b = this.el.getBoundingClientRect();
+      this.left = b.left; this.right = b.right; this.top = b.top;
+      this.visible = b.width > 8 && b.top > clipTop + 2 && b.top < H + 30;
+    }
+    const n = Math.max(2, Math.ceil((this.right - this.left) / BUCKET) + 1);
+    if (n !== this.h.length) this.resample(n);
+  }
+  resample(n) {
+    const old = this.h, m = old.length, nh = new Float32Array(n);
+    if (m > 1) for (let i = 0; i < n; i++) {
+      const f = (i / (n - 1)) * (m - 1), a = Math.floor(f), b = Math.min(m - 1, a + 1);
+      nh[i] = old[a] + (old[b] - old[a]) * (f - a);
+    }
+    const cap = new Float32Array(n), ramp = this.max * 1.2 + 4;
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const d = Math.min(i, n - 1 - i) * BUCKET;
+      cap[i] = this.ground ? this.max : this.max * Math.min(1, 0.1 + d / ramp); // rounded ends
+      if (nh[i] > cap[i]) nh[i] = cap[i];
+      sum += cap[i];
+    }
+    this.h = nh; this.cap = cap; this.capSum = sum || 1;
+  }
+  seed(f) {
+    const p1 = rand(0, 6), p2 = rand(0, 6);
+    for (let i = 0; i < this.h.length; i++)
+      this.h[i] = this.cap[i] * f * (0.85 + 0.22 * Math.sin(i * 0.21 + p1) + 0.12 * Math.sin(i * 0.07 + p2));
+  }
+  heightAt(x) {
+    const i = Math.round((x - this.left) / BUCKET);
+    return i < 0 || i >= this.h.length ? 0 : this.h[i];
+  }
+  add(x, vol, spread) {
+    const h = this.h, cap = this.cap, n = h.length;
+    if (n < 2 || vol <= 0) return;
+    const c = (x - this.left) / BUCKET, s = Math.max(1, spread / BUCKET);
+    const i0 = Math.max(0, Math.floor(c - 2 * s)), i1 = Math.min(n - 1, Math.ceil(c + 2 * s));
+    let ws = 0;
+    for (let i = i0; i <= i1; i++) ws += Math.exp(-((i - c) * (i - c)) / (2 * s * s));
+    if (ws <= 0) return;
+    for (let i = i0; i <= i1; i++) {
+      const w = Math.exp(-((i - c) * (i - c)) / (2 * s * s)) / ws;
+      h[i] = Math.min(cap[i], h[i] + vol * w);
+    }
+  }
+  remove(x, rad, frac) {
+    const h = this.h, n = h.length;
+    const c = (x - this.left) / BUCKET, rb = rad / BUCKET;
+    const i0 = Math.max(0, Math.floor(c - rb)), i1 = Math.min(n - 1, Math.ceil(c + rb));
+    let got = 0;
+    for (let i = i0; i <= i1; i++) {
+      const w = 1 - Math.abs(i - c) / (rb + 1);
+      if (w <= 0) continue;
+      const t = h[i] * Math.min(1, frac * w);
+      h[i] -= t; got += t;
+    }
+    return got;
+  }
+  total() { let s = 0; for (let i = 0; i < this.h.length; i++) s += this.h[i]; return s; }
+  settle() { // angle of repose: steep steps slide sideways
+    const h = this.h, cap = this.cap, n = h.length, R = 1.4, k = 0.3;
+    this.flip = !this.flip;
+    for (let j = 0; j < n - 1; j++) {
+      const i = this.flip ? j : n - 2 - j;
+      const d = h[i] - h[i + 1];
+      if (d > R) { const t = (d - R) * k; h[i] -= t; h[i + 1] += t; }
+      else if (d < -R) { const t = (-d - R) * k; h[i + 1] -= t; h[i] += t; }
+    }
+    for (let i = 0; i < n; i++) if (h[i] > cap[i]) h[i] = cap[i];
+  }
+  melt(f) { for (let i = 0; i < this.h.length; i++) this.h[i] *= f; }
+  draw() {
+    const h = this.h, n = h.length;
+    if (n < 2) return;
+    let any = false;
+    for (let i = 0; i < n; i += 3) if (h[i] > 0.6) { any = true; break; }
+    if (!any) return;
+    const L = this.left, T = this.top + (this.ground ? 0 : 1.5);
+    ctx.beginPath();
+    ctx.moveTo(L, T);
+    let px = L, py = T - h[0];
+    ctx.lineTo(px, py);
+    for (let i = 1; i < n; i++) {
+      const x = Math.min(this.right, L + i * BUCKET), y = T - h[i];
+      ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
+      px = x; py = y;
+    }
+    ctx.lineTo(px, py); ctx.lineTo(this.right, T); ctx.closePath();
+    const g = ctx.createLinearGradient(0, T - this.max, 0, T);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(1, this.ground ? '#d5e3f3' : '#e2ecf8');
+    ctx.fillStyle = g;
+    ctx.shadowColor = 'rgba(35,65,115,.22)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1.5;
+    ctx.fill();
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = 'rgba(125,155,198,.5)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+}
+
+const piles = new Map();                  // element -> Pile
+const ground = new Pile(null, coarse ? 26 : 32, true);
+let live = [];                            // visible element piles this frame
+
+function refreshPiles(seed) {
+  const els = document.querySelectorAll('[data-snow]');
+  const seen = new Set(els);
+  els.forEach(el => {
+    if (piles.has(el)) return;
+    const p = new Pile(el, +el.dataset.snowMax || 16);
+    p.measure();
+    if (seed) p.seed(seed);
+    piles.set(el, p);
+  });
+  for (const [el, p] of piles) {
+    if (!seen.has(el) || !el.isConnected) { knock(p, 1, 0.45, 0); piles.delete(el); } // its snow tumbles down
+  }
+}
+
+/* ---------- falling flakes ---------- */
+const flakes = [];
+function makeFlake(initial) {
+  const z = Math.random();
+  return {
+    x: rand(-40, W + 40), y: initial ? rand(-H, H) : rand(-60, -8), z,
+    r: 0.9 + z * z * 3, vy: 35 + z * 75 + rand(0, 25),
+    ph: rand(0, 6.28), ps: rand(0.6, 1.6), amp: 10 + z * 22, a: 0.55 + z * 0.45,
+  };
+}
+if (state.snowing) for (let i = 0; i < FLAKES; i++) flakes.push(makeFlake(true));
+
+/* ---------- loose snow chunks (knocked off, thrown, spilled) ---------- */
+const chunks = [];
+function spawnChunk(x, y, vx, vy, vol, melt, from) {
+  if (chunks.length > 1500) return;
+  chunks.push({ x, y, vx, vy, vol, r: Math.min(6.5, 1.3 + Math.sqrt(vol) * 0.55), melt, life: 1, from: from || null });
+}
+
+let wind = 0, windKick = 0, tilt = 0, lastShake = 0;
+
+function knock(p, frac, power, dir) {
+  const h = p.h, n = h.length;
+  let acc = 0, ax = 0, cnt = 0;
+  for (let i = 0; i < n; i++) {
+    const take = Math.min(h[i], h[i] * frac * rand(0.8, 1.2));
+    h[i] -= take; acc += take; ax += i; cnt++;
+    if (acc >= 14 || (i === n - 1 && acc > 2)) {
+      const x = p.left + (ax / cnt) * BUCKET;
+      const d = dir || (Math.random() < 0.5 ? -1 : 1);
+      spawnChunk(x, p.top - h[i] - 3,
+        d * rand(80, 420) * power + rand(-80, 80),
+        -rand(60, 360) * power, acc, false, p.ground ? null : p);
+      acc = 0; ax = 0; cnt = 0;
+    }
+  }
+}
+
+function shake(power = 1, dir = 0) {
+  const t = performance.now();
+  if (t - lastShake < 220) return;
+  lastShake = t;
+  const frac = Math.min(0.95, 0.35 + power * 0.45);
+  for (const p of live) knock(p, frac, power, dir);
+  knock(ground, Math.min(0.25, 0.1 * power), power * 0.55, dir);
+  const a = Math.min(10, 3 + power * 5);
+  app.animate([
+    { transform: 'translate(0,0)' },
+    { transform: `translate(${-a}px,0) rotate(-.25deg)` },
+    { transform: `translate(${a * 0.8}px,0) rotate(.25deg)` },
+    { transform: `translate(${-a * 0.4}px,0)` },
+    { transform: 'translate(0,0)' },
+  ], { duration: 420, easing: 'ease-out' });
+  if (navigator.vibrate) try { navigator.vibrate(Math.round(18 + power * 22)); } catch { /* ignore */ }
+}
+
+/* ---------- glass splats ---------- */
+const decals = [];
+function splat(x, y, R) {
+  const lobes = [], n = 9 + ((Math.random() * 4) | 0);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rand(-0.3, 0.3), d = R * rand(0.42, 0.78);
+    lobes.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: R * rand(0.16, 0.34) });
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = rand(0, 6.28), d = R * rand(1, 1.5);
+    lobes.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: R * rand(0.05, 0.1) });
+  }
+  const drips = [], nd = 2 + ((Math.random() * 3) | 0);
+  for (let i = 0; i < nd; i++) drips.push({ dx: rand(-0.45, 0.45) * R, w: R * rand(0.1, 0.17), len: 0, max: R * rand(0.5, 1.4), sp: rand(5, 16) });
+  decals.push({ x, y, R, lobes, drips, t: 0 });
+  for (let i = 0; i < 12; i++) spawnChunk(x, y, rand(-260, 260), rand(-320, 40), 3, true);
+  if (!splat.told) { splat.told = true; toast('Splat! It melts off in a few seconds.'); }
+}
+
+/* ---------- the snow cleaner ---------- */
+const cleaner = { state: 'idle', x: 0, y: 0, s: 1, face: 1, route: [], pile: null, lx: 0, load: 0, hop: null, wheel: 0, bonk: 0, pause: 0, say: '', sayT: 0 };
+let lastCleanAt = -1e9;
+const scaleFor = p => (p.ground ? 1.1 : clamp((p.right - p.left) / 260, 0.55, 0.9));
+function say(text, t = 2) { cleaner.say = text; cleaner.sayT = t; }
+
+function callCleaner(auto) {
+  if (cleaner.state !== 'idle') { if (!auto) toast('The cleaner is already on the job'); return; }
+  const route = [...piles.values()]
+    .filter(p => p.visible && !behindDock(p) && p.top > clipTop + 24 && p.top < H - 10 && p.total() > 30)
+    .sort((a, b) => (Math.abs(a.top - b.top) < 8 ? a.left - b.left : a.top - b.top));
+  if (ground.total() > 40) route.push(ground);
+  if (!route.length) { if (!auto) toast('Nothing to clean — all clear!'); return; }
+  cleaner.route = route;
+  cleaner.s = scaleFor(route[0]);
+  startHop(-60, route[0].top - 160, route[0], null);
+  say(auto ? 'Lots of snow! On it.' : 'On my way!', 2.2);
+  lastCleanAt = performance.now();
+}
+function startHop(x0, y0, target, exitPt) {
+  const s1 = target ? scaleFor(target) : cleaner.s;
+  const tx = exitPt ? exitPt.x : target.left + 21 * s1, ty = exitPt ? exitPt.y : target.top;
+  const dist = Math.hypot(tx - x0, ty - y0);
+  cleaner.state = 'hop';
+  cleaner.hop = { x0, y0, s0: cleaner.s, s1, t: 0, dur: clamp(dist / 650, 0.45, 1.0), arc: 40 + dist * 0.16, target, exitPt };
+  cleaner.face = tx < x0 ? -1 : 1;
+}
+function nextStop() {
+  const c = cleaner;
+  c.route.shift();
+  while (c.route.length && !(c.route[0].ground || (c.route[0].el.isConnected && c.route[0].visible))) c.route.shift();
+  if (c.route.length) startHop(c.x, c.y, c.route[0], null);
+  else startHop(c.x, c.y, null, { x: W + 70, y: c.y - 90 });
+}
+function finishCleaning() {
+  cleaner.state = 'idle'; cleaner.load = 0;
+  toast('All clear — the cleaner is done');
+}
+function updateCleaner(dt) {
+  const c = cleaner;
+  if (c.state === 'idle') return;
+  c.bonk = Math.max(0, c.bonk - dt * 1.6);
+  c.sayT = Math.max(0, c.sayT - dt);
+  if (c.state === 'hop') {
+    const h = c.hop;
+    h.t = Math.min(1, h.t + dt / h.dur);
+    const k = h.t < 0.5 ? 2 * h.t * h.t : 1 - Math.pow(-2 * h.t + 2, 2) / 2;
+    const tx = h.exitPt ? h.exitPt.x : h.target.left + 21 * h.s1;
+    const ty = h.exitPt ? h.exitPt.y : h.target.top;
+    c.x = h.x0 + (tx - h.x0) * k;
+    c.y = h.y0 + (ty - h.y0) * k - Math.sin(Math.PI * h.t) * h.arc;
+    c.s = h.s0 + (h.s1 - h.s0) * k;
+    if (h.t >= 1) {
+      if (h.exitPt) { finishCleaning(); return; }
+      if (!h.target.ground && !h.target.el.isConnected) { nextStop(); return; }
+      c.state = 'drive'; c.pile = h.target; c.lx = 21 * h.s1; c.face = 1;
+    }
+    return;
+  }
+  // drive along the pile's top edge, pushing snow with the blade
+  const p = c.pile;
+  if (!p.ground && (!p.el.isConnected || !p.visible)) { nextStop(); return; }
+  const speed = p.ground ? 360 : 200;
+  if (c.pause > 0) c.pause -= dt;
+  else { c.lx += speed * dt; c.wheel += (speed * dt) / (5.5 * c.s); }
+  const s = c.s, width = p.right - p.left;
+  const back = c.lx - 21 * s, front = c.lx + 26 * s;
+  const i0 = Math.max(0, Math.floor(back / BUCKET)), i1 = Math.min(p.h.length - 1, Math.floor(front / BUCKET));
+  let gain = 0;
+  for (let i = i0; i <= i1; i++) { gain += p.h[i]; p.h[i] = 0; }
+  c.load += gain;
+  if (gain > 4 && Math.random() < 0.5) spawnChunk(p.left + front, p.top - 4, rand(40, 160), rand(-220, -80), 2, true);
+  c.x = p.left + c.lx; c.y = p.top - (p.ground ? 1 : 0);
+  if (front >= width - 1) {
+    if (p.ground) { c.load = 0; if (c.x - 30 > W) finishCleaning(); }
+    else {
+      const count = Math.min(30, Math.ceil(c.load / 12));
+      for (let i = 0; i < count; i++) spawnChunk(p.right + rand(0, 6), p.top - rand(2, 12), rand(60, 240), rand(-240, -40), 3, true);
+      c.load = 0;
+      nextStop();
+    }
+  }
+}
+function bonkCleaner() {
+  cleaner.bonk = 1; cleaner.pause = 0.7;
+  say(['Hey!', 'Oof!', 'Not the cleaner!', 'I’m working here!'][(Math.random() * 4) | 0], 1.4);
+}
+function drawCleaner() {
+  const c = cleaner;
+  if (c.state === 'idle') return;
+  const s = c.s;
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  if (c.bonk > 0) ctx.rotate(Math.sin(time * 45) * 0.18 * c.bonk);
+  ctx.scale(s * c.face, s);
+  // shadow
+  ctx.fillStyle = 'rgba(20,40,80,.18)';
+  ctx.beginPath(); ctx.ellipse(1, 0, 25, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // snow being pushed
+  if (c.load > 1) {
+    const m = Math.min(15, 3 + Math.sqrt(c.load) * 0.42);
+    drawDot(26 + m * 0.55, -m * 0.75, m);
+    drawDot(24 + m * 0.2, -m * 0.35, m * 0.6);
+    drawDot(28 + m * 0.9, -m * 0.3, m * 0.5);
+  }
+  // body
+  ctx.fillStyle = '#f59e0b'; ctx.beginPath(); rrPath(-21, -19, 36, 12, 4); ctx.fill();
+  ctx.fillStyle = '#d97706'; ctx.fillRect(-21, -11, 36, 2.5);
+  // cab + window + face
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); rrPath(-16, -33, 17, 15, 4); ctx.fill();
+  ctx.fillStyle = '#cfe8ff'; ctx.beginPath(); rrPath(-13, -30, 11, 8, 2.5); ctx.fill();
+  ctx.fillStyle = '#0f1d33';
+  const eye = Math.sin(time * 1.3) > 0.97 ? 0.35 : 1.5;
+  ctx.beginPath(); ctx.ellipse(-10, -26, 1.1, eye, 0, 0, Math.PI * 2); ctx.ellipse(-5.5, -26, 1.1, eye, 0, 0, Math.PI * 2); ctx.fill();
+  // beacon
+  const on = Math.sin(time * 10) > 0;
+  if (on) { ctx.fillStyle = 'rgba(239,68,68,.22)'; ctx.beginPath(); ctx.arc(-7, -35, 7, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = on ? '#ef4444' : '#b91c1c'; ctx.beginPath(); rrPath(-10, -37, 6, 4, 1.5); ctx.fill();
+  // blade
+  ctx.fillStyle = '#475569'; ctx.fillRect(13, -15, 6, 3);
+  ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(18, -23); ctx.quadraticCurveTo(27, -14, 24, -1); ctx.lineTo(19, -1); ctx.quadraticCurveTo(21, -12, 16, -22); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // wheels
+  for (const wx of [-13, 7]) {
+    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(wx, -5.5, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.arc(wx, -5.5, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(wx + Math.cos(c.wheel) * 4.5, -5.5 + Math.sin(c.wheel) * 4.5); ctx.lineTo(wx - Math.cos(c.wheel) * 4.5, -5.5 - Math.sin(c.wheel) * 4.5); ctx.stroke();
+  }
+  ctx.restore();
+  // speech bubble
+  if (c.sayT > 0 && c.say) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, c.sayT * 3);
+    ctx.font = '650 13px -apple-system, "Segoe UI", Roboto, sans-serif';
+    const tw = ctx.measureText(c.say).width, bw = tw + 20;
+    const bx = clamp(c.x - bw / 2, 6, W - bw - 6), by = c.y - 40 * s - 34;
+    ctx.fillStyle = '#0f1d33';
+    ctx.beginPath(); rrPath(bx, by, bw, 26, 10); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(clamp(c.x, bx + 12, bx + bw - 12) - 5, by + 25); ctx.lineTo(clamp(c.x, bx + 12, bx + bw - 12), by + 32); ctx.lineTo(clamp(c.x, bx + 12, bx + bw - 12) + 5, by + 25); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(c.say, bx + 10, by + 13.5);
+    ctx.restore();
+  }
+}
+
+/* ---------- pointer: brushing snow, mouse-wiggle shake, snowballs ---------- */
+const ptr = { x: -1, y: -1, hist: [], lastDir: 0, rev: [], downT: 0, downX: 0, downY: 0 };
+let ball = null, suppressClickUntil = 0;
+const radiusOf = vol => Math.min(30, 4 + Math.sqrt(vol) * 0.9);
+
+function velocity() {
+  const t = performance.now();
+  while (ptr.hist.length > 1 && t - ptr.hist[0].t > 110) ptr.hist.shift();
+  const h = ptr.hist;
+  if (h.length < 2 || t - h[h.length - 1].t > 110) return { x: 0, y: 0 };
+  const a = h[0], b = h[h.length - 1], dt = (b.t - a.t) / 1000;
+  return dt < 0.01 ? { x: 0, y: 0 } : { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+}
+function snowUnder(x, y) {
+  const overDock = inDock(x, y);
+  const test = p => {
+    if (x < p.left - 2 || x > p.right + 2) return false;
+    if (overDock && p.el !== dockEl) return false;
+    const hh = p.heightAt(clamp(x, p.left, p.right));
+    return hh > 2.5 && y >= p.top - hh - 10 && y <= p.top + 4;
+  };
+  for (const p of live) if (test(p)) return p;
+  return test(ground) ? ground : null;
+}
+function brush(x, y, vx, vy) {
+  if (Math.hypot(vx, vy) < 450) return;
+  const overDock = inDock(x, y);
+  for (const p of [...live, ground]) {
+    if (x < p.left || x > p.right || (overDock && p.el !== dockEl)) continue;
+    const hh = p.heightAt(x);
+    if (hh < 2) continue;
+    const sy = p.top - hh;
+    if (y < sy - 6 || y > p.top + 4) continue;
+    let rem = p.remove(x, 12, 0.7);
+    while (rem > 3) {
+      const v = Math.min(rem, 10); rem -= v;
+      spawnChunk(x + rand(-7, 7), sy + Math.random() * hh * 0.5, vx * 0.35 + rand(-60, 60), vy * 0.35 - rand(80, 240), v, false, p.ground ? null : p);
+    }
+  }
+}
+
+addEventListener('pointerdown', e => {
+  if (e.button !== 0 || (ball && ball.held)) return;
+  const p = snowUnder(e.clientX, e.clientY);
+  if (!p) return;
+  e.preventDefault();
+  const got = p.remove(e.clientX, 16, 0.65);
+  ball = { x: e.clientX, y: e.clientY, vx: 0, vy: 0, vol: Math.max(got, 12), held: true, spin: 0, z: 1, glass: false, t: 0, r: 6 };
+  const t = performance.now();
+  Object.assign(ptr, { x: e.clientX, y: e.clientY, downT: t, downX: e.clientX, downY: e.clientY, hist: [{ x: e.clientX, y: e.clientY, t }] });
+  document.documentElement.classList.add('snow-grabbing');
+  suppressClickUntil = Infinity;
+}, { passive: false });
+
+addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  if (t && snowUnder(t.clientX, t.clientY)) e.preventDefault(); // grab snow instead of scrolling
+}, { passive: false });
+
+addEventListener('pointermove', e => {
+  const t = performance.now(), x = e.clientX, y = e.clientY;
+  const dx = ptr.x < 0 ? 0 : x - ptr.x;
+  ptr.x = x; ptr.y = y;
+  ptr.hist.push({ x, y, t });
+  if (ptr.hist.length > 30) ptr.hist.shift();
+  if (ball && ball.held) return;
+  const v = velocity();
+  brush(x, y, v.x, v.y);
+  if (e.pointerType === 'mouse' && Math.abs(dx) > 5) {   // fast left-right wiggle = shake
+    const sgn = Math.sign(dx);
+    if (ptr.lastDir && sgn !== ptr.lastDir) ptr.rev.push(t);
+    ptr.lastDir = sgn;
+    ptr.rev = ptr.rev.filter(r => t - r < 650);
+    if (ptr.rev.length >= 4) { ptr.rev.length = 0; shake(1, sgn); }
+  }
+  document.documentElement.classList.toggle('snow-grab', !!snowUnder(x, y));
+}, { passive: true });
+
+function release() {
+  if (!ball || !ball.held) return;
+  document.documentElement.classList.remove('snow-grabbing');
+  const t = performance.now(), v = velocity();
+  const quick = t - ptr.downT < 220 && Math.hypot(ptr.x - ptr.downX, ptr.y - ptr.downY) < 8;
+  ball.held = false;
+  if (quick) {                       // tap = throw at the screen
+    ball.glass = true; ball.t = 0; ball.vol = Math.max(ball.vol, 160);
+    bumpCounter();
+  } else if (ball.vol < 10) {
+    for (let i = 0; i < 5; i++) spawnChunk(ball.x, ball.y, rand(-80, 80), rand(-120, 0), 2, false);
+    ball = null;
+  } else {
+    const sp = Math.hypot(v.x, v.y), m = sp > 2600 ? 2600 / sp : 1;
+    ball.vx = v.x * m; ball.vy = v.y * m;
+    if (sp > 150) bumpCounter();
+  }
+  suppressClickUntil = t + 350;
+}
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
+addEventListener('click', e => {
+  if (performance.now() < suppressClickUntil) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+function bumpCounter() {
+  state.thrown++;
+  counterEl.textContent = `${state.thrown} snowball${state.thrown === 1 ? '' : 's'}`;
+}
+
+function updateBall(dt) {
+  const b = ball;
+  if (!b) return;
+  b.r = radiusOf(b.vol);
+  if (b.held) {
+    const k = Math.min(1, dt * 22);
+    b.x += (ptr.x - b.x) * k; b.y += (ptr.y - b.y) * k;
+    const p = snowUnder(ptr.x, ptr.y);
+    if (p && b.vol < MAX_BALL) {    // rolling over snow packs more in
+      const got = p.remove(ptr.x, b.r + 8, Math.min(1, dt * 2.2));
+      b.vol = Math.min(MAX_BALL, b.vol + got);
+    }
+    b.spin += velocity().x * dt * 0.01;
+    return;
+  }
+  if (b.glass) {
+    b.t += dt; b.z = 1 + b.t * 9;
+    if (b.t > 0.2) { splat(b.x, b.y, b.r * 3.2); ball = null; }
+    return;
+  }
+  const py = b.y;
+  b.vy += 1250 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.spin += b.vx * dt * 0.02;
+  const sp = Math.hypot(b.vx, b.vy);
+  if (cleaner.state !== 'idle' && Math.hypot(b.x - cleaner.x, b.y - (cleaner.y - 16 * cleaner.s)) < b.r + 22 * cleaner.s) {
+    bonkCleaner();
+    for (let i = 0; i < 14; i++) spawnChunk(b.x, b.y, rand(-240, 240), rand(-300, 0), 3, true);
+    ball = null; return;
+  }
+  if (b.x - b.r < 0 || b.x + b.r > W || b.y - b.r < 0) {
+    if (sp > 420) { splat(clamp(b.x, b.r * 0.6, W - b.r * 0.6), clamp(b.y, b.r * 0.6, H), b.r * 2.1); ball = null; return; }
+    if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.35; }
+    if (b.x + b.r > W) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.35; }
+    if (b.y - b.r < 0) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.3; }
+  }
+  if (b.vy > 0) {
+    const land = p => {
+      p.add(b.x, b.vol * 0.8, b.r);
+      for (let i = 0; i < 8; i++) spawnChunk(b.x + rand(-b.r, b.r), b.y, rand(-160, 160), rand(-260, -60), 2, true);
+      ball = null;
+    };
+    for (const p of live) {
+      if (b.x < p.left || b.x > p.right) continue;
+      const sy = p.top - p.heightAt(b.x);
+      if (py + b.r * 0.4 < sy && b.y + b.r * 0.4 >= sy) { land(p); return; }
+    }
+    if (b.y + b.r * 0.5 >= H - ground.heightAt(b.x)) { land(ground); return; }
+  }
+  if (b.y > H + 80) ball = null;
+}
+function drawBall() {
+  const b = ball;
+  if (!b) return;
+  const r = b.r * (b.z || 1);
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#eef4fb'); g.addColorStop(1, '#c9d9ec');
+  ctx.shadowColor = 'rgba(30,60,110,.3)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.rotate(b.spin);
+  ctx.fillStyle = 'rgba(140,170,210,.45)';
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4, d = r * (0.25 + 0.6 * (((i * 37) % 10) / 10));
+    ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, Math.max(0.8, r * 0.07), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  if (b.held) { // how packed the snowball is
+    ctx.strokeStyle = 'rgba(37,99,235,.45)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(b.x, b.y, r + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (b.vol / MAX_BALL)); ctx.stroke();
+  }
+}
+
+/* ---------- moving the browser window = shaking ---------- */
+let wsx = window.screenX, wsy = window.screenY;
+function pollWindow(dt) {
+  const sx = window.screenX, sy = window.screenY;
+  const dx = sx - wsx, dy = sy - wsy;
+  wsx = sx; wsy = sy;
+  if ((!dx && !dy) || Math.abs(dx) > 300 || Math.abs(dy) > 300) return;
+  for (const f of flakes) { f.x -= dx * 0.7; f.y -= dy * 0.5; }     // snow has inertia
+  for (const c of chunks) { c.x -= dx * 0.7; c.y -= dy * 0.5; }
+  windKick -= dx * 6;
+  const sp = Math.hypot(dx, dy) / Math.max(dt, 0.008);
+  if (sp > 900) shake(Math.min(1.3, sp / 2200), -Math.sign(dx));
+}
+
+/* ---------- phone shake + tilt ---------- */
+let lastAcc = null;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  if (lastAcc) {
+    const d = Math.abs(a.x - lastAcc.x) + Math.abs(a.y - lastAcc.y) + Math.abs(a.z - lastAcc.z);
+    if (d > 20) shake(Math.min(1.5, d / 28), a.x - lastAcc.x > 0 ? -1 : 1);
+  }
+  lastAcc = { x: a.x, y: a.y, z: a.z };
+}
+function onOrient(e) { if (e.gamma != null) tilt = clamp(e.gamma * 3, -140, 140); }
+function listenMotion() {
+  addEventListener('devicemotion', onMotion);
+  addEventListener('deviceorientation', onOrient);
+}
+const motionBtn = $('#motionBtn');
+if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+  motionBtn.style.display = 'inline-flex';   // iOS asks permission first
+  motionBtn.addEventListener('click', async () => {
+    try {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission().catch(() => {});
+      if (r === 'granted') { listenMotion(); motionBtn.remove(); toast('Shake your phone!'); }
+      else toast('Motion access was not allowed');
+    } catch { toast('Motion access is not available here'); }
+  });
+} else {
+  listenMotion();
+}
+
+/* ---------- controls ---------- */
+const snowBtn = $('#snowBtn'), autoBtn = $('#autoBtn');
+function syncButtons() {
+  snowBtn.setAttribute('aria-pressed', String(state.snowing));
+  autoBtn.setAttribute('aria-pressed', String(state.autoClean));
+}
+syncButtons();
+$('#shakeBtn').addEventListener('click', () => { lastShake = 0; shake(1.15, Math.random() < 0.5 ? -1 : 1); });
+$('#cleanBtn').addEventListener('click', () => callCleaner(false));
+snowBtn.addEventListener('click', () => {
+  state.snowing = !state.snowing; store.set('so-winter-snow', state.snowing ? 'on' : 'off'); syncButtons();
+  toast(state.snowing ? 'Let it snow' : 'Snowfall off — the snow will slowly melt');
+});
+autoBtn.addEventListener('click', () => {
+  state.autoClean = !state.autoClean; store.set('so-winter-auto', state.autoClean ? 'on' : 'off'); syncButtons();
+});
+
+let toastTimer = 0;
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Main loop
+ * ------------------------------------------------------------------ */
+let last = performance.now(), autoCheck = 0;
+
+function frame(t) {
+  // keep real-time speed on slow devices: split long frames into small steps
+  const real = Math.min(0.12, Math.max(0, (t - last) / 1000));
+  last = t;
+
+  clipTop = topbar.getBoundingClientRect().bottom;
+  dockRect = dockEl.getBoundingClientRect();
+  ground.measure();
+  live = [];
+  for (const p of piles.values()) { p.measure(); if (p.visible) live.push(p); }
+
+  pollWindow(Math.max(real, 0.008));
+  const steps = Math.max(1, Math.ceil(real / 0.034));
+  for (let i = 0; i < steps; i++) simulate(real / steps);
+
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function simulate(dt) {
+  time += dt;
+  windKick *= Math.exp(-dt * 1.5);
+  const targetWind = Math.sin(time * 0.13) * 18 + Math.sin(time * 0.37) * 8 + tilt + windKick;
+  wind += (targetWind - wind) * Math.min(1, dt * 2);
+
+  // flakes
+  for (let k = flakes.length - 1; k >= 0; k--) {
+    const f = flakes[k], py = f.y;
+    f.ph += f.ps * dt;
+    f.x += (wind * (0.35 + f.z * 0.9) + Math.cos(f.ph) * f.amp) * dt;
+    f.y += f.vy * dt;
+    let done = false;
+    for (const p of live) {
+      if (f.x < p.left || f.x > p.right) continue;
+      const sy = p.top - p.heightAt(f.x);
+      if (py < sy && f.y >= sy && Math.random() < 0.5) { p.add(f.x, 4 + f.r * 4.5, 5); done = true; break; }
+    }
+    if (!done && f.y >= H - ground.heightAt(f.x)) { if (f.x >= 0 && f.x <= W) ground.add(f.x, 3 + f.r * 3, 6); done = true; }
+    if (done || f.x < -80 || f.x > W + 80) {
+      if (state.snowing && flakes.length <= FLAKES) flakes[k] = makeFlake(false);
+      else { flakes[k] = flakes[flakes.length - 1]; flakes.pop(); }
+    }
+  }
+  if (state.snowing) for (let i = 0; i < 3 && flakes.length < FLAKES; i++) flakes.push(makeFlake(false));
+
+  // chunks
+  for (let k = chunks.length - 1; k >= 0; k--) {
+    const c = chunks[k], py = c.y;
+    c.vy += GRAVITY * dt; c.vx *= 1 - 0.6 * dt;
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    let gone = false;
+    if (c.melt) {
+      c.life -= dt * 1.1;
+      gone = c.life <= 0 || c.y > H + 20;
+    } else {
+      if (c.vy > 0) for (const p of live) {
+        if (p === c.from || c.x < p.left || c.x > p.right) continue;
+        const sy = p.top - p.heightAt(c.x);
+        if (py < sy && c.y >= sy) { if (Math.random() < 0.72) { p.add(c.x, c.vol * 0.9, 5); gone = true; } break; }
+      }
+      if (!gone && c.y >= H - ground.heightAt(c.x)) { if (c.x >= 0 && c.x <= W) ground.add(c.x, c.vol, 6); gone = true; }
+      if (c.x < -60 || c.x > W + 60 || c.y > H + 60) gone = true;
+    }
+    if (gone) { chunks[k] = chunks[chunks.length - 1]; chunks.pop(); }
+  }
+
+  updateBall(dt);
+  updateCleaner(dt);
+  for (let k = decals.length - 1; k >= 0; k--) {
+    const d = decals[k];
+    d.t += dt;
+    for (const dr of d.drips) dr.len = Math.min(dr.max, dr.len + dr.sp * dt);
+    if (d.t > 6.5) decals.splice(k, 1);
+  }
+
+  for (const p of live) p.settle();
+  ground.settle();
+  if (!state.snowing) { const m = Math.exp(-dt * 0.12); for (const p of piles.values()) p.melt(m); ground.melt(m); }
+
+  // auto-clean when snow gets deep
+  autoCheck += dt;
+  if (autoCheck > 1) {
+    autoCheck = 0;
+    if (state.autoClean && cleaner.state === 'idle' && !ball && time > 12 && performance.now() - lastCleanAt > 35000) {
+      let tot = 0, cap = 0;
+      for (const p of live) { tot += p.total(); cap += p.capSum; }
+      if (ground.total() / ground.capSum > 0.7 || (cap > 0 && tot / cap > 0.72)) callCleaner(true);
+    }
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, clipTop, W, H - clipTop);                // never draw over the top bar…
+  ctx.rect(dockRect.left, dockRect.top, dockRect.width, dockRect.height); // …or over the floating dock
+  ctx.clip('evenodd');
+  for (const p of live) if (p.el !== dockEl) p.draw();
+  ctx.restore();
+  const dp = piles.get(dockEl);
+  if (dp) dp.draw();
+  ground.draw();
+  drawCleaner();
+
+  for (const c of chunks) {
+    if (c.melt) ctx.globalAlpha = Math.max(0, c.life);
+    drawDot(c.x, c.y, c.r);
+    ctx.globalAlpha = 1;
+  }
+  for (const f of flakes) { ctx.globalAlpha = f.a; drawDot(f.x, f.y, f.r); }
+  ctx.globalAlpha = 1;
+
+  for (const d of decals) {
+    const fade = d.t < 4.5 ? 1 : Math.max(0, 1 - (d.t - 4.5) / 2);
+    const R = d.R * (1 - Math.max(0, d.t - 4.5) * 0.08);
+    const k = R / d.R;
+    ctx.save();
+    ctx.globalAlpha = fade * 0.96;
+    ctx.translate(d.x, d.y);
+    ctx.fillStyle = '#fbfdff';
+    ctx.shadowColor = 'rgba(30,60,110,.28)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.moveTo(R * 0.55, 0); ctx.arc(0, 0, R * 0.55, 0, Math.PI * 2);
+    for (const l of d.lobes) { ctx.moveTo(l.x * k + l.r * k, l.y * k); ctx.arc(l.x * k, l.y * k, l.r * k, 0, Math.PI * 2); }
+    for (const dr of d.drips) {
+      const w = dr.w * k, len = R * 0.3 + dr.len;
+      ctx.rect(dr.dx * k - w / 2, 0, w, len);
+      ctx.moveTo(dr.dx * k + w / 2, len); ctx.arc(dr.dx * k, len, w / 2, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = 'rgba(150,180,220,.35)';
+    for (let i = 0; i < 6; i++) { const a = i * 1.9, r = R * 0.12 * (i % 3 + 1); ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 1.2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+
+  drawBall();
+}
+
+/* start */
+showView('dashboard');
+requestAnimationFrame(() => {
+  clipTop = topbar.getBoundingClientRect().bottom;
+  for (const p of piles.values()) { p.measure(); p.seed(0.6); }
+  ground.measure(); ground.seed(0.4);
+  last = performance.now();
+  requestAnimationFrame(frame);
+});
+})();
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ import { nextClassLabel, sortClasses, useNowMinutes } from '../winter/winterTime
 import { WinterHero } from '../winter/WinterHero';
 import { SchoolDayRoute } from '../winter/SchoolDayRoute';
 import { DailyQuestCard, StreakCard, type QuestTask } from '../winter/DailyQuest';
-import { SnowCanvas } from '../winter/SnowCanvas';
+import { SnowDriftCanvas } from '../winter/SnowDriftCanvas';
 import '../winter/winter.css';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { MyChecklistCard } from '@/features/academic-plan/components/MyChecklistCard';
@@ -503,6 +503,8 @@ export function TeacherDashboard() {
     nextLabel ? `Up next: ${nextLabel} ⏱` : 'No more classes today — a good time to plan ahead 📚',
     winter.streak > 0 ? `${winter.streak}-day quest streak — keep it going! 🔥` : "Finish today's quest to start a streak 🔥",
     'No two snowflakes are alike — just like your students ❄',
+    'Shake your phone to knock the snow off the cards 📱',
+    'Press and hold on the snow to make a snowball, then flick it ⛄',
   ];
 
   // "Mark Attendance" must always open a sheet directly, never an intermediate
@@ -538,7 +540,7 @@ export function TeacherDashboard() {
 
   return (
     <div className={cn("flex-1 w-full font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]", winterOn ? 'tw-winter' : 'bg-[#FBF8F3]')}>
-      {winterOn && <SnowCanvas />}
+      {winterOn && <SnowDriftCanvas />}
       <div className="w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6">
         {/* Greeting — snowy hero in winter mode, plain greeting otherwise */}
         {winterOn ? (

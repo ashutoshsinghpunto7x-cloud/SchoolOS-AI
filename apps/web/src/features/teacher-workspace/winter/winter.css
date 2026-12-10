@@ -22,6 +22,12 @@
 
 .tw-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
 
+/* snow piles (SnowDriftCanvas): grab cursor over snow, no text selection while packing a snowball */
+html.tw-snow-grab, html.tw-snow-grab * { cursor: grab !important; }
+html.tw-snow-grabbing, html.tw-snow-grabbing * {
+  cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important;
+}
+
 /* ── frosted cards ── */
 .tw-winter .tw-frost {
   background: rgba(255, 255, 255, 0.8);
