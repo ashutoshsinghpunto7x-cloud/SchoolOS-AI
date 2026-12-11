@@ -30,7 +30,9 @@ export const authApi = {
     try {
       await apiClient.post(
         '/auth/logout',
-        null,
+        // Not null: with the JSON Content-Type axios sends the text "null",
+        // which express.json() rejects before the logout handler runs.
+        {},
         accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
       );
     } catch {

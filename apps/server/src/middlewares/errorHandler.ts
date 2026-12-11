@@ -92,6 +92,23 @@ export const errorHandler = (
     return;
   }
 
+  // express.json() / body-parser errors (malformed JSON, body too large, …)
+  // carry a `type` like 'entity.parse.failed' and a 4xx `status`. These are
+  // client mistakes, not server faults — answer 4xx and keep them out of Sentry.
+  const bodyErr = err as { type?: unknown; status?: unknown };
+  if (typeof bodyErr.type === 'string' && bodyErr.type.startsWith('entity.')
+      && typeof bodyErr.status === 'number' && bodyErr.status >= 400 && bodyErr.status < 500) {
+    const status = bodyErr.status;
+    const message = bodyErr.type === 'entity.parse.failed'
+      ? 'Request body is not valid JSON'
+      : status === 413 ? 'Request body is too large' : 'Invalid request body';
+    const code = status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_BODY';
+    logger.warn(`[${code}] ${err.message}`, { path: req.path });
+    recordErrorEvent({ statusCode: status, code, message, ...requestContext, requestBody: undefined });
+    sendError(res, message, status, code);
+    return;
+  }
+
   if (err instanceof MulterError) {
     const message = err.code === 'LIMIT_FILE_SIZE'
       ? 'That file is too large — try a smaller photo or recording.'
