@@ -21,16 +21,19 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
  *  - arrived  (green):  checked in today (QR, manual, self or geofence)
  *  - expected (yellow): not in yet, but school hours haven't started
  *  - absent   (red):    marked absent, or still not in once school has started
+ *  - on_leave (grey):   approved full-day leave covers today (unless they came in anyway)
  */
-export type PresenceState = 'arrived' | 'expected' | 'absent';
+export type PresenceState = 'arrived' | 'expected' | 'absent' | 'on_leave';
 
 export function presenceState(
   record: { status: StaffAttendanceStatus; checkIn?: unknown } | undefined,
   nowHHmm: string,
   startTime: string,
+  onLeave = false,
 ): PresenceState {
+  if (record?.checkIn && record.status !== 'absent') return 'arrived';
+  if (onLeave) return 'on_leave';
   if (record?.status === 'absent') return 'absent';
-  if (record?.checkIn) return 'arrived';
   return nowHHmm < startTime ? 'expected' : 'absent';
 }
 

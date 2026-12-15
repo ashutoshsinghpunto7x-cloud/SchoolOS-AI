@@ -186,6 +186,8 @@ export interface AuthUser {
   schoolId: string;
   firstName: string;
   lastName: string;
+  /** Illustrated avatar picked in the profile section; unset = default avatar derived from the user id. */
+  avatarPreset?: string;
   mustResetPassword?: boolean;
   mustResetPin?: boolean;
 }
@@ -1903,6 +1905,21 @@ export interface ClassAttendanceOverviewRow {
   totalStudents: number;
   present: number;
   absent: number;
+  /** True once any attendance for this class-section has been saved for the date. */
+  marked: boolean;
+}
+
+/** POST /attendance/remind-unmarked — principal's "Remind all" on the class attendance card. */
+export interface RemindUnmarkedResult {
+  date: string;
+  /** Every class-section still without attendance today. */
+  unmarked: string[];
+  /** Class teachers who got a high-priority chat message, with their classes. */
+  reminded: { teacherName: string; classes: string[] }[];
+  /** Teachers skipped because they were already reminded in the last few minutes. */
+  recentlyReminded: string[];
+  /** Unmarked classes with no class teacher (or whose teacher has no login). */
+  noTeacher: string[];
 }
 
 export interface ClassAttendanceOverview {
@@ -4002,8 +4019,9 @@ export interface GeoCheckInResult {
   record?: StaffAttendanceRecord;
 }
 
-/** green = arrived, yellow = expected (before school start), red = absent / not arrived after start */
-export type StaffPresenceState = 'arrived' | 'expected' | 'absent';
+/** green = arrived, yellow = expected (before school start), red = absent / not arrived after start,
+ *  grey = on approved leave today */
+export type StaffPresenceState = 'arrived' | 'expected' | 'absent' | 'on_leave';
 export type StaffPresenceGroup = 'teachers' | 'staff' | 'helpers';
 
 export interface StaffPresenceEntry {
@@ -4013,6 +4031,8 @@ export interface StaffPresenceEntry {
   role: EmployeeRole;
   group: StaffPresenceGroup;
   photoUrl?: string;
+  /** Illustrated avatar the staff member picked in their profile (see the web avatar catalog). */
+  avatarPreset?: string;
   state: StaffPresenceState;
   shiftKey: string;
   shiftName: string;

@@ -320,6 +320,7 @@ export const attendanceService = {
     const countMap   = new Map(studentCounts.map((c) => [key(c.class, c.section), c.count]));
     const teacherMap = new Map(assignments.map((a) => [key(a.class, a.section), a.teacherName]));
     const presentMap = new Map(breakdown.map((b) => [key(b.class, b.section), b.present]));
+    const markedSet  = new Set(breakdown.filter((b) => b.total > 0).map((b) => key(b.class, b.section)));
 
     const rows = classes.flatMap((cls) =>
       cls.sections.map((section) => {
@@ -332,6 +333,7 @@ export const attendanceService = {
           totalStudents,
           present,
           absent: Math.max(totalStudents - present, 0),
+          marked: markedSet.has(key(cls.name, section)),
         };
       })
     );

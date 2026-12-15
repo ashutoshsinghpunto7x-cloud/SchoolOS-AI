@@ -23,6 +23,7 @@ import { useFollowUps } from '@/features/enquiries/hooks/useFollowUps';
 import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
 import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEventsWidget';
 import { ProactiveAgentInsightsCard } from '@/features/communication/components/ProactiveAgentInsightsCard';
+import { ReceptionDesktopBento } from '../components/ReceptionDesktopBento';
 import { localDateString } from '@/lib/date';
 
 // ── Static data ──────────────────────────────────────────────────────────────
@@ -391,7 +392,15 @@ function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
 
   return (
     <div className="flex-1 w-full overflow-x-hidden bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      <div className="w-full max-w-[1200px] mx-auto px-2 sm:px-4 pt-4 pb-24 md:py-6 space-y-4">
+      {/* Laptop / Desktop Bento Dashboard (mobile UI stays untouched below) */}
+      <ReceptionDesktopBento
+        firstName={firstName}
+        greetingText={greeting()}
+        railItems={RECEPTION_QUICK_LINKS}
+        onNavigate={onNavigate}
+      />
+
+      <div className="lg:hidden w-full max-w-[1200px] mx-auto px-2 sm:px-4 pt-4 pb-24 md:py-6 space-y-4">
         <div className="text-center">
           <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
             {greeting()}

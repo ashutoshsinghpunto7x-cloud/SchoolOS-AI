@@ -33,6 +33,32 @@ async function isNonSchoolDay(schoolId: string, dateKey: string): Promise<boolea
 }
 
 /**
+ * Class-sections with no attendance saved for `dateKey`, plus each
+ * class-section's class teacher (Teacher id). Shared by the 9 AM job and the
+ * principal's "Remind all" button.
+ */
+export async function findUnmarkedClasses(schoolId: string, dateKey: string) {
+  const [classes, assignments, markedGroups] = await Promise.all([
+    SchoolClass.find({ schoolId }).select('name sections').lean<{ name: string; sections: string[] }[]>(),
+    ClassTeacherAssignment.find({ schoolId }).lean<{ class: string; section: string; teacherId: string }[]>(),
+    Attendance.aggregate<{ _id: { class: string; section: string } }>([
+      { $match: { schoolId, date: dateKey, isDeleted: false } },
+      { $group: { _id: { class: '$class', section: '$section' } } },
+    ]),
+  ]);
+
+  const key = (c: string, s: string) => `${c.toLowerCase()}||${s.toLowerCase()}`;
+  const marked = new Set(markedGroups.map((g) => key(g._id.class, g._id.section)));
+  const teacherByClass = new Map(assignments.map((a) => [key(a.class, a.section), a.teacherId]));
+
+  const unmarked = classes
+    .flatMap((c) => c.sections.map((s) => ({ class: c.name, section: s })))
+    .filter((c) => !marked.has(key(c.class, c.section)))
+    .sort((a, b) => a.class.localeCompare(b.class, undefined, { numeric: true }) || a.section.localeCompare(b.section));
+  return { unmarked, teacherByClass, key };
+}
+
+/**
  * 9 AM IST check. For every real school that is in session today, finds the
  * class-sections whose attendance has not been marked yet and
  *   - nudges each such class's class teacher to mark it, and
@@ -55,22 +81,7 @@ export async function runAttendanceReminders(
     try {
       if (await isNonSchoolDay(schoolId, dateKey)) continue;
 
-      const [classes, assignments, markedGroups] = await Promise.all([
-        SchoolClass.find({ schoolId }).select('name sections').lean<{ name: string; sections: string[] }[]>(),
-        ClassTeacherAssignment.find({ schoolId }).lean<{ class: string; section: string; teacherId: string }[]>(),
-        Attendance.aggregate<{ _id: { class: string; section: string } }>([
-          { $match: { schoolId, date: dateKey, isDeleted: false } },
-          { $group: { _id: { class: '$class', section: '$section' } } },
-        ]),
-      ]);
-
-      const key = (c: string, s: string) => `${c.toLowerCase()}||${s.toLowerCase()}`;
-      const marked = new Set(markedGroups.map((g) => key(g._id.class, g._id.section)));
-      const teacherByClass = new Map(assignments.map((a) => [key(a.class, a.section), a.teacherId]));
-
-      const unmarked = classes
-        .flatMap((c) => c.sections.map((s) => ({ class: c.name, section: s })))
-        .filter((c) => !marked.has(key(c.class, c.section)));
+      const { unmarked, teacherByClass, key } = await findUnmarkedClasses(schoolId, dateKey);
       if (unmarked.length === 0) continue;
 
       const ctx: AuthContext = { ...SYSTEM_SENDER, schoolId };

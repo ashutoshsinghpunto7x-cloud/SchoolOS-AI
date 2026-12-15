@@ -42,6 +42,10 @@ export interface ChatMessageItem {
   body: string;
   attachment?: ChatAttachment;
   acknowledgedBy?: ChatAck[];
+  /** 'high' = leadership message that pops up until acknowledged. */
+  priority?: 'high';
+  /** In-app page the popup's "Open" button goes to. */
+  actionPath?: string;
   createdAt: string;
   /** Client-only: local preview + upload progress for a message still being sent. */
   localUrl?: string;
@@ -113,6 +117,17 @@ export const staffChatApi = {
     unwrap(apiClient.patch<ApiResponse<{ roomKey: string }>>(`/staff-chat/rooms/${encodeURIComponent(roomKey)}/group`, payload), null as unknown as { roomKey: string }),
   deleteGroup: (roomKey: string) =>
     unwrap(apiClient.delete<ApiResponse<{ roomKey: string }>>(`/staff-chat/rooms/${encodeURIComponent(roomKey)}/group`), null as unknown as { roomKey: string }),
+  /** High-priority chat messages I haven't acknowledged yet — polled by HighPriorityMessageGate. */
+  pendingUrgent: () =>
+    unwrap(apiClient.get<ApiResponse<ChatMessageItem[]>>('/staff-chat/urgent/pending'), [] as ChatMessageItem[]),
+  /** Like `acknowledge`, but throws on failure so the popup can say so. */
+  async acknowledgeStrict(messageId: string): Promise<void> {
+    try {
+      await apiClient.post(`/staff-chat/messages/${encodeURIComponent(messageId)}/acknowledge`);
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
+    }
+  },
   acknowledge: (messageId: string) =>
     unwrap(
       apiClient.post<ApiResponse<{ messageId: string; acknowledgedBy: ChatAck[] }>>(

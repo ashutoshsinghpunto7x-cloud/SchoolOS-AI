@@ -10,6 +10,8 @@ router.use(authenticate);
 // Available to all authenticated users
 router.get('/roles', userController.getRoles);
 router.get('/permissions', userController.getPermissions);
+// Self-service: every signed-in user picks their own illustrated avatar.
+router.patch('/me/avatar', userController.setMyAvatar);
 
 // Admin-only user management
 router.use(authorize('admin'));

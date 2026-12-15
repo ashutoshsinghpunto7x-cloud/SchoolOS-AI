@@ -32,6 +32,10 @@ export interface IChatMessage extends Document {
   participantIds?: string[];
   /** Staff members who acknowledged this leadership/principal message. */
   acknowledgedBy?: IChatAck[];
+  /** 'high' = leadership message that pops up on the recipient's screen until acknowledged. */
+  priority?: 'high';
+  /** In-app page the recipient can jump to from the popup (e.g. their attendance screen). */
+  actionPath?: string;
   createdAt: Date;
 }
 
@@ -62,10 +66,13 @@ const chatMessageSchema = new Schema<IChatMessage>(
       }, { _id: false })],
       default: undefined,
     },
+    priority:   { type: String, enum: ['high'], default: undefined },
+    actionPath: { type: String, maxlength: 200, default: undefined },
   },
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false }
 );
 chatMessageSchema.index({ schoolId: 1, roomKey: 1, createdAt: -1 });
+chatMessageSchema.index({ schoolId: 1, participantIds: 1, priority: 1, createdAt: -1 }, { partialFilterExpression: { priority: 'high' } });
 chatMessageSchema.index({ schoolId: 1, participantIds: 1, createdAt: -1 });
 
 export const ChatMessage = mongoose.model<IChatMessage>('ChatMessage', chatMessageSchema);

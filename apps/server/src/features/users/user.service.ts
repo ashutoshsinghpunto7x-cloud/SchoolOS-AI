@@ -11,6 +11,8 @@ import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { IUser, UserRole } from './user.model';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
+import { User } from './user.model';
+import { setAvatarSchema } from './avatar-presets';
 import {
   ROLE_PERMISSIONS,
   ROLE_META,
@@ -145,6 +147,28 @@ export const userService = {
     });
 
     return user;
+  },
+
+  /** Self-service: any signed-in user picks (or clears) their illustrated avatar. */
+  async setMyAvatar(rawInput: unknown, ctx: AuthContext): Promise<{ avatarPreset: string | null }> {
+    const { avatarPreset } = setAvatarSchema.parse(rawInput);
+    const res = await User.updateOne(
+      { _id: ctx.userId, schoolId: ctx.schoolId, deletedAt: { $exists: false } },
+      avatarPreset ? { $set: { avatarPreset } } : { $unset: { avatarPreset: '' } },
+    );
+    if (res.matchedCount === 0) throw new NotFoundError('User');
+
+    auditService.log({
+      userId: ctx.userId,
+      userDisplayName: ctx.displayName,
+      action: 'user.avatar_changed',
+      resource: 'users',
+      resourceId: ctx.userId,
+      details: { avatarPreset: avatarPreset ?? 'default' },
+      ip: ctx.ip,
+      schoolId: ctx.schoolId,
+    });
+    return { avatarPreset };
   },
 
   async deleteUser(id: string, ctx: AuthContext): Promise<void> {

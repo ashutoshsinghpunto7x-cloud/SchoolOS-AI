@@ -75,6 +75,23 @@ export const useClassAttendanceOverview = (date?: string) =>
     placeholderData: keepPreviousData,
   });
 
+export const useClassAttendanceOverviewLive = () =>
+  useQuery({
+    queryKey: attendanceKeys.classOverview(),
+    queryFn:  () => attendanceApi.getClassOverview(),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
+export const useRemindUnmarked = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => attendanceApi.remindUnmarked(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: attendanceKeys.classOverview() }),
+  });
+};
+
 export const useTeacherAttendanceOverview = (date?: string) =>
   useQuery({
     queryKey: attendanceKeys.teacherOverview(date),

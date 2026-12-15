@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { authenticate } from '../../middlewares/authenticate';
 import { authorize } from '../../middlewares/authorize';
 import { attendanceController } from './attendance.controller';
+import { remindUnmarkedAttendance } from './attendance-remind.service';
+import { buildAuthContext } from '../../lib/auth-context';
+import { sendSuccess } from '../../lib/response';
 
 const router = Router();
 
@@ -18,6 +21,12 @@ const canWriteAttendance = authorize('admin', 'principal', 'teacher');
 
 // Static routes first — must come before /:id to avoid param conflicts
 router.post('/bulk',                             canWriteAttendance, attendanceController.bulkMark);
+// Principal's "Remind all": high-priority chat to the class teachers of every unmarked class.
+router.post('/remind-unmarked', authorize('admin', 'principal', 'incharge'), (req, res, next) => {
+  remindUnmarkedAttendance(buildAuthContext(req.user!, req.ip ?? undefined))
+    .then((result) => sendSuccess(res, result))
+    .catch(next);
+});
 router.post('/half-day', authorize('admin', 'principal', 'teacher', 'reception'), attendanceController.markHalfDay);
 router.get('/summary',                           attendanceController.getSummary);
 router.get('/class-overview',                    attendanceController.getClassOverview);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Menu, ArrowLeft, ChevronRight, ChevronDown, Clock, Settings, ShieldCheck, LogOut, Headphones, MessageSquarePlus } from 'lucide-react';
+import { Menu, ArrowLeft, ChevronRight, ChevronDown, Clock, Settings, ShieldCheck, Sparkles, LogOut, Headphones, MessageSquarePlus } from 'lucide-react';
+import { AvatarPickerModal, MyAvatar } from '@/components/avatars/StaffAvatarCatalog';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
@@ -207,7 +208,7 @@ function MiniCalendar({ today, onClose }: { today: Date; onClose: () => void }) 
 // ── Profile dropdown (principal) ───────────────────────────────────────────────
 // Principal's Settings link lives here instead of the sidebar — see Sidebar.tsx.
 
-function ProfileMenu({ displayName, roleLabel, showSettings, onClose }: { displayName: string; roleLabel: string; showSettings: boolean; onClose: () => void }) {
+function ProfileMenu({ displayName, roleLabel, showSettings, onPickAvatar, onClose }: { displayName: string; roleLabel: string; showSettings: boolean; onPickAvatar?: () => void; onClose: () => void }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const ref = useRef<HTMLDivElement>(null);
@@ -264,6 +265,16 @@ function ProfileMenu({ displayName, roleLabel, showSettings, onClose }: { displa
             Change Password
           </button>
         </>
+      )}
+      {onPickAvatar && (
+        <button
+          type="button"
+          onClick={() => { onClose(); onPickAvatar(); }}
+          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors text-left"
+        >
+          <Sparkles className="w-4 h-4 text-gray-400" />
+          Choose avatar
+        </button>
       )}
       <button
         type="button"
@@ -350,6 +361,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [appLauncherOpen, setAppLauncherOpen] = useState(false);
   const launcherBtnRef = useRef<HTMLButtonElement>(null);
   const { theme } = useTeacherTheme();
@@ -461,16 +473,20 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
                 onClick={() => setProfileMenuOpen((v) => !v)}
                 aria-label="Open account menu"
                 aria-expanded={profileMenuOpen}
-                className="w-[42px] h-[42px] rounded-full bg-[#1B2A4E] text-[#F5B332] font-bold text-[13px] flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-[#D9822B]/40 transition-all select-none"
+                className={cn(
+                  'w-[42px] h-[42px] rounded-full font-bold text-[13px] flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-[#D9822B]/40 transition-all select-none',
+                  user?.avatarPreset ? 'bg-transparent' : 'bg-[#1B2A4E] text-[#F5B332]',
+                )}
                 title={`${displayName} · ${ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}`}
               >
-                {initials}
+                {user?.avatarPreset ? <MyAvatar size={42} /> : initials}
               </button>
               {profileMenuOpen && (
                 <ProfileMenu
                   displayName={displayName}
                   roleLabel={ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}
                   showSettings={isPrincipal || user?.role === 'admin'}
+                  onPickAvatar={() => setAvatarPickerOpen(true)}
                   onClose={() => setProfileMenuOpen(false)}
                 />
               )}
@@ -530,21 +546,29 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
                 onClick={() => setProfileMenuOpen((v) => !v)}
                 aria-label="Open account menu"
                 aria-expanded={profileMenuOpen}
-                className="w-8 h-8 rounded-full bg-[#1B2A4E] text-[#F5B332] font-bold text-[11px] flex items-center justify-center shadow-xs cursor-pointer shrink-0 select-none"
+                className={cn(
+                  'w-8 h-8 rounded-full font-bold text-[11px] flex items-center justify-center shadow-xs cursor-pointer shrink-0 select-none',
+                  user?.avatarPreset ? 'bg-transparent' : 'bg-[#1B2A4E] text-[#F5B332]',
+                )}
               >
-                {initials}
+                {user?.avatarPreset ? <MyAvatar size={32} /> : initials}
               </button>
               {profileMenuOpen && (
                 <ProfileMenu
                   displayName={displayName}
                   roleLabel={ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}
                   showSettings={isPrincipal || user?.role === 'admin'}
+                  onPickAvatar={() => setAvatarPickerOpen(true)}
                   onClose={() => setProfileMenuOpen(false)}
                 />
               )}
             </div>
           </div>
         </header>
+        <AvatarPickerModal
+          open={avatarPickerOpen}
+          onClose={() => setAvatarPickerOpen(false)}
+        />
       </>
     );
   }
@@ -787,17 +811,11 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
               aria-label="Profile"
             >
               {isPrincipal ? (
-                <span className="w-8 h-8 rounded-full bg-[#1B2A4E] text-[#F5B332] font-bold text-xs flex items-center justify-center shadow-xs">
-                  {initials}
-                </span>
+                <MyAvatar size={32} />
               ) : usePillTopbar ? (
-                <span className="w-7 h-7 rounded-full bg-[#EEF1F8] dark:bg-amber-400/10 border border-[#1B2A4E]/20 dark:border-amber-400/60 flex items-center justify-center text-[11px] font-bold text-[#1B2A4E] dark:text-amber-300">
-                  {initials}
-                </span>
+                <MyAvatar size={28} />
               ) : (
-                <span className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-sm">
-                  <span className="text-xs font-bold text-white">{initials}</span>
-                </span>
+                <MyAvatar size={32} />
               )}
               {!isTeacher && <ChevronDown className="w-3.5 h-3.5 text-gray-400 hidden md:block mr-1" />}
             </button>
@@ -806,12 +824,17 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
                 displayName={displayName}
                 roleLabel={(user?.role && ROLE_LABELS[user.role]) || 'Staff'}
                 showSettings={isPrincipal}
+                onPickAvatar={() => setAvatarPickerOpen(true)}
                 onClose={() => setProfileMenuOpen(false)}
               />
             )}
           </div>
         </div>
       </div>
+      <AvatarPickerModal
+        open={avatarPickerOpen}
+        onClose={() => setAvatarPickerOpen(false)}
+      />
     </header>
   );
 };

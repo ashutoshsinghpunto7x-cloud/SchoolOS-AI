@@ -10,12 +10,14 @@ const DOT: Record<StaffPresenceState, string> = {
   arrived: 'bg-emerald-500',
   expected: 'bg-amber-400',
   absent: 'bg-red-500',
+  on_leave: 'bg-gray-400',
 };
 
 const STATE_LABEL: Record<StaffPresenceState, string> = {
   arrived: 'Arrived',
   expected: 'Can still arrive',
   absent: 'Absent / not arrived',
+  on_leave: 'On leave',
 };
 
 const GROUPS: Array<{ key: StaffPresenceGroup; label: string }> = [
@@ -41,6 +43,7 @@ function detail(p: StaffPresenceEntry): string {
     const via = p.via ? VIA_LABEL[p.via] ?? p.via : '';
     return `Arrived ${time12(p.checkInTime)}${p.status === 'late' ? ' (late)' : ''}${via ? ` · ${via}` : ''}`;
   }
+  if (p.state === 'on_leave') return 'On approved leave';
   if (p.status === 'absent') return 'Marked absent';
   return p.state === 'expected' ? `Due by ${p.shiftStart}` : `Not arrived (due ${p.shiftStart})`;
 }
@@ -93,7 +96,7 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
     );
   }
 
-  const STATE_ORDER: Record<StaffPresenceState, number> = { absent: 0, expected: 1, arrived: 2 };
+  const STATE_ORDER: Record<StaffPresenceState, number> = { absent: 0, expected: 1, on_leave: 2, arrived: 3 };
 
   return (
     <div className={cn('p-5 space-y-4', className)}>
@@ -111,7 +114,7 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
 
       {/* Legend + counts — tap one to show only those people */}
       <div className="flex flex-wrap gap-2">
-        {(['all', 'arrived', 'expected', 'absent'] as const).map((s) => {
+        {(['all', 'arrived', 'expected', 'absent', ...(data?.counts.on_leave ? ['on_leave' as const] : [])] as const).map((s) => {
           const on = stateFilter === s;
           const count = s === 'all' ? data?.staff.length : data?.counts[s];
           return (
@@ -142,7 +145,7 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
           {GROUPS.map(({ key, label }) => {
             const everyone = data?.staff.filter((s) => s.group === key) ?? [];
             if (everyone.length === 0) return null;
-            const counts = { arrived: 0, expected: 0, absent: 0 };
+            const counts: Record<StaffPresenceState, number> = { arrived: 0, expected: 0, absent: 0, on_leave: 0 };
             everyone.forEach((p) => { counts[p.state]++; });
             const people = everyone
               .filter((p) => stateFilter === 'all' || p.state === stateFilter)
@@ -161,7 +164,7 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
                     <span className="block text-[11px] text-[#55607A]">{counts.arrived}/{everyone.length} in school</span>
                   </span>
                   <span className="flex items-center gap-2 text-[12px] font-semibold text-[#1B2A4E] shrink-0">
-                    {(['arrived', 'expected', 'absent'] as const).map((st) => (
+                    {(['arrived', 'expected', 'absent', ...(counts.on_leave ? ['on_leave' as const] : [])] as const).map((st) => (
                       <span key={st} className="inline-flex items-center gap-1" title={STATE_LABEL[st]}>
                         <span className={cn('w-2.5 h-2.5 rounded-full', DOT[st])} />{counts[st]}
                       </span>
@@ -193,7 +196,7 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
                               </span>
                               <span className={cn(
                                 'text-[11px] font-semibold text-right shrink-0 max-w-[45%]',
-                                p.state === 'arrived' ? 'text-emerald-700' : p.state === 'expected' ? 'text-amber-700' : 'text-red-600',
+                                p.state === 'arrived' ? 'text-emerald-700' : p.state === 'expected' ? 'text-amber-700' : p.state === 'on_leave' ? 'text-gray-500' : 'text-red-600',
                               )}>
                                 {detail(p)}
                               </span>

@@ -42,6 +42,7 @@ export interface StaffPresenceEntry {
   role: string;
   group: PresenceGroup;
   photoUrl?: string;
+  avatarPreset?: string;
   state: PresenceState;
   shiftKey: string;
   shiftName: string;
@@ -171,26 +172,58 @@ export const staffAttendanceService = {
   async presenceBoard(ctx: AuthContext): Promise<StaffPresenceBoard> {
     const date = staffAttendanceRepository.todayString();
     const { Employee } = await import('../employees/employee.model');
-    const [settings, employees, records] = await Promise.all([
+    const { User } = await import('../users/user.model');
+    const { Teacher } = await import('../teachers/teacher.model');
+    const { LeaveRequest } = await import('../leave-requests/leave-request.model');
+    const [settings, employees, records, users, teachers, leaves] = await Promise.all([
       schoolSettingsService.getSettings(ctx.schoolId),
       Employee.find({ schoolId: ctx.schoolId, isDeleted: false, status: 'active' })
-        .select('employeeId fullName role designation photoUrl shiftKey')
+        .select('employeeId fullName role designation photoUrl shiftKey userId teacherId email')
         .sort({ fullName: 1 })
-        .lean<{ employeeId: string; fullName: string; role: string; designation: string; photoUrl?: string; shiftKey?: string }[]>(),
+        .lean<{ employeeId: string; fullName: string; role: string; designation: string; photoUrl?: string; shiftKey?: string; userId?: string; teacherId?: string; email?: string }[]>(),
       staffAttendanceRepository.listByDate(ctx.schoolId, date),
+      // Avatars live on the login account; staff are linked by userId, else by email.
+      User.find({ schoolId: ctx.schoolId, deletedAt: { $exists: false }, avatarPreset: { $exists: true } })
+        .select('email avatarPreset')
+        .lean<{ _id: unknown; email?: string; avatarPreset?: string }[]>(),
+      Teacher.find({ schoolId: ctx.schoolId, isDeleted: false })
+        .select('employeeId email')
+        .lean<{ _id: unknown; employeeId?: string; email?: string }[]>(),
+      // Approved full-day leave covering today → grey "on leave" instead of red.
+      LeaveRequest.find({ schoolId: ctx.schoolId, status: 'approved', leaveType: 'full_day', dateFrom: { $lte: date }, dateTo: { $gte: date } })
+        .select('teacherId')
+        .lean<{ teacherId: string }[]>(),
     ]);
+
+    const avatarByUserId = new Map(users.map((u) => [String(u._id), u.avatarPreset]));
+    const avatarByEmail = new Map(users.filter((u) => u.email).map((u) => [u.email!.toLowerCase(), u.avatarPreset]));
+    const teacherById = new Map(teachers.map((t) => [String(t._id), t]));
+    const teacherEmailByEmployeeId = new Map(teachers.filter((t) => t.employeeId && t.email).map((t) => [t.employeeId!, t.email!.toLowerCase()]));
+    const onLeaveEmployeeIds = new Set(
+      leaves.map((l) => teacherById.get(l.teacherId)?.employeeId).filter((id): id is string => Boolean(id)),
+    );
+    const avatarFor = (emp: { employeeId: string; userId?: string; teacherId?: string; email?: string }) => {
+      if (emp.userId && avatarByUserId.has(emp.userId)) return avatarByUserId.get(emp.userId);
+      const emails = [
+        emp.email?.toLowerCase(),
+        emp.teacherId ? teacherById.get(emp.teacherId)?.email?.toLowerCase() : undefined,
+        teacherEmailByEmployeeId.get(emp.employeeId),
+      ];
+      for (const e of emails) if (e && avatarByEmail.has(e)) return avatarByEmail.get(e);
+      return undefined;
+    };
 
     const { startTime, schoolEndTime } = settings.attendanceRules;
     const shifts = settings.staffShifts ?? [];
     const now = timeOfDayString(new Date());
     const byEmp = new Map(records.map((r) => [r.employeeId, r]));
-    const counts: Record<PresenceState, number> = { arrived: 0, expected: 0, absent: 0 };
+    const counts: Record<PresenceState, number> = { arrived: 0, expected: 0, absent: 0, on_leave: 0 };
 
     const staff = employees.map((emp): StaffPresenceEntry => {
       const record = byEmp.get(emp.employeeId);
       const shift = resolveShift(emp, shifts, settings.attendanceRules);
       // Yellow until *their* shift starts — a sports coach due at 13:30 isn't red at 9 am.
-      const state = presenceState(record, now, shift.startTime);
+      const state = presenceState(record, now, shift.startTime, onLeaveEmployeeIds.has(emp.employeeId));
       counts[state]++;
       return {
         employeeId: emp.employeeId,
@@ -199,6 +232,7 @@ export const staffAttendanceService = {
         role: emp.role,
         group: presenceGroup(emp.role, emp.designation),
         photoUrl: emp.photoUrl,
+        avatarPreset: avatarFor(emp),
         state,
         shiftKey: shift.key,
         shiftName: shift.name,

@@ -62,6 +62,16 @@ describe('presenceState', () => {
   it('is red when marked absent, even before start', () => {
     expect(presenceState({ status: 'absent' }, '07:00', '09:00')).toBe('absent');
   });
+
+  it('is grey (on leave) for approved leave, before or after start', () => {
+    expect(presenceState(undefined, '07:00', '09:00', true)).toBe('on_leave');
+    expect(presenceState(undefined, '11:00', '09:00', true)).toBe('on_leave');
+    expect(presenceState({ status: 'absent' }, '11:00', '09:00', true)).toBe('on_leave');
+  });
+
+  it('is green when someone on leave checks in anyway', () => {
+    expect(presenceState({ status: 'present', checkIn: {} }, '08:00', '09:00', true)).toBe('arrived');
+  });
 });
 
 describe('presenceGroup', () => {

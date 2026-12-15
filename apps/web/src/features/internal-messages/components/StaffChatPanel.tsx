@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   CalendarPlus,
   Check,
   CheckCheck,
@@ -244,6 +246,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
       try {
         await staffChatApi.acknowledge(msgId);
         qc.invalidateQueries({ queryKey: messagesKey(activeKey) });
+        qc.invalidateQueries({ queryKey: ['staff-chat', 'urgent-pending'] });
       } catch {
         // local optimistic state remains
       }
@@ -827,6 +830,11 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                               {m.senderName} <span className="font-normal text-gray-400">· {ROLE_LABEL[m.senderRole] ?? 'Staff'}</span>
                             </div>
                           )}
+                          {m.priority === 'high' && (
+                            <div className="mb-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10.5px] font-bold uppercase tracking-wide">
+                              <AlertTriangle className="w-3 h-3" /> High priority
+                            </div>
+                          )}
                           {m.attachment && (
                             <ChatMediaView roomKey={m.roomKey} attachment={m.attachment} localUrl={m.localUrl} progress={m.progress} mine={mine} />
                           )}
@@ -839,6 +847,16 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                                 ? <CheckCheck className="w-4 h-4 text-[#53BDEB]" aria-label="Read" />
                                 : !isGroup ? <Check className="w-3.5 h-3.5" aria-label="Sent" /> : <CheckCheck className="w-4 h-4" aria-label="Sent" />)}
                           </span>
+
+                          {!mine && m.actionPath && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(m.actionPath!)}
+                              className="clear-both mt-1.5 w-full inline-flex items-center justify-center gap-1 h-8 rounded-md bg-[#1B2A4E] hover:bg-[#152240] text-white text-[12px] font-semibold cursor-pointer"
+                            >
+                              Do it now <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
                           {/* Teacher Acknowledge button on Principal/Leadership messages */}
                           {fromLeadership && (

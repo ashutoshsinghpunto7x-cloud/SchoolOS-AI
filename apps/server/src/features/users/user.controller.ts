@@ -5,6 +5,15 @@ import { buildAuthContext } from '../../lib/auth-context';
 import type { UserRole, UserStatus } from './user.model';
 
 export const userController = {
+  async setMyAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await userService.setMyAvatar(req.body, buildAuthContext(req.user!, req.ip ?? undefined));
+      sendSuccess(res, result, 'Avatar updated');
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async list(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const page = Math.max(1, parseInt(req.query.page as string) || 1);

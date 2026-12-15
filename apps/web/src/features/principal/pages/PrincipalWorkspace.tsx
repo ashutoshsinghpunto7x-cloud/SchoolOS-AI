@@ -14,6 +14,7 @@ import { StaffPresenceCard } from '../components/StaffPresenceCard';
 import { useNeedsSubstitute } from '@/features/timetable/hooks/useTimetable';
 import { SubstitutionPlan, localDateString } from '@/features/timetable/components/SubstitutionPlan';
 import { getPrincipalPagePath } from '@/components/topbar/AppLauncherModal';
+import { PrincipalDesktopBento } from '../components/PrincipalDesktopBento';
 import { useDragReorder } from '@/hooks/useDragReorder';
 
 // Principal home — every number on this page comes from the live API
@@ -154,7 +155,32 @@ export const PrincipalWorkspace = () => {
 
   return (
     <div className="flex-1 w-full overflow-x-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      <div className="w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
+      {/* Laptop / Desktop Bento Dashboard (mobile UI stays untouched below) */}
+      <PrincipalDesktopBento
+        firstName={firstName}
+        greetingText={greeting()}
+        railItems={orderedLinks.map((q) => ({
+          label: q.label,
+          path: q.path,
+          d: q.d,
+          badge: q.label === 'Leave' ? pendingLeaves : undefined,
+          onClick: q.action === 'half-day' ? () => setHalfDayOpen(true) : undefined,
+        }))}
+        dragBind={quick.bind}
+        dragging={quick.dragging}
+        onResetOrder={quick.customised ? quick.reset : undefined}
+        uncovered={uncovered ?? []}
+        leaves={leaves}
+        pendingTests={pendingTests}
+        pendingDiscounts={pendingDiscounts}
+        pendingEdits={pendingEdits}
+        followUps={followUps}
+        alerts={alerts}
+        approvalsLoading={!leaves || !tests || !discounts || !changeRequests}
+        onNavigate={navigate}
+      />
+
+      <div className="lg:hidden w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
         {!bannerShown && (
           <div className="text-center">
             <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">

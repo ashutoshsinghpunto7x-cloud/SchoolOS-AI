@@ -42,6 +42,8 @@ export interface IUser extends Document {
   status: UserStatus;
   tokenVersion: number;
   avatarUrl?: string;
+  /** Illustrated avatar id picked in the profile section (see avatar-presets.ts). */
+  avatarPreset?: string;
   lastLoginAt?: Date;
   schoolId: string;
   deletedAt?: Date;
@@ -85,6 +87,7 @@ const userSchema = new Schema<IUser>(
     status: { type: String, enum: ['active', 'inactive', 'suspended'], default: 'active' },
     tokenVersion: { type: Number, default: 0 },
     avatarUrl: { type: String },
+    avatarPreset: { type: String },
     lastLoginAt: { type: Date },
     schoolId: { type: String, required: true, index: true },
     deletedAt: { type: Date },

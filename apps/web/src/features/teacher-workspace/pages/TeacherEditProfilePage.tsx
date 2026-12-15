@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Camera, Loader2, Lock, Send, Trash2, User2 } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, Lock, Send, Smile, Trash2, User2 } from 'lucide-react';
+import { AvatarPickerModal, MyAvatar } from '@/components/avatars/StaffAvatarCatalog';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { toast } from 'sonner';
 import { useTeacherWorkspace, teacherWorkspaceKeys } from '../hooks/useTeacherWorkspace';
 import { teacherWorkspaceApi } from '../api/teacher-workspace.api';
@@ -61,6 +63,9 @@ export function TeacherEditProfilePage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const { user } = useAuth();
+  const [avatarOpen, setAvatarOpen] = useState(false);
+
   const pickPhoto = (file?: File | null) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) { toast.error('Please choose an image'); return; }
@@ -69,7 +74,6 @@ export function TeacherEditProfilePage() {
     if (fileRef.current) fileRef.current.value = '';
   };
 
-  const initials = teacher ? teacher.fullName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() : '?';
   const busy = upload.isPending || removePhoto.isPending;
 
   return (
@@ -101,11 +105,7 @@ export function TeacherEditProfilePage() {
           {/* Photo — the one thing a teacher can change */}
           <div className="bg-white teacher-glass-card rounded-2xl border border-gray-100 dark:border-white/5 shadow-sm p-5 text-center">
             <div className="relative w-28 h-28 mx-auto">
-              {teacher.photoUrl ? (
-                <img src={teacher.photoUrl} alt={teacher.fullName} className="w-28 h-28 rounded-full object-cover border-4 border-white shadow" />
-              ) : (
-                <div className="w-28 h-28 rounded-full bg-[#1B2A4E] flex items-center justify-center text-3xl font-bold text-white">{initials}</div>
-              )}
+              <MyAvatar size={112} photoUrl={teacher.photoUrl} className="border-4 border-white shadow" />
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
@@ -118,7 +118,14 @@ export function TeacherEditProfilePage() {
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
             <h2 className="mt-3 text-lg font-bold text-gray-900 dark:text-white">{teacher.fullName}</h2>
-            <div className="mt-3 flex justify-center gap-2">
+            <div className="mt-3 flex justify-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setAvatarOpen(true)}
+                className="h-9 px-4 rounded-xl bg-[#EEF1F8] text-[#1B2A4E] text-sm font-semibold inline-flex items-center gap-1.5"
+              >
+                <Smile className="w-4 h-4" /> Choose avatar
+              </button>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
@@ -134,10 +141,16 @@ export function TeacherEditProfilePage() {
                   disabled={busy}
                   className="h-9 px-3 rounded-xl border border-gray-200 dark:border-white/10 text-sm font-semibold text-red-600 flex items-center gap-1.5 disabled:opacity-60"
                 >
-                  <Trash2 className="w-4 h-4" /> Remove
+                  <Trash2 className="w-4 h-4" /> Remove photo
                 </button>
               )}
             </div>
+            {user?.avatarPreset && teacher.photoUrl && (
+              <p className="mt-2 text-xs text-gray-500 dark:text-white/50">
+                Your avatar is shown instead of your photo. Choose &ldquo;No avatar&rdquo; to show the photo.
+              </p>
+            )}
+            <AvatarPickerModal open={avatarOpen} onClose={() => setAvatarOpen(false)} />
           </div>
 
           {/* Everything else — view only */}

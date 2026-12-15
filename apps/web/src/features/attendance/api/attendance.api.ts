@@ -10,6 +10,7 @@ import type {
   AttendanceSummaryOptions,
   PaginatedResponse,
   ClassAttendanceOverview,
+  RemindUnmarkedResult,
   TeacherAttendanceOverview,
 } from '@schoolos/types';
 
@@ -100,6 +101,14 @@ export const attendanceApi = {
       const res = await apiClient.get<{ data: ClassAttendanceOverview }>(
         `${BASE}/class-overview`, { params: date ? { date } : {} },
       );
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  /** Principal's "Remind all": high-priority chat to the class teacher of every unmarked class. */
+  remindUnmarked: async (): Promise<RemindUnmarkedResult> => {
+    try {
+      const res = await apiClient.post<{ data: RemindUnmarkedResult }>(`${BASE}/remind-unmarked`);
       return res.data.data;
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },

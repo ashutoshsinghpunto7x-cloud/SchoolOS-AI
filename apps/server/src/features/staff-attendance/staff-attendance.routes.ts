@@ -15,8 +15,8 @@ router.post('/scan',   authorize('admin', 'principal', 'operations_manager'), st
 router.post('/manual', authorize('admin', 'principal', 'operations_manager'), staffAttendanceController.markManual);
 router.get('/today',   authorize('admin', 'principal', 'operations_manager'), staffAttendanceController.today);
 router.get('/summary', authorize('admin', 'principal', 'incharge', 'operations_manager'), staffAttendanceController.summaryToday);
-// Live green/yellow/red presence board on the principal dashboard.
-router.get('/presence', authorize('admin', 'principal', 'incharge', 'operations_manager'), staffAttendanceController.presence);
+// Live presence board: principal dashboard, plus read-only on the front desk (reception).
+router.get('/presence', authorize('admin', 'principal', 'incharge', 'operations_manager', 'reception'), staffAttendanceController.presence);
 
 // Every school role that can be an employee (not parents) — used by the
 // automatic geofence check-in, which runs in the background of any staff

@@ -1,0 +1,87 @@
+import type { RemindUnmarkedResult } from '@schoolos/types';
+import { ChatMessage } from '../staff-chat/staff-chat.model';
+import { staffChatService, dmKey } from '../staff-chat/staff-chat.service';
+import { teacherRepository } from '../teachers/teacher.repository';
+import { userRepository } from '../users/user.repository';
+import { auditService } from '../audit/audit.service';
+import type { AuthContext } from '../../lib/auth-context';
+import { attendanceRepository } from './attendance.repository';
+import { findUnmarkedClasses } from './attendance-reminder.job';
+
+/** A second tap within this window doesn't ping the same teacher again. */
+export const REMIND_COOLDOWN_MS = 10 * 60 * 1000;
+
+const label = (c: { class: string; section: string }) => `${c.class}-${c.section}`;
+
+/** "6-A", "6-A and 7-B", "6-A, 7-B and 8-C" */
+export function joinClasses(labels: string[]): string {
+  if (labels.length <= 1) return labels[0] ?? '';
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}
+
+/**
+ * Principal's "Remind all" on the class-attendance card. Every class-section
+ * with no attendance saved today → its class teacher gets one high-priority
+ * message in their 1:1 chat with the principal (which also pops up on their
+ * screen until acknowledged), linking straight to that class's register.
+ */
+export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date()): Promise<RemindUnmarkedResult> {
+  const date = attendanceRepository.todayString();
+  const { unmarked, teacherByClass, key } = await findUnmarkedClasses(ctx.schoolId, date);
+
+  const perTeacher = new Map<string, { class: string; section: string }[]>();
+  const noTeacher: string[] = [];
+  for (const c of unmarked) {
+    const teacherId = teacherByClass.get(key(c.class, c.section));
+    if (!teacherId) { noTeacher.push(label(c)); continue; }
+    perTeacher.set(teacherId, [...(perTeacher.get(teacherId) ?? []), c]);
+  }
+
+  // Teacher record → login account (same email link the rest of the app uses).
+  const teachers = await teacherRepository.findByIds([...perTeacher.keys()], ctx.schoolId);
+  const users = await userRepository.findByEmails(teachers.map((t) => t.email).filter((e): e is string => Boolean(e)));
+  const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
+
+  const reminded: RemindUnmarkedResult['reminded'] = [];
+  const recentlyReminded: string[] = [];
+  const since = new Date(now.getTime() - REMIND_COOLDOWN_MS);
+
+  for (const teacher of teachers) {
+    const classes = perTeacher.get(String(teacher._id)) ?? [];
+    const user = teacher.email ? userByEmail.get(teacher.email.toLowerCase()) : undefined;
+    if (!user || user.schoolId !== ctx.schoolId || user.role !== 'teacher' || user.status !== 'active') {
+      noTeacher.push(...classes.map(label));
+      continue;
+    }
+    const userId = String(user._id);
+    const recent = await ChatMessage.exists({
+      schoolId: ctx.schoolId, roomKey: dmKey(ctx.userId, userId), senderUserId: ctx.userId,
+      priority: 'high', createdAt: { $gte: since },
+    });
+    if (recent) { recentlyReminded.push(teacher.fullName); continue; }
+
+    const labels = classes.map(label);
+    const body = `Attendance for ${joinClasses(labels)} hasn't been marked yet today. Please mark it now.`;
+    const actionPath = classes.length === 1
+      ? `/teacher/attendance/${encodeURIComponent(classes[0].class)}/${encodeURIComponent(classes[0].section)}`
+      : '/teacher/classes';
+    try {
+      await staffChatService.sendUrgentDirect(userId, body, ctx, { actionPath });
+      reminded.push({ teacherName: teacher.fullName, classes: labels });
+    } catch {
+      noTeacher.push(...labels); // e.g. the account was just deactivated
+    }
+  }
+  // Assigned to a teacher id that no longer exists.
+  const found = new Set(teachers.map((t) => String(t._id)));
+  for (const [teacherId, classes] of perTeacher) if (!found.has(teacherId)) noTeacher.push(...classes.map(label));
+
+  auditService.log({
+    userId: ctx.userId, userDisplayName: ctx.displayName,
+    action: 'attendance.reminder_sent', resource: 'attendance', resourceId: date,
+    details: { unmarked: unmarked.length, reminded: reminded.length, noTeacher: noTeacher.length },
+    ip: ctx.ip, schoolId: ctx.schoolId,
+  });
+
+  return { date, unmarked: unmarked.map(label), reminded, recentlyReminded, noTeacher };
+}

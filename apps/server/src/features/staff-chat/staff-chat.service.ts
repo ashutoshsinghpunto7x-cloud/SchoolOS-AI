@@ -112,12 +112,18 @@ async function assertAccess(roomKey: string, ctx: AuthContext): Promise<{ peerId
 interface MessageLike {
   _id: unknown; roomKey: string; senderUserId: string; senderName: string; senderRole: string; body: string;
   attachment?: IChatAttachment; createdAt: Date;
+  priority?: 'high'; actionPath?: string; acknowledgedBy?: { userId: string; name: string; at: Date }[];
 }
 
 function serialize(m: MessageLike) {
   return {
     _id: String(m._id), roomKey: m.roomKey, senderUserId: m.senderUserId, senderName: m.senderName,
     senderRole: m.senderRole, body: m.body ?? '', createdAt: m.createdAt.toISOString(),
+    ...(m.priority ? { priority: m.priority } : {}),
+    ...(m.actionPath ? { actionPath: m.actionPath } : {}),
+    ...(m.acknowledgedBy?.length ? { acknowledgedBy: m.acknowledgedBy.map((a) => ({
+      userId: a.userId, name: a.name, at: new Date(a.at).toISOString(),
+    })) } : {}),
     ...(m.attachment ? { attachment: {
       fileId: m.attachment.fileId, name: m.attachment.name, mimeType: m.attachment.mimeType,
       size: m.attachment.size, kind: m.attachment.kind,
@@ -236,7 +242,9 @@ async function conversations(ctx: AuthContext): Promise<RoomSummary[]> {
   return rooms;
 }
 
-async function deliver(roomKey: string, peerId: string | undefined, body: string, attachment: IChatAttachment | undefined, ctx: AuthContext, memberIds?: string[]) {
+interface DeliverExtra { priority?: 'high'; actionPath?: string }
+
+async function deliver(roomKey: string, peerId: string | undefined, body: string, attachment: IChatAttachment | undefined, ctx: AuthContext, memberIds?: string[], extra: DeliverExtra = {}) {
   if (peerId && !(await findChatUser(ctx.schoolId, peerId))) {
     throw new ValidationError('This staff member is no longer available to chat');
   }
@@ -244,6 +252,8 @@ async function deliver(roomKey: string, peerId: string | undefined, body: string
     schoolId: ctx.schoolId, roomKey, senderUserId: ctx.userId, senderName: ctx.displayName, senderRole: ctx.role, body,
     ...(attachment ? { attachment } : {}),
     ...(peerId ? { participantIds: [ctx.userId, peerId].sort() } : {}),
+    ...(extra.priority ? { priority: extra.priority } : {}),
+    ...(extra.actionPath ? { actionPath: extra.actionPath } : {}),
   });
   await markRead(ctx, roomKey);
 
@@ -255,7 +265,10 @@ async function deliver(roomKey: string, peerId: string | undefined, body: string
     const payload = { roomKey };
     if (peerId) {
       await notificationService.sendToUser({
-        recipientUserId: peerId, type: 'message', title: `New chat from ${ctx.displayName}`, body: preview, payload,
+        recipientUserId: peerId, type: 'message',
+        title: extra.priority === 'high' ? `High priority from ${ctx.displayName}` : `New chat from ${ctx.displayName}`,
+        body: preview, payload,
+        ...(extra.priority === 'high' ? { priority: 'high' as const } : {}),
       }, ctx);
     } else if (roomKey.startsWith(LEGACY_PREFIX)) {
       if (ctx.role === 'teacher') {
@@ -427,6 +440,34 @@ export const staffChatService = {
     group.isDeleted = true;
     await group.save();
     return { roomKey, deleted: true };
+  },
+
+  /**
+   * Leadership → one staff member, in their 1:1 chat, flagged high priority:
+   * it shows in the chat like any message and also pops up on the recipient's
+   * screen (HighPriorityMessageGate) until they acknowledge it.
+   */
+  async sendUrgentDirect(recipientUserId: string, body: string, ctx: AuthContext, opts: { actionPath?: string } = {}) {
+    if (!GROUP_ADMIN_ROLES.includes(ctx.role)) throw new ForbiddenError('Only the principal can send high-priority messages');
+    if (recipientUserId === ctx.userId) throw new ValidationError('Cannot send a message to yourself');
+    const text = sendChatSchema.parse({ body }).body;
+    return deliver(dmKey(ctx.userId, recipientUserId), recipientUserId, text, undefined, ctx, undefined, {
+      priority: 'high', actionPath: opts.actionPath,
+    });
+  },
+
+  /** High-priority chat messages sent to me in the last 2 days that I haven't acknowledged yet (oldest first). */
+  async pendingUrgent(ctx: AuthContext) {
+    const since = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    const docs = await ChatMessage.find({
+      schoolId: ctx.schoolId,
+      participantIds: ctx.userId,
+      priority: 'high',
+      senderUserId: { $ne: ctx.userId },
+      'acknowledgedBy.userId': { $ne: ctx.userId },
+      createdAt: { $gte: since },
+    }).sort({ createdAt: 1 }).limit(10).lean() as unknown as MessageLike[];
+    return docs.map(serialize);
   },
 
   /** Records a staff member's acknowledgement on a Principal/leadership chat message. */

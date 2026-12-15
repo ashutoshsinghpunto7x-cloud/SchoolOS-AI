@@ -60,6 +60,11 @@ router.patch('/rooms/:roomKey/group', authorize('principal', 'incharge', 'admin'
 router.delete('/rooms/:roomKey/group', authorize('principal', 'incharge', 'admin'), wrap(async (req, res) => {
   sendSuccess(res, await staffChatService.deleteGroup(req.params.roomKey, ctxOf(req)), 'Group deleted');
 }));
+// High-priority messages waiting for my acknowledgement — polled by the popup gate.
+router.get('/urgent/pending', wrap(async (req, res) => {
+  sendSuccess(res, await staffChatService.pendingUrgent(ctxOf(req)));
+}));
+
 router.post('/messages/:messageId/acknowledge', wrap(async (req, res) => {
   sendSuccess(res, await staffChatService.acknowledgeMessage(req.params.messageId, ctxOf(req)));
 }));
