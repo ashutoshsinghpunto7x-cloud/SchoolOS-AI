@@ -192,7 +192,7 @@ export const authService = {
     });
   },
 
-  async me(userId: string): Promise<AccessTokenPayload & { avatarPreset?: string; lastLoginAt?: Date; mustResetPassword?: boolean; mustResetPin?: boolean }> {
+  async me(userId: string): Promise<AccessTokenPayload & { photoUrl?: string; lastLoginAt?: Date; mustResetPassword?: boolean; mustResetPin?: boolean }> {
     const user = await userRepository.findByIdForAuth(userId);
     if (!user) throw new UnauthorizedError('User not found');
     return {
@@ -202,7 +202,7 @@ export const authService = {
       schoolId: user.schoolId,
       firstName: user.firstName,
       lastName: user.lastName,
-      avatarPreset: user.avatarPreset || undefined,
+      photoUrl: user.avatarUrl || undefined,
       lastLoginAt: user.lastLoginAt,
       mustResetPassword: user.mustResetPassword || undefined,
       mustResetPin: user.mustResetPin || undefined,

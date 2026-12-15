@@ -23,7 +23,7 @@ import {
   Fingerprint,
   MessageSquarePlus,
   Pencil,
-  Smile,
+  Camera,
 } from 'lucide-react';
 import { useTeacherWorkspace } from '../hooks/useTeacherWorkspace';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -31,7 +31,7 @@ import { DARK_MODE_ENABLED, useTeacherTheme } from '../context/TeacherThemeConte
 import { ThemeTogglePill } from '../components/ThemeTogglePill';
 import { SUPPORT_PHONE } from '@/lib/support';
 import { openFeedback } from '@/features/feedback/openFeedback';
-import { AvatarPickerModal, MyAvatar } from '@/components/avatars/StaffAvatarCatalog';
+import { MyAvatar } from '@/components/avatars/ProfilePhoto';
 
 const STATUS_LABEL: Record<string, string> = {
   active:      'Active',
@@ -104,7 +104,6 @@ export function TeacherProfilePage() {
   const { data, isLoading }   = useTeacherWorkspace();
   const teacher                = data?.teacher;
   const [infoOpen, setInfoOpen] = useState(false);
-  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
   const totalClassesToday = data?.attendanceSummary.totalClassesToday ?? 0;
   const markedToday       = data?.attendanceSummary.classesMarkedToday ?? 0;
@@ -141,13 +140,13 @@ export function TeacherProfilePage() {
           >
             <button
               type="button"
-              onClick={() => setAvatarPickerOpen(true)}
-              aria-label="Change avatar"
+              onClick={() => navigate('/teacher/profile/edit')}
+              aria-label="Change picture"
               className="relative mx-auto mb-3 block w-20 h-20 rounded-full cursor-pointer group"
             >
               <MyAvatar size={80} photoUrl={teacher.photoUrl} className="border-2 border-white/40" />
               <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-white text-[#1B2A4E] flex items-center justify-center shadow group-hover:scale-105 transition-transform">
-                <Smile className="w-4 h-4" />
+                <Camera className="w-4 h-4" />
               </span>
             </button>
             <h2 className="text-xl font-bold text-white">{teacher.fullName}</h2>
@@ -164,20 +163,12 @@ export function TeacherProfilePage() {
             <div className="mt-4 flex items-center justify-center gap-2 flex-wrap">
               <button
                 type="button"
-                onClick={() => setAvatarPickerOpen(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white/15 border border-white/30 text-white text-sm font-semibold hover:bg-white/25 cursor-pointer"
-              >
-                <Smile className="w-4 h-4" /> Choose avatar
-              </button>
-              <button
-                type="button"
                 onClick={() => navigate('/teacher/profile/edit')}
                 className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white text-[#1B2A4E] text-sm font-semibold shadow-sm hover:bg-white/90 cursor-pointer"
               >
                 <Pencil className="w-4 h-4" /> Edit Profile
               </button>
             </div>
-            <AvatarPickerModal open={avatarPickerOpen} onClose={() => setAvatarPickerOpen(false)} />
           </div>
 
           {/* Stats row */}

@@ -3,12 +3,24 @@ import { userService } from './user.service';
 import { sendSuccess, sendCreated, sendPaginated } from '../../lib/response';
 import { buildAuthContext } from '../../lib/auth-context';
 import type { UserRole, UserStatus } from './user.model';
+import { fileToDataUri } from '../../lib/image-upload';
+import { ValidationError } from '../../middlewares/errorHandler';
 
 export const userController = {
-  async setMyAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async uploadMyPhoto(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await userService.setMyAvatar(req.body, buildAuthContext(req.user!, req.ip ?? undefined));
-      sendSuccess(res, result, 'Avatar updated');
+      if (!req.file) throw new ValidationError('Choose a photo to upload');
+      const result = await userService.setMyPhoto(fileToDataUri(req.file), buildAuthContext(req.user!, req.ip ?? undefined));
+      sendSuccess(res, result, 'Photo updated');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async removeMyPhoto(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await userService.setMyPhoto(undefined, buildAuthContext(req.user!, req.ip ?? undefined));
+      sendSuccess(res, result, 'Photo removed');
     } catch (err) {
       next(err);
     }

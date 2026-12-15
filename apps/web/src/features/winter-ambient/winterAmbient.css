@@ -108,3 +108,19 @@
   .tw-hero-compact .tw-moon { right: 30%; }
   .tw-hero-compact .tw-bubble { display: block; right: calc(40px + 92px); bottom: 56px; width: 200px; }
 }
+
+/* Laptop bento dashboards: the banner lives inside the dashboard column (so the
+   options capsule starts at the top) and is slimmer. Hide AppLayout's copy there. */
+@media (min-width: 1024px) {
+  main:has(.bento-shell) > .tw-ambient-banner:not(.tw-ambient-banner--bento) { display: none; }
+}
+.tw-ambient-banner--bento { padding: 0; max-width: none; margin: 0; }
+.tw-ambient-banner--bento .tw-hero-compact { height: 84px; border-radius: 20px; }
+.tw-ambient-banner--bento .tw-hero-compact .tw-hero-text { left: 24px; top: 14px; }
+.tw-ambient-banner--bento .tw-hero-compact .tw-hero-text h1 { font-size: 22px; }
+.tw-ambient-banner--bento .tw-hero-compact .tw-hero-text p { font-size: 12px; margin-top: 2px; }
+.tw-ambient-banner--bento .tw-hero-compact .tw-moon { width: 24px; height: 24px; top: 8px; }
+.tw-ambient-banner--bento .tw-hero-compact .tw-frosty-btn { width: 44px; bottom: 2px; right: 28px; }
+.tw-ambient-banner--bento .tw-hero-compact .tw-bubble { right: calc(28px + 52px); bottom: 26px; width: auto; }
+/* The 5px snow ledge on top of <main> takes room too: keep the dashboard to one screen. */
+.tw-ambient .bento-shell { height: calc(100dvh - 81px); }

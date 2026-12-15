@@ -78,6 +78,8 @@ export const teacherWorkspaceService = {
       { schoolId: ctx.schoolId, isDeleted: false, $or: [{ userId: ctx.userId }, { teacherId: id }] },
       dataUri ? { $set: { photoUrl: dataUri } } : { $unset: { photoUrl: '' } },
     );
+    // Same picture on their login account (top bar, chats).
+    await User.updateOne({ _id: ctx.userId }, dataUri ? { $set: { avatarUrl: dataUri } } : { $unset: { avatarUrl: '' } });
 
     auditService.log({
       userId: ctx.userId, userDisplayName: ctx.displayName,

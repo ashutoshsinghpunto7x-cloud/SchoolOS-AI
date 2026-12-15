@@ -12,7 +12,8 @@ import { IUser, UserRole } from './user.model';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { User } from './user.model';
-import { setAvatarSchema } from './avatar-presets';
+import { Employee } from '../employees/employee.model';
+import { Teacher } from '../teachers/teacher.model';
 import {
   ROLE_PERMISSIONS,
   ROLE_META,
@@ -149,14 +150,27 @@ export const userService = {
     return user;
   },
 
-  /** Self-service: any signed-in user picks (or clears) their illustrated avatar. */
-  async setMyAvatar(rawInput: unknown, ctx: AuthContext): Promise<{ avatarPreset: string | null }> {
-    const { avatarPreset } = setAvatarSchema.parse(rawInput);
-    const res = await User.updateOne(
-      { _id: ctx.userId, schoolId: ctx.schoolId, deletedAt: { $exists: false } },
-      avatarPreset ? { $set: { avatarPreset } } : { $unset: { avatarPreset: '' } },
-    );
-    if (res.matchedCount === 0) throw new NotFoundError('User');
+  /**
+   * Self-service: any signed-in user sets (or removes) their profile photo.
+   * Mirrored onto their linked Employee and Teacher records so the staff
+   * board, ID card and teacher profile all show the same picture.
+   */
+  async setMyPhoto(dataUri: string | undefined, ctx: AuthContext): Promise<{ photoUrl: string | null }> {
+    const user = await User.findOne({ _id: ctx.userId, schoolId: ctx.schoolId, deletedAt: { $exists: false } }).select('email role');
+    if (!user) throw new NotFoundError('User');
+    const update = dataUri ? { $set: { photoUrl: dataUri } } : { $unset: { photoUrl: '' } };
+    const email = user.email?.toLowerCase();
+
+    await Promise.all([
+      User.updateOne({ _id: ctx.userId }, dataUri ? { $set: { avatarUrl: dataUri } } : { $unset: { avatarUrl: '' } }),
+      Employee.updateOne(
+        { schoolId: ctx.schoolId, isDeleted: false, $or: [{ userId: ctx.userId }, ...(email ? [{ email }] : [])] },
+        update,
+      ),
+      user.role === 'teacher' && email
+        ? Teacher.updateOne({ schoolId: ctx.schoolId, isDeleted: false, email }, update)
+        : Promise.resolve(),
+    ]);
 
     auditService.log({
       userId: ctx.userId,
@@ -164,11 +178,11 @@ export const userService = {
       action: 'user.avatar_changed',
       resource: 'users',
       resourceId: ctx.userId,
-      details: { avatarPreset: avatarPreset ?? 'default' },
+      details: { photo: dataUri ? 'set' : 'removed' },
       ip: ctx.ip,
       schoolId: ctx.schoolId,
     });
-    return { avatarPreset };
+    return { photoUrl: dataUri ?? null };
   },
 
   async deleteUser(id: string, ctx: AuthContext): Promise<void> {

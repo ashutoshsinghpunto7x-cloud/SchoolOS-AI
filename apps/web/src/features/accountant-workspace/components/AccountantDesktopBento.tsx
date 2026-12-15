@@ -51,14 +51,14 @@ export function AccountantDesktopBento({
 
   return (
     <BentoShell rail={<DesktopLeftIconRail items={rail} onNavigate={onNavigate} maxVisible={11} />}>
-      <div className="grid grid-cols-12 gap-6 items-stretch">
+      <div className="flex-[1.15] min-h-0 grid grid-cols-12 gap-4">
         <MoneyHero firstName={firstName} greetingText={greetingText} data={data} isLoading={isLoading}
           onNavigate={onNavigate} onCreateInvoice={focusInvoice} onOtherPayment={() => onOpenTab('other-payment')} />
-        <div className="col-span-12 xl:col-span-4">
+        <div className="col-span-4 min-h-0">
           <RecentCollectionsCard data={data} isLoading={isLoading} onNavigate={onNavigate} />
         </div>
       </div>
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
+      <div className="flex-1 min-h-0 grid grid-cols-3 gap-4">
         <QuickInvoiceCard inputRef={invoiceRef} onOpenFull={() => onOpenTab('invoice')} />
         <DefaultersCard data={data} isLoading={isLoading} onNavigate={onNavigate} />
         <PendingByClassCard data={data} onNavigate={onNavigate} />
@@ -80,34 +80,34 @@ function MoneyHero({
   const fs = data?.feeSummary;
   const tile = (label: string, value: string, sub: string, color: string, path?: string) => (
     <button type="button" onClick={() => path && onNavigate(path)} disabled={!path}
-      className="bg-white/85 hover:bg-white rounded-2xl p-4 text-left transition-colors cursor-pointer disabled:cursor-default min-w-0">
-      <div className="text-[13px] font-medium text-[#55607A]">{label}</div>
-      <div className={`text-[26px] leading-tight font-extrabold mt-1 truncate ${color}`}>{isLoading ? '…' : value}</div>
-      <div className="text-[12.5px] text-[#55607A] mt-0.5 truncate">{isLoading ? '' : sub}</div>
+      className="bg-white/85 hover:bg-white rounded-2xl px-3.5 py-3 text-left transition-colors cursor-pointer disabled:cursor-default min-w-0">
+      <div className="text-[12px] font-medium text-[#55607A] truncate">{label}</div>
+      <div className={`text-[22px] leading-tight font-extrabold mt-0.5 truncate ${color}`}>{isLoading ? '…' : value}</div>
+      <div className="text-[11.5px] text-[#55607A] mt-0.5 truncate">{isLoading ? '' : sub}</div>
     </button>
   );
 
   return (
-    <BentoCard tone="lavender" className="col-span-12 xl:col-span-8 p-7">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+    <BentoCard tone="lavender" className="col-span-8 overflow-y-auto">
+      <div className="flex items-start justify-between gap-3 flex-wrap shrink-0">
         <BentoGreeting greetingText={greetingText} firstName={firstName} />
         <div className="flex gap-2.5 flex-wrap">
           <button type="button" onClick={() => onNavigate('/accountant/collect-fee')}
-            className="h-11 px-5 rounded-full bg-[#1B2A4E] hover:bg-[#152240] text-white text-[14px] font-bold inline-flex items-center gap-2 cursor-pointer">
+            className="h-9 px-4 rounded-full bg-[#1B2A4E] hover:bg-[#152240] text-white text-[14px] font-bold inline-flex items-center gap-2 cursor-pointer">
             <Wallet className="w-4 h-4" /> Collect fee
           </button>
           <button type="button" onClick={onCreateInvoice}
-            className="h-11 px-5 rounded-full bg-white hover:bg-white/80 text-[#1B2A4E] text-[14px] font-bold inline-flex items-center gap-2 cursor-pointer">
+            className="h-9 px-4 rounded-full bg-white hover:bg-white/80 text-[#1B2A4E] text-[14px] font-bold inline-flex items-center gap-2 cursor-pointer">
             <FilePlus2 className="w-4 h-4" /> Create invoice
           </button>
           <button type="button" onClick={onOtherPayment}
-            className="h-11 px-5 rounded-full bg-white hover:bg-white/80 text-[#1B2A4E] text-[14px] font-bold inline-flex items-center gap-2 cursor-pointer">
+            className="h-9 px-4 rounded-full bg-white hover:bg-white/80 text-[#1B2A4E] text-[14px] font-bold inline-flex items-center gap-2 cursor-pointer">
             Other payment
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 2xl:grid-cols-4 gap-3 mt-6">
+      <div className="grid grid-cols-4 gap-2.5 mt-4 shrink-0">
         {tile('Fees collected today', inr(inToday), `Cash ${inr(data?.todayCollected?.cash ?? 0)} · Online ${inr((data?.todayCollected?.online ?? 0) + (data?.todayCollected?.bankTransfer ?? 0))}`, 'text-[#2B8A3E]', '/accountant/fee-records')}
         {tile('Paid out today', inr(outToday), 'Expenses and vendor payments', 'text-[#C2410C]', '/accountant/expenses')}
         {tile('Pending fees', inr(fs?.totalOutstanding ?? 0), `${fs?.pendingCount ?? 0} fee records unpaid`, 'text-[#C92A2A]', '/accountant/pending-fees')}
@@ -116,7 +116,7 @@ function MoneyHero({
 
       {!isLoading && (data?.overdueVendorBills?.length ?? 0) > 0 && (
         <button type="button" onClick={() => onNavigate('/accountant/vendors')}
-          className="mt-auto pt-5 text-left text-[15px] text-[#1B2A4E] hover:underline cursor-pointer">
+          className="mt-auto pt-3 shrink-0 text-left text-[14px] text-[#1B2A4E] hover:underline cursor-pointer">
           {data!.overdueVendorBills.length} vendor bill{data!.overdueVendorBills.length === 1 ? ' is' : 's are'} overdue
           {data!.vendorOutstandingTotal ? <> (<b>{inr(data!.vendorOutstandingTotal)}</b> outstanding to vendors)</> : null}.
         </button>
@@ -139,7 +139,7 @@ function RecentCollectionsCard({ data, isLoading, onNavigate }: { data?: Account
       ) : rows.length === 0 ? (
         <p className="py-8 text-center text-[14px] text-[#55607A]">No fees collected yet.</p>
       ) : (
-        <ul className="divide-y divide-[#1B2A4E]/10 max-h-[340px] overflow-y-auto">
+        <ul className="flex-1 min-h-0 divide-y divide-[#1B2A4E]/10 overflow-y-auto">
           {rows.slice(0, 8).map((r) => (
             <li key={r.paymentId} className="py-2.5 flex items-center justify-between gap-3">
               <span className="min-w-0">
@@ -196,17 +196,17 @@ function QuickInvoiceCard({ inputRef, onOpenFull }: { inputRef: React.RefObject<
     try { await deliverEntryPdf(saved, action); } finally { setPdfBusy(null); }
   };
 
-  const field = 'w-full h-12 px-4 rounded-2xl bg-white text-[15px] text-[#1B2A4E] placeholder:text-[#ADB5BD] border border-transparent focus:border-[#1B2A4E]/20 focus:outline-none';
+  const field = 'w-full h-10 px-3.5 rounded-xl bg-white text-[14px] text-[#1B2A4E] placeholder:text-[#ADB5BD] border border-transparent focus:border-[#1B2A4E]/20 focus:outline-none';
 
   return (
     <BentoCard tone="mint" className="h-full">
       <BentoTitle right={<button type="button" onClick={onOpenFull} className="text-[13px] font-semibold text-[#1B2A4E] hover:underline cursor-pointer">Today&apos;s invoices →</button>}>
         Create invoice
       </BentoTitle>
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 flex-1">
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-2 flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
         <input ref={inputRef} value={party} onChange={(e) => setParty(e.target.value)} placeholder="Paid to (vendor, staff…)" aria-label="Paid to" className={field} />
         <input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="For (e.g. lab supplies, repairs)" aria-label="Purpose" className={field} />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-2">
           <input type="number" inputMode="decimal" min="1" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount ₹" aria-label="Amount in rupees" className={field} />
           <select value={mode} onChange={(e) => setMode(e.target.value as DeskPaymentMode)} aria-label="Payment mode" className={`${field} cursor-pointer`}>
             {DESK_PAYMENT_MODE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -231,7 +231,7 @@ function QuickInvoiceCard({ inputRef, onOpenFull }: { inputRef: React.RefObject<
           </div>
         )}
         <button type="submit" disabled={isPending}
-          className="mt-auto h-12 rounded-full bg-[#1E6B3A] hover:bg-[#185A30] text-white text-[15px] font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer">
+          className="mt-auto shrink-0 h-10 rounded-full bg-[#1E6B3A] hover:bg-[#185A30] text-white text-[14px] font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer">
           {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus2 className="w-4 h-4" />} Save invoice
         </button>
       </form>
@@ -267,7 +267,7 @@ function DefaultersCard({ data, isLoading, onNavigate }: { data?: AccountantDash
       ) : students.length === 0 ? (
         <p className="py-8 text-center text-[14px] text-[#55607A]">No fee defaulters right now.</p>
       ) : (
-        <ul className="divide-y divide-[#1B2A4E]/10 max-h-[340px] overflow-y-auto">
+        <ul className="flex-1 min-h-0 divide-y divide-[#1B2A4E]/10 overflow-y-auto">
           {students.slice(0, 10).map((s) => (
             <li key={s.studentId} className="py-2.5 flex items-center gap-3">
               <span className="flex-1 min-w-0">
@@ -309,7 +309,7 @@ function PendingByClassCard({ data, onNavigate }: { data?: AccountantDashboardDa
       ) : rows.length === 0 ? (
         <p className="py-8 text-center text-[14px] text-[#55607A]">Nothing pending in any class.</p>
       ) : (
-        <ul className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+        <ul className="flex-1 min-h-0 space-y-2.5 overflow-y-auto pr-1">
           {rows.slice(0, 10).map((g) => (
             <li key={`${g.class}-${g.section}`}>
               <button type="button" onClick={() => onNavigate('/accountant/pending-fees')} className="w-full text-left cursor-pointer group">

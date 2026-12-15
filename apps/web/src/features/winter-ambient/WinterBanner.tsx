@@ -14,9 +14,9 @@ function greeting() {
 }
 
 /** Slim snowy banner (Frosty included) shown at the top of non-teacher dashboards. */
-export function WinterBanner({ firstName }: { firstName: string }) {
+export function WinterBanner({ firstName, className = '' }: { firstName: string; className?: string }) {
   return (
-    <div className="tw-ambient-banner">
+    <div className={`tw-ambient-banner ${className}`}>
       <WinterHero
         compact
         greeting={greeting()}

@@ -24,8 +24,6 @@ import {
 // Principal home on a laptop / desktop. Phones keep the existing stacked
 // layout in PrincipalWorkspace. Every figure is live; nothing is sample data.
 
-const FACES_COLLAPSED = 20;
-
 function joinList(items: string[]): string {
   if (items.length <= 1) return items[0] ?? '';
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
@@ -66,13 +64,13 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
         />
       }
     >
-      <div className="grid grid-cols-12 gap-6 items-stretch">
+      <div className="flex-[1.15] min-h-0 grid grid-cols-12 gap-4">
         <StaffHero {...props} />
-        <div className="col-span-12 xl:col-span-4">
+        <div className="col-span-4 min-h-0">
           <DesktopCalendarCard onOpenCalendar={() => onNavigate('/calendar')} onOpenEvent={(id) => onNavigate(`/calendar/${id}`)} />
         </div>
       </div>
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
+      <div className="flex-1 min-h-0 grid grid-cols-3 gap-4">
         <ClassAttendanceCard onNavigate={onNavigate} />
         <PrincipalTodo {...props} />
         <DesktopMessageParentsCard />
@@ -86,7 +84,6 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
 function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: PrincipalDesktopBentoProps) {
   const { data: presence, isLoading, isError, isFetching } = useStaffPresence();
   const [group, setGroup] = useState<'teachers' | 'all'>('teachers');
-  const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
   const people = useMemo(
@@ -98,7 +95,6 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
     people.forEach((p) => { c[p.state]++; });
     return c;
   }, [people]);
-  const shown = expanded ? people : people.slice(0, FACES_COLLAPSED);
   const selectedPerson = people.find((p) => p.employeeId === selected);
 
   const uncoveredClasses = useMemo(
@@ -107,20 +103,20 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
   );
 
   return (
-    <BentoCard tone="lavender" className="col-span-12 xl:col-span-8 p-7">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+    <BentoCard tone="lavender" className="col-span-8">
+      <div className="flex items-center justify-between gap-3 flex-wrap shrink-0">
         <BentoGreeting greetingText={greetingText} firstName={name} />
         {presence && <PresenceLegendPill counts={counts} />}
       </div>
 
-      <div className="flex items-center gap-2 mt-5 mb-3">
+      <div className="flex items-center gap-2 mt-3 mb-2.5 shrink-0">
         {(['teachers', 'all'] as const).map((g) => (
           <button
             key={g}
             type="button"
             onClick={() => { setGroup(g); setSelected(null); }}
             aria-pressed={group === g}
-            className={`h-8 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors ${
+            className={`h-7 px-3 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors ${
               group === g ? 'bg-[#1B2A4E] text-white' : 'bg-white/70 text-[#1B2A4E] hover:bg-white'
             }`}
           >
@@ -134,37 +130,26 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
       </div>
 
       {isLoading ? (
-        <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#1B2A4E]" /></div>
+        <div className="flex-1 flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#1B2A4E]" /></div>
       ) : people.length === 0 ? (
-        <p className="py-10 text-center text-[15px] text-[#55607A]">
+        <p className="flex-1 flex items-center justify-center text-center text-[14px] text-[#55607A]">
           {isError ? "Couldn't load staff attendance." : 'No staff on the roll yet. Add them under People → Employees.'}
         </p>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-x-3 gap-y-5">
-          {shown.map((p) => (
+        // Every face is listed; a long roll scrolls inside the card, never the page.
+        <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 pt-1 grid grid-cols-[repeat(auto-fill,minmax(70px,1fr))] content-start gap-x-2 gap-y-3">
+          {people.map((p) => (
             <PresenceFace key={p.employeeId} person={p} onClick={() => setSelected((s) => (s === p.employeeId ? null : p.employeeId))} />
           ))}
-          {people.length > FACES_COLLAPSED && (
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="flex flex-col items-center gap-1.5 cursor-pointer group"
-            >
-              <span className="w-16 h-16 rounded-full bg-white/70 group-hover:bg-white flex items-center justify-center text-[15px] font-bold text-[#1B2A4E] ring-[3px] ring-white/0">
-                {expanded ? '−' : `+${people.length - FACES_COLLAPSED}`}
-              </span>
-              <span className="text-[13px] font-semibold text-[#1B2A4E]">{expanded ? 'Show less' : 'More'}</span>
-            </button>
-          )}
         </div>
       )}
 
       {selectedPerson && (
-        <div className="mt-5 bg-white/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-4 text-[14px] text-[#1B2A4E]">
+        <div className="mt-2.5 shrink-0 bg-white/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-4 text-[13px] text-[#1B2A4E]">
           <div className="min-w-0">
             <b>{selectedPerson.fullName}</b>
             <span className="text-[#55607A]"> · {selectedPerson.designation}</span>
-            <div className="text-[13px] text-[#55607A]">
+            <div className="text-[12px] text-[#55607A]">
               {selectedPerson.state === 'arrived'
                 ? `In school since ${selectedPerson.checkInTime ?? '—'}${selectedPerson.via ? ` (${selectedPerson.via})` : ''}`
                 : selectedPerson.state === 'on_leave'
@@ -180,7 +165,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
         </div>
       )}
 
-      <p className="mt-auto pt-6 text-[16px] text-[#1B2A4E]">
+      <p className="shrink-0 pt-2.5 text-[14px] text-[#1B2A4E]">
         {uncoveredClasses.length > 0 ? (
           <button type="button" onClick={() => onNavigate('/timetable/substitutes')} className="text-left hover:underline cursor-pointer">
             {uncoveredClasses.length === 1 ? 'One class needs' : `${uncoveredClasses.length} classes need`} a substitute today:{' '}
@@ -238,7 +223,7 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
             disabled={remind.isPending}
             onClick={() => void onRemind()}
             title="High-priority chat to each class teacher whose attendance isn't marked. It pops up on their screen."
-            className="h-10 px-5 rounded-full bg-[#1E6B3A] hover:bg-[#185A30] text-white text-[14px] font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer shrink-0"
+            className="h-8 px-4 rounded-full bg-[#1E6B3A] hover:bg-[#185A30] text-white text-[13px] font-bold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer shrink-0"
           >
             {remind.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
             Remind all {unmarked.length}
@@ -256,7 +241,7 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
         <p className="py-8 text-center text-[14px] text-[#55607A]">No classes set up yet.</p>
       ) : (
         <>
-          <div className="grid grid-cols-4 gap-2.5 max-h-[290px] overflow-y-auto pr-0.5 -mr-0.5">
+          <div className="flex-1 min-h-0 grid grid-cols-4 content-start gap-2 overflow-y-auto pr-0.5 -mr-0.5">
             {rows.map((r) => (
               <button
                 key={`${r.class}-${r.section}`}
@@ -265,16 +250,16 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
                 title={r.marked
                   ? `${r.class}-${r.section}: ${r.present}/${r.totalStudents} present${r.classTeacherName ? ` · ${r.classTeacherName}` : ''}`
                   : `${r.class}-${r.section}: not marked yet${r.classTeacherName ? ` · ${r.classTeacherName}` : ' · no class teacher'}`}
-                className={`h-12 rounded-2xl text-[16px] font-bold flex items-center justify-center gap-1.5 transition-transform hover:-translate-y-0.5 cursor-pointer ${
+                className={`h-9 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1 transition-transform hover:-translate-y-0.5 cursor-pointer ${
                   r.marked ? 'bg-white text-[#1B2A4E]' : 'bg-[#FFA94D] text-[#1B2A4E]'
                 }`}
               >
                 <span className="truncate">{label(r)}</span>
-                {r.marked ? <Check className="w-4 h-4 shrink-0" strokeWidth={2.6} /> : <Clock className="w-4 h-4 shrink-0" strokeWidth={2.4} />}
+                {r.marked ? <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} /> : <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
               </button>
             ))}
           </div>
-          <p className="mt-auto pt-4 text-[13px] text-[#3B4660]">
+          <p className="shrink-0 pt-2 text-[12.5px] text-[#3B4660]">
             {marked} of {rows.length} marked
             {rate !== null && <> · <b>{rate}%</b> present</>}
           </p>

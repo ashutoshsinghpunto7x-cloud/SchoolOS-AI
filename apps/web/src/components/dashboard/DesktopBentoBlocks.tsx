@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
-import { Check, ChevronsRight, Clock, Loader2, MessageCircle, Mic, Moon, X } from 'lucide-react';
+import { Check, ChevronsRight, Clock, Loader2, MessageCircle, Mic, Moon, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { StaffPresenceEntry } from '@schoolos/types';
 import { useUpcomingEvents } from '@/features/events/hooks/useEvents';
 import { useBulkCall, useBulkWhatsApp } from '@/features/communication/hooks/useCommunication';
-import { StaffAvatar } from '@/components/avatars/StaffAvatarCatalog';
+import { StaffAvatar } from '@/components/avatars/ProfilePhoto';
 import { localDateString } from '@/lib/date';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
+import { WinterBanner } from '@/features/winter-ambient/WinterBanner';
 import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
 
 // Building blocks for the laptop/desktop "bento" dashboards (principal,
@@ -31,13 +32,13 @@ export function BentoCard({
   className?: string;
   children: ReactNode;
 }) {
-  return <section className={`${BENTO[tone]} rounded-[26px] p-6 flex flex-col min-w-0 ${className}`}>{children}</section>;
+  return <section className={`${BENTO[tone]} rounded-[22px] p-5 flex flex-col min-w-0 min-h-0 overflow-hidden ${className}`}>{children}</section>;
 }
 
 export function BentoTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 mb-4 min-h-9">
-      <h2 className="text-[18px] font-bold text-[#1B2A4E] tracking-tight m-0">{children}</h2>
+    <div className="flex items-center justify-between gap-3 mb-3 min-h-8 shrink-0">
+      <h2 className="text-[17px] font-bold text-[#1B2A4E] tracking-tight m-0">{children}</h2>
       {right}
     </div>
   );
@@ -68,12 +69,23 @@ export function BentoGreeting({ greetingText, firstName }: { greetingText: strin
   );
 }
 
-/** Page shell: icon rail on the left, scrolling content on the right. Desktop only. */
+/**
+ * Page shell: options capsule on the left, dashboard on the right, sized to
+ * exactly one screen (below the 76px top bar) so nothing needs scrolling.
+ * The seasonal banner moves inside the dashboard column here (AppLayout's
+ * full-width copy is hidden by CSS on these pages), so the capsule starts at
+ * the top. Children are rows: give each `flex-1 min-h-0`. Desktop only.
+ */
 export function BentoShell({ rail, children }: { rail: ReactNode; children: ReactNode }) {
+  const { user } = useAuth();
+  const bannerShown = useGreetingBannerShown();
   return (
-    <div className="hidden lg:flex flex-1 min-h-0 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
+    <div className="bento-shell hidden lg:flex w-full h-[calc(100dvh-76px)] min-h-[620px] bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       {rail}
-      <div className="flex-1 min-w-0 pr-6 xl:pr-8 pl-2 py-6 space-y-6 max-w-[1500px] mx-auto">{children}</div>
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-4 pr-5 xl:pr-6 pl-1 py-4 max-w-[1500px] mx-auto">
+        {bannerShown && <WinterBanner firstName={user?.firstName ?? ''} className="tw-ambient-banner--bento" />}
+        {children}
+      </div>
     </div>
   );
 }
@@ -90,13 +102,13 @@ export interface RailItem {
   onClick?: () => void;
 }
 
-const RAIL_ITEM_H = 64;       // one icon + label
-const RAIL_CHROME_H = 76;     // pop-out button + capsule padding
+const RAIL_ITEM_H = 54;       // one icon + label
+const RAIL_CHROME_H = 64;     // pop-out button + capsule padding
 const TOPBAR_H = 76;
 
 /** How many options fit in one column of the capsule without scrolling. */
 function useRailCapacity(): number {
-  const calc = () => Math.max(4, Math.floor((window.innerHeight - TOPBAR_H - 32 - RAIL_CHROME_H) / RAIL_ITEM_H));
+  const calc = () => Math.max(4, Math.floor((window.innerHeight - TOPBAR_H - 24 - RAIL_CHROME_H) / RAIL_ITEM_H));
   const [cap, setCap] = useState(() => (typeof window === 'undefined' ? 9 : calc()));
   useEffect(() => {
     const onResize = () => setCap(calc());
@@ -160,14 +172,14 @@ export function DesktopLeftIconRail({
       onClick={() => go(it)}
       title={dragBind ? `${it.label} — drag to rearrange` : it.label}
       style={{ height: RAIL_ITEM_H }}
-      className={`group relative w-[76px] shrink-0 flex flex-col items-center justify-center gap-1 text-[#1B2A4E] cursor-pointer [-webkit-touch-callout:none] ${
+      className={`group relative w-[68px] shrink-0 flex flex-col items-center justify-center gap-0.5 text-[#1B2A4E] cursor-pointer [-webkit-touch-callout:none] ${
         dragging === it.label ? 'opacity-70 cursor-grabbing' : ''
       }`}
     >
-      <span className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+      <span className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
         dragging === it.label ? 'bg-[#E7DEFB] ring-2 ring-[#7C5CD6]/40' : 'group-hover:bg-[#EEE8FB]'
       }`}>
-        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <path d={it.d} />
         </svg>
         {typeof it.badge === 'number' && it.badge > 0 && (
@@ -176,17 +188,17 @@ export function DesktopLeftIconRail({
           </span>
         )}
       </span>
-      <span className="text-[10.5px] font-medium leading-tight text-center px-0.5 line-clamp-1">{it.label}</span>
+      <span className="text-[10px] font-medium leading-tight text-center px-0.5 line-clamp-1">{it.label}</span>
     </button>
   );
 
   return (
     // In-flow placeholder keeps the page from shifting; the capsule floats over it when opened.
-    <div className="relative w-[104px] shrink-0">
-      <div ref={rootRef} className="sticky top-4 z-30 ml-4 mt-6 w-max">
+    <div className="relative w-[92px] shrink-0">
+      <div ref={rootRef} className="sticky top-4 z-30 ml-3 mt-4 w-max">
         <nav
           aria-label="Shortcuts"
-          className="flex flex-col items-center rounded-[40px] bg-white/90 backdrop-blur-md border border-[#ECE6F7] shadow-[0_10px_30px_-12px_rgba(27,42,78,0.25)] py-2.5 select-none"
+          className="flex flex-col items-center rounded-[36px] bg-white/90 backdrop-blur-md border border-[#ECE6F7] shadow-[0_10px_30px_-12px_rgba(27,42,78,0.25)] py-2 select-none"
         >
           {hiddenCount > 0 && (
             <button
@@ -195,7 +207,7 @@ export function DesktopLeftIconRail({
               aria-expanded={open}
               aria-label={open ? 'Hide more options' : `Show ${hiddenCount} more options`}
               title={open ? 'Hide' : 'More options'}
-              className={`relative mb-1.5 self-start ml-4 w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              className={`relative mb-1 self-start ml-3.5 w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 open ? 'bg-[#1B2A4E] text-white' : 'bg-[#F1ECFB] text-[#1B2A4E] hover:bg-[#E7DEFB]'
               }`}
             >
@@ -213,7 +225,7 @@ export function DesktopLeftIconRail({
               <div
                 aria-hidden={!open}
                 className="flex items-start overflow-hidden transition-[max-width,opacity] duration-300 ease-out"
-                style={{ maxWidth: open ? extra.length * 84 : 0, opacity: open ? 1 : 0 }}
+                style={{ maxWidth: open ? extra.length * 76 : 0, opacity: open ? 1 : 0 }}
               >
                 {extra.map((col, i) => (
                   <div key={i} className="flex flex-col border-l border-[#ECE6F7] ml-1 pl-1">
@@ -244,7 +256,7 @@ const STATE_STYLE: Record<StaffPresenceEntry['state'], { ring: string; badge: st
 };
 
 function StateIcon({ state }: { state: StaffPresenceEntry['state'] }) {
-  const cls = 'w-3 h-3 text-white';
+  const cls = 'w-2.5 h-2.5 text-white';
   if (state === 'arrived') return <Check className={cls} strokeWidth={3} />;
   if (state === 'absent') return <X className={cls} strokeWidth={3} />;
   if (state === 'on_leave') return <Moon className={cls} strokeWidth={2.6} />;
@@ -254,7 +266,7 @@ function StateIcon({ state }: { state: StaffPresenceEntry['state'] }) {
 /** Avatar with a status ring and corner badge (green in / red not in / amber not due / grey on leave). */
 export function PresenceFace({
   person,
-  size = 64,
+  size = 48,
   onClick,
   bg = '#E7DEFB',
 }: {
@@ -271,22 +283,21 @@ export function PresenceFace({
       type="button"
       onClick={onClick}
       title={`${person.fullName} — ${detail}`}
-      className="group flex flex-col items-center gap-1.5 min-w-0 cursor-pointer"
+      className="group flex flex-col items-center gap-1 min-w-0 cursor-pointer"
     >
-      <span className={`relative rounded-full ring-[3px] ${s.ring} ring-offset-2 transition-transform group-hover:-translate-y-0.5`} style={{ ['--tw-ring-offset-color' as string]: bg }}>
+      <span className={`relative rounded-full ring-[2.5px] ${s.ring} ring-offset-2 transition-transform group-hover:-translate-y-0.5`} style={{ ['--tw-ring-offset-color' as string]: bg }}>
         <StaffAvatar
-          preset={person.avatarPreset}
           photoUrl={person.photoUrl}
           name={person.fullName}
           seed={person.employeeId}
           size={size}
           muted={person.state === 'on_leave'}
         />
-        <span className={`absolute -bottom-0.5 -right-0.5 w-[22px] h-[22px] rounded-full ${s.badge} flex items-center justify-center border-2`} style={{ borderColor: bg }}>
+        <span className={`absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full ${s.badge} flex items-center justify-center border-2`} style={{ borderColor: bg }}>
           <StateIcon state={person.state} />
         </span>
       </span>
-      <span className="text-[13px] font-semibold text-[#1B2A4E] truncate max-w-[84px]">{first}</span>
+      <span className="text-[12px] font-semibold text-[#1B2A4E] truncate max-w-[76px]">{first}</span>
     </button>
   );
 }
@@ -299,10 +310,10 @@ export function PresenceLegendPill({ counts }: { counts: Partial<Record<StaffPre
     ...(counts.expected ? [{ state: 'expected' as const, text: `${counts.expected} not due yet` }] : []),
   ];
   return (
-    <div className="flex items-center gap-4 bg-white rounded-full pl-3 pr-5 py-2.5 shadow-[0_1px_2px_rgba(27,42,78,0.06)]">
+    <div className="flex items-center gap-3.5 bg-white rounded-full pl-2.5 pr-4 py-1.5 shadow-[0_1px_2px_rgba(27,42,78,0.06)]">
       {items.map((it) => (
-        <span key={it.state} className="inline-flex items-center gap-2 text-[15px] font-semibold text-[#1B2A4E] whitespace-nowrap">
-          <span className={`w-[22px] h-[22px] rounded-full ${STATE_STYLE[it.state].badge} flex items-center justify-center`}>
+        <span key={it.state} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1B2A4E] whitespace-nowrap">
+          <span className={`w-[18px] h-[18px] rounded-full ${STATE_STYLE[it.state].badge} flex items-center justify-center`}>
             <StateIcon state={it.state} />
           </span>
           {it.text}
@@ -351,13 +362,13 @@ export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent }: { onOpenCal
 
   return (
     <BentoCard tone="sky" className="h-full">
-      <button type="button" onClick={onOpenCalendar} className="self-start text-[18px] font-bold text-[#1B2A4E] hover:underline cursor-pointer mb-4">
+      <button type="button" onClick={onOpenCalendar} className="self-start shrink-0 text-[17px] font-bold text-[#1B2A4E] hover:underline cursor-pointer mb-2">
         {monthLabel}
       </button>
-      <div className="grid grid-cols-7 text-center text-[12.5px] font-medium text-[#55607A] mb-1">
+      <div className="grid grid-cols-7 shrink-0 text-center text-[11.5px] font-medium text-[#55607A] mb-0.5">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d}>{d}</span>)}
       </div>
-      <div className="grid grid-cols-7 gap-y-1 text-center">
+      <div className="flex-1 min-h-0 grid grid-cols-7 auto-rows-fr text-center">
         {cells.map((day, i) => {
           if (!day) return <span key={`e-${i}`} />;
           const isToday = day === todayDate;
@@ -369,24 +380,24 @@ export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent }: { onOpenCal
               type="button"
               onClick={() => (ev && onOpenEvent ? onOpenEvent(ev._id) : onOpenCalendar())}
               title={ev?.title}
-              className="h-10 flex flex-col items-center justify-center cursor-pointer"
+              className="min-h-0 flex flex-col items-center justify-center cursor-pointer"
             >
-              <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[14px] ${
+              <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[13px] ${
                 isToday ? 'bg-[#1B2A4E] text-white font-bold'
                   : ev ? 'font-bold text-[#1B2A4E] hover:bg-white/60'
                   : isSunday ? 'text-[#E03131] hover:bg-white/60' : 'text-[#1B2A4E] hover:bg-white/60'
               }`}>
                 {day}
               </span>
-              <span className="h-1.5 mt-0.5">
+              <span className="h-1.5">
                 {ev && !isToday && <span className="block w-1.5 h-1.5 rounded-full" style={{ backgroundColor: ev.color }} />}
               </span>
             </button>
           );
         })}
       </div>
-      <div className="mt-auto pt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-[#1B2A4E]">
-        {thisMonth.slice(0, 4).map((ev) => (
+      <div className="shrink-0 pt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[#1B2A4E]">
+        {thisMonth.slice(0, 3).map((ev) => (
           <button key={ev._id} type="button" onClick={() => (onOpenEvent ? onOpenEvent(ev._id) : onOpenCalendar())}
             className="inline-flex items-center gap-1.5 max-w-[220px] cursor-pointer hover:underline">
             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: ev.color }} />
@@ -409,7 +420,13 @@ export interface BentoTodoItem {
   onClick?: () => void;
 }
 
-/** Today's to-dos, built from live queues. Ticks are personal and last for the day (stored on this device). */
+interface OwnTodo { id: string; label: string; doneOn?: string }
+
+/**
+ * Today's to-dos, built from live queues, plus the person's own (added with +).
+ * Ticks on the live items last for the day; own to-dos carry over until ticked
+ * (a ticked one stays visible, struck through, until the day ends). Kept on this device.
+ */
 export function DesktopTodoCard({
   title = 'To do today',
   items,
@@ -421,51 +438,143 @@ export function DesktopTodoCard({
   storageKey: string;
   loading?: boolean;
 }) {
-  const key = `${storageKey}:${localDateString()}`;
+  const today = localDateString();
+  const key = `${storageKey}:${today}`;
+  const ownKey = `${storageKey}:mine`;
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const [own, setOwn] = useState<OwnTodo[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     try { setTicked(JSON.parse(localStorage.getItem(key) ?? '{}')); } catch { setTicked({}); }
   }, [key]);
+  useEffect(() => {
+    try {
+      const saved: OwnTodo[] = JSON.parse(localStorage.getItem(ownKey) ?? '[]');
+      // Drop ones ticked on an earlier day.
+      setOwn(saved.filter((t) => !t.doneOn || t.doneOn === today));
+    } catch { setOwn([]); }
+  }, [ownKey, today]);
+  useEffect(() => { if (adding) inputRef.current?.focus(); }, [adding]);
+
+  const saveOwn = (next: OwnTodo[]) => {
+    setOwn(next);
+    try { localStorage.setItem(ownKey, JSON.stringify(next)); } catch { /* private mode */ }
+  };
   const toggle = (id: string) =>
     setTicked((prev) => {
       const next = { ...prev, [id]: !prev[id] };
       try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
       return next;
     });
-  const left = items.filter((it) => !ticked[it.id]).length;
+  const toggleOwn = (id: string) => saveOwn(own.map((t) => (t.id === id ? { ...t, doneOn: t.doneOn ? undefined : today } : t)));
+  const removeOwn = (id: string) => saveOwn(own.filter((t) => t.id !== id));
+  const addOwn = () => {
+    const label = draft.trim();
+    if (!label) { setAdding(false); return; }
+    saveOwn([{ id: `own-${Date.now().toString(36)}`, label }, ...own]);
+    setDraft('');
+    inputRef.current?.focus();
+  };
+
+  const left = items.filter((it) => !ticked[it.id]).length + own.filter((t) => !t.doneOn).length;
+
+  const row = (id: string, label: string, done: boolean, onTick: () => void, body: ReactNode, end?: ReactNode) => (
+    <li key={id} className="group flex items-center gap-2.5 py-2 border-b border-[#1B2A4E]/10 last:border-b-0">
+      <button
+        type="button"
+        onClick={onTick}
+        aria-label={done ? `Mark "${label}" not done` : `Mark "${label}" done`}
+        aria-pressed={done}
+        className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border-2 cursor-pointer transition-colors ${
+          done ? 'bg-[#2B8A3E] border-[#2B8A3E] text-white' : 'bg-white border-[#ADB5BD] hover:border-[#1B2A4E]'
+        }`}
+      >
+        {done && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+      </button>
+      {body}
+      {end}
+    </li>
+  );
 
   return (
     <BentoCard tone="rose" className="h-full">
-      <BentoTitle right={<span className="text-[14px] font-medium text-[#55607A]">{loading ? '…' : `${left} left`}</span>}>{title}</BentoTitle>
-      <ul className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 max-h-[300px]">
-        {items.map((it) => {
-          const done = !!ticked[it.id];
-          return (
-            <li key={it.id} className="flex items-center gap-3 py-3 border-b border-[#1B2A4E]/10 last:border-b-0">
-              <button
-                type="button"
-                onClick={() => toggle(it.id)}
-                aria-label={done ? `Mark "${it.label}" not done` : `Mark "${it.label}" done`}
-                aria-pressed={done}
-                className={`w-[22px] h-[22px] rounded-md flex items-center justify-center shrink-0 border-2 cursor-pointer transition-colors ${
-                  done ? 'bg-[#2B8A3E] border-[#2B8A3E] text-white' : 'bg-white border-[#ADB5BD] hover:border-[#1B2A4E]'
-                }`}
-              >
-                {done && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
-              </button>
-              <button
-                type="button"
-                onClick={it.onClick}
-                className={`flex-1 min-w-0 text-left text-[15px] truncate cursor-pointer hover:underline ${done ? 'line-through text-[#868E96]' : 'text-[#1B2A4E]'}`}
-              >
-                {it.label}
-              </button>
-              {it.note && <span className="text-[13px] text-[#55607A] shrink-0">{it.note}</span>}
-            </li>
+      <BentoTitle
+        right={
+          <div className="flex items-center gap-2.5">
+            <span className="text-[13px] font-medium text-[#55607A]">{loading ? '…' : `${left} left`}</span>
+            <button
+              type="button"
+              onClick={() => setAdding((v) => !v)}
+              aria-label={adding ? 'Close' : 'Add a to-do'}
+              title={adding ? 'Close' : 'Add your own to-do'}
+              className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                adding ? 'bg-[#1B2A4E] text-white' : 'bg-white text-[#1B2A4E] hover:bg-white/70 shadow-[0_1px_2px_rgba(27,42,78,0.08)]'
+              }`}
+            >
+              <Plus className={`w-4 h-4 transition-transform ${adding ? 'rotate-45' : ''}`} strokeWidth={2.6} />
+            </button>
+          </div>
+        }
+      >
+        {title}
+      </BentoTitle>
+
+      {adding && (
+        <form
+          onSubmit={(e) => { e.preventDefault(); addOwn(); }}
+          className="shrink-0 flex items-center gap-2 mb-2"
+        >
+          <input
+            ref={inputRef}
+            value={draft}
+            maxLength={120}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(''); setAdding(false); } }}
+            placeholder="e.g. Call the bus contractor"
+            aria-label="New to-do"
+            className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-white text-[14px] text-[#1B2A4E] placeholder:text-[#ADB5BD] border border-transparent focus:border-[#1B2A4E]/20 focus:outline-none"
+          />
+          <button type="submit" disabled={!draft.trim()}
+            className="h-9 px-4 rounded-full bg-[#1B2A4E] hover:bg-[#152240] text-white text-[13px] font-bold disabled:opacity-50 cursor-pointer shrink-0">
+            Add
+          </button>
+        </form>
+      )}
+
+      <ul className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
+        {own.map((t) => {
+          const done = !!t.doneOn;
+          return row(
+            t.id, t.label, done, () => toggleOwn(t.id),
+            <span className={`flex-1 min-w-0 text-[14px] truncate ${done ? 'line-through text-[#868E96]' : 'text-[#1B2A4E]'}`} title={t.label}>{t.label}</span>,
+            <button type="button" onClick={() => removeOwn(t.id)} aria-label={`Delete "${t.label}"`} title="Delete"
+              className="w-6 h-6 rounded-full flex items-center justify-center text-[#868E96] hover:text-[#C92A2A] hover:bg-white/60 opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer shrink-0 transition-opacity">
+              <X className="w-3.5 h-3.5" strokeWidth={2.6} />
+            </button>,
           );
         })}
-        {!loading && items.length === 0 && (
-          <li className="py-8 text-center text-[14px] text-[#55607A]">Nothing waiting for you today.</li>
+        {items.map((it) => {
+          const done = !!ticked[it.id];
+          return row(
+            it.id, it.label, done, () => toggle(it.id),
+            <button
+              type="button"
+              onClick={it.onClick}
+              className={`flex-1 min-w-0 text-left text-[14px] truncate cursor-pointer hover:underline ${done ? 'line-through text-[#868E96]' : 'text-[#1B2A4E]'}`}
+            >
+              {it.label}
+            </button>,
+            it.note && <span className="text-[13px] text-[#55607A] shrink-0">{it.note}</span>,
+          );
+        })}
+        {!loading && items.length === 0 && own.length === 0 && (
+          <li className="py-6 text-center text-[13.5px] text-[#55607A]">
+            Nothing waiting for you today.{' '}
+            <button type="button" onClick={() => setAdding(true)} className="font-semibold text-[#1B2A4E] hover:underline cursor-pointer">Add one</button>
+          </li>
         )}
       </ul>
     </BentoCard>
@@ -521,7 +630,7 @@ export function DesktopMessageParentsCard() {
       role="tab"
       aria-selected={channel === value}
       onClick={() => setChannel(value)}
-      className={`h-11 rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+      className={`h-9 rounded-xl text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
         channel === value ? 'bg-white text-[#1B2A4E] shadow-[0_1px_2px_rgba(27,42,78,0.08)]' : 'text-[#1B2A4E]/80 hover:text-[#1B2A4E]'
       }`}
     >
@@ -532,25 +641,25 @@ export function DesktopMessageParentsCard() {
   return (
     <BentoCard tone="butter" className="h-full">
       <BentoTitle>Message parents</BentoTitle>
-      <div role="tablist" className="grid grid-cols-2 bg-[#F5D77E]/60 rounded-2xl p-1 gap-1 mb-4">
+      <div role="tablist" className="grid grid-cols-2 shrink-0 bg-[#F5D77E]/60 rounded-2xl p-1 gap-1 mb-3">
         {tab('whatsapp', <MessageCircle className="w-4 h-4" />, 'WhatsApp')}
         {tab('voice', <Mic className="w-4 h-4" />, 'Voice message')}
       </div>
       <textarea
-        rows={4}
+        rows={3}
         value={message}
         maxLength={1000}
         onChange={(e) => setMessage(e.target.value)}
         aria-label="Message to parents"
         placeholder={channel === 'whatsapp' ? 'e.g. School will open at 9:30 am tomorrow because of fog.' : 'Type what the call should say…'}
-        className="w-full flex-1 min-h-[110px] rounded-2xl bg-white px-4 py-3 text-[15px] text-[#1B2A4E] placeholder:text-[#ADB5BD] border border-transparent focus:border-[#1B2A4E]/20 focus:outline-none resize-none"
+        className="w-full flex-1 min-h-[56px] rounded-2xl bg-white px-3.5 py-2.5 text-[14px] text-[#1B2A4E] placeholder:text-[#ADB5BD] border border-transparent focus:border-[#1B2A4E]/20 focus:outline-none resize-none"
       />
-      <div className="flex items-center gap-3 mt-4">
+      <div className="flex items-center gap-2.5 mt-3 shrink-0">
         <select
           value={audience}
           onChange={(e) => setAudience(e.target.value as Audience)}
           aria-label="Who gets it"
-          className="flex-1 min-w-0 h-12 px-4 rounded-2xl bg-white text-[15px] font-medium text-[#1B2A4E] border-0 focus:outline-none cursor-pointer"
+          className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-white text-[13.5px] font-medium text-[#1B2A4E] border-0 focus:outline-none cursor-pointer"
         >
           {(Object.keys(AUDIENCE_LABEL) as Audience[]).map((a) => <option key={a} value={a}>{AUDIENCE_LABEL[a]}</option>)}
         </select>
@@ -558,7 +667,7 @@ export function DesktopMessageParentsCard() {
           type="button"
           disabled={busy || !text}
           onClick={() => void send()}
-          className={`h-12 px-5 rounded-full text-white text-[15px] font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer shrink-0 transition-colors ${
+          className={`h-10 px-4 rounded-full text-white text-[13.5px] font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer shrink-0 transition-colors ${
             confirming ? 'bg-[#E8590C] hover:bg-[#D9480F]' : 'bg-[#1E6B3A] hover:bg-[#185A30]'
           }`}
         >
@@ -567,7 +676,7 @@ export function DesktopMessageParentsCard() {
         </button>
       </div>
       {confirming && (
-        <p className="mt-2 text-[12.5px] text-[#8A5A00]">
+        <p className="mt-1.5 shrink-0 text-[12px] text-[#8A5A00]">
           This goes to <b>{AUDIENCE_LABEL[audience].toLowerCase()}</b> {channel === 'whatsapp' ? 'on WhatsApp' : 'as a phone call'}. Tap again to confirm.
         </p>
       )}

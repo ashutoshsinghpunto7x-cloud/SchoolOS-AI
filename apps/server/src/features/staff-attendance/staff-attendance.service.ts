@@ -42,7 +42,6 @@ export interface StaffPresenceEntry {
   role: string;
   group: PresenceGroup;
   photoUrl?: string;
-  avatarPreset?: string;
   state: PresenceState;
   shiftKey: string;
   shiftName: string;
@@ -182,35 +181,36 @@ export const staffAttendanceService = {
         .sort({ fullName: 1 })
         .lean<{ employeeId: string; fullName: string; role: string; designation: string; photoUrl?: string; shiftKey?: string; userId?: string; teacherId?: string; email?: string }[]>(),
       staffAttendanceRepository.listByDate(ctx.schoolId, date),
-      // Avatars live on the login account; staff are linked by userId, else by email.
-      User.find({ schoolId: ctx.schoolId, deletedAt: { $exists: false }, avatarPreset: { $exists: true } })
-        .select('email avatarPreset')
-        .lean<{ _id: unknown; email?: string; avatarPreset?: string }[]>(),
+      // Profile photos set from "Edit profile" live on the login account;
+      // staff are linked by userId, else by email.
+      User.find({ schoolId: ctx.schoolId, deletedAt: { $exists: false }, avatarUrl: { $exists: true, $ne: '' } })
+        .select('email avatarUrl')
+        .lean<{ _id: unknown; email?: string; avatarUrl?: string }[]>(),
       Teacher.find({ schoolId: ctx.schoolId, isDeleted: false })
-        .select('employeeId email')
-        .lean<{ _id: unknown; employeeId?: string; email?: string }[]>(),
+        .select('employeeId email photoUrl')
+        .lean<{ _id: unknown; employeeId?: string; email?: string; photoUrl?: string }[]>(),
       // Approved full-day leave covering today → grey "on leave" instead of red.
       LeaveRequest.find({ schoolId: ctx.schoolId, status: 'approved', leaveType: 'full_day', dateFrom: { $lte: date }, dateTo: { $gte: date } })
         .select('teacherId')
         .lean<{ teacherId: string }[]>(),
     ]);
 
-    const avatarByUserId = new Map(users.map((u) => [String(u._id), u.avatarPreset]));
-    const avatarByEmail = new Map(users.filter((u) => u.email).map((u) => [u.email!.toLowerCase(), u.avatarPreset]));
+    const photoByUserId = new Map(users.map((u) => [String(u._id), u.avatarUrl]));
+    const photoByEmail = new Map(users.filter((u) => u.email).map((u) => [u.email!.toLowerCase(), u.avatarUrl]));
     const teacherById = new Map(teachers.map((t) => [String(t._id), t]));
     const teacherEmailByEmployeeId = new Map(teachers.filter((t) => t.employeeId && t.email).map((t) => [t.employeeId!, t.email!.toLowerCase()]));
     const onLeaveEmployeeIds = new Set(
       leaves.map((l) => teacherById.get(l.teacherId)?.employeeId).filter((id): id is string => Boolean(id)),
     );
-    const avatarFor = (emp: { employeeId: string; userId?: string; teacherId?: string; email?: string }) => {
-      if (emp.userId && avatarByUserId.has(emp.userId)) return avatarByUserId.get(emp.userId);
-      const emails = [
-        emp.email?.toLowerCase(),
-        emp.teacherId ? teacherById.get(emp.teacherId)?.email?.toLowerCase() : undefined,
-        teacherEmailByEmployeeId.get(emp.employeeId),
-      ];
-      for (const e of emails) if (e && avatarByEmail.has(e)) return avatarByEmail.get(e);
-      return undefined;
+    const teacherPhotoByEmployeeId = new Map(teachers.filter((t) => t.employeeId && t.photoUrl).map((t) => [t.employeeId!, t.photoUrl!]));
+    /** Employee photo, else the photo on their login account, else their teacher record's photo. */
+    const photoFor = (emp: { employeeId: string; photoUrl?: string; userId?: string; teacherId?: string; email?: string }) => {
+      if (emp.photoUrl) return emp.photoUrl;
+      if (emp.userId && photoByUserId.has(emp.userId)) return photoByUserId.get(emp.userId);
+      const teacher = emp.teacherId ? teacherById.get(emp.teacherId) : undefined;
+      const emails = [emp.email?.toLowerCase(), teacher?.email?.toLowerCase(), teacherEmailByEmployeeId.get(emp.employeeId)];
+      for (const e of emails) if (e && photoByEmail.has(e)) return photoByEmail.get(e);
+      return teacher?.photoUrl ?? teacherPhotoByEmployeeId.get(emp.employeeId);
     };
 
     const { startTime, schoolEndTime } = settings.attendanceRules;
@@ -231,8 +231,7 @@ export const staffAttendanceService = {
         designation: emp.designation,
         role: emp.role,
         group: presenceGroup(emp.role, emp.designation),
-        photoUrl: emp.photoUrl,
-        avatarPreset: avatarFor(emp),
+        photoUrl: photoFor(emp),
         state,
         shiftKey: shift.key,
         shiftName: shift.name,

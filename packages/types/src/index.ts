@@ -186,8 +186,8 @@ export interface AuthUser {
   schoolId: string;
   firstName: string;
   lastName: string;
-  /** Illustrated avatar picked in the profile section; unset = default avatar derived from the user id. */
-  avatarPreset?: string;
+  /** Profile photo (data URI) set from "Edit profile"; unset = initials. */
+  photoUrl?: string;
   mustResetPassword?: boolean;
   mustResetPin?: boolean;
 }
@@ -4031,8 +4031,6 @@ export interface StaffPresenceEntry {
   role: EmployeeRole;
   group: StaffPresenceGroup;
   photoUrl?: string;
-  /** Illustrated avatar the staff member picked in their profile (see the web avatar catalog). */
-  avatarPreset?: string;
   state: StaffPresenceState;
   shiftKey: string;
   shiftName: string;
