@@ -6,10 +6,19 @@ export type StaffAttendanceStatus = 'present' | 'late' | 'half_day' | 'absent';
 
 // ── Sub-document interfaces ───────────────────────────────────────────────────
 
+/** Where the device was when a geofence check-in fired (device === 'geofence'). */
+export interface IStaffAttendancePunchLocation {
+  latitude: number;
+  longitude: number;
+  accuracyMeters: number;
+  distanceMeters: number;
+}
+
 export interface IStaffAttendancePunch {
   time: Date;
   recordedBy: string;
   device?: string;
+  location?: IStaffAttendancePunchLocation;
 }
 
 // ── Document Interface ────────────────────────────────────────────────────────
@@ -29,11 +38,22 @@ export interface IStaffAttendanceRecord extends Document {
 
 // ── Schema ────────────────────────────────────────────────────────────────────
 
+const punchLocationSchema = new Schema<IStaffAttendancePunchLocation>(
+  {
+    latitude: { type: Number, required: true },
+    longitude: { type: Number, required: true },
+    accuracyMeters: { type: Number, required: true },
+    distanceMeters: { type: Number, required: true },
+  },
+  { _id: false }
+);
+
 const staffAttendancePunchSchema = new Schema<IStaffAttendancePunch>(
   {
     time: { type: Date, required: true },
     recordedBy: { type: String, required: true },
     device: { type: String, trim: true },
+    location: { type: punchLocationSchema },
   },
   { _id: false }
 );

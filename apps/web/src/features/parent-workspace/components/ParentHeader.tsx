@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, LogOut, MoreHorizontal } from 'lucide-react';
+import { Bell, LogOut, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { openFeedback } from '@/features/feedback/openFeedback';
 
 interface ParentHeaderProps {
   parentName: string;
@@ -103,6 +104,17 @@ export function ParentHeader({ parentName, childName, unreadCount, onOpenNotific
                 >
                   <MoreHorizontal className="w-4 h-4 text-[#55607A]" />
                   Account &amp; More
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openFeedback();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#1B2A4E] hover:bg-[#FBF8F3] transition-colors text-left cursor-pointer"
+                >
+                  <MessageSquarePlus className="w-4 h-4 text-[#55607A]" />
+                  Feedback
                 </button>
                 <div className="border-t border-[#EFEAE0] mt-1 pt-1">
                   <button

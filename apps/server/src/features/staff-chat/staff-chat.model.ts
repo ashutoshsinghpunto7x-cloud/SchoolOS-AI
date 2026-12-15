@@ -89,3 +89,33 @@ const chatReadStateSchema = new Schema<IChatReadState>(
 chatReadStateSchema.index({ userId: 1, roomKey: 1 }, { unique: true });
 
 export const ChatReadState = mongoose.model<IChatReadState>('ChatReadState', chatReadStateSchema);
+
+/** A named staff group created by the principal (room key `grp:<_id>`).
+ *  Only members can read/post; only GROUP_ADMIN_ROLES can create or change it. */
+export interface IChatGroup extends Document {
+  schoolId: string;
+  name: string;
+  description?: string;
+  memberIds: string[];
+  createdBy: string;
+  createdByName: string;
+  isDeleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const chatGroupSchema = new Schema<IChatGroup>(
+  {
+    schoolId:      { type: String, required: true },
+    name:          { type: String, required: true, trim: true, maxlength: 80 },
+    description:   { type: String, trim: true, maxlength: 300 },
+    memberIds:     { type: [String], default: [] },
+    createdBy:     { type: String, required: true },
+    createdByName: { type: String, required: true, trim: true },
+    isDeleted:     { type: Boolean, default: false },
+  },
+  { timestamps: true, versionKey: false }
+);
+chatGroupSchema.index({ schoolId: 1, memberIds: 1, isDeleted: 1 });
+
+export const ChatGroup = mongoose.model<IChatGroup>('ChatGroup', chatGroupSchema);

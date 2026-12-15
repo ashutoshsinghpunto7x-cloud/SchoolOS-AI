@@ -1,4 +1,5 @@
 import { NotificationType } from '../notification-types';
+import { WHATSAPP_TEMPLATE_CATALOG } from './whatsapp-template-catalog';
 
 export interface MetaTemplateConfig {
   /** Exact template name as registered in Meta Business Manager. */
@@ -24,21 +25,16 @@ export interface MetaTemplateConfig {
  *  communication-core.ts overrides it per-school from
  *  communicationSettings.feeReceiptWhatsappTemplate (see school-settings). */
 export const META_TEMPLATE_MAP: Partial<Record<NotificationType, MetaTemplateConfig>> = {
-  ATTENDANCE_ABSENT: {
-    templateName: 'student_absent_alert',
-    languageCode: 'en',
-    paramKeys: ['student_name', 'class_section', 'date'],
-  },
-  FEE_PAYMENT_RECEIPT: {
-    templateName: 'fee_payment_receipt',
-    languageCode: 'en',
-    // Matches the Meta-approved body exactly: {{1}} student_name, {{2}} amount,
-    // {{3}} receipt_number, {{4}} payment_date. The school name ("FNIC Inter
-    // College") is hardcoded text in the approved template, not a variable —
-    // do not add school_name here or Meta rejects the send with error 132000.
-    paramKeys: ['student_name', 'amount', 'receipt_number', 'payment_date'],
-    hasDocumentHeader: true,
-  },
+  // Every Meta-approved template in the catalog (live: true). Not-yet-approved
+  // ones stay out, so their notification type keeps sending as plain text.
+  ...Object.fromEntries(
+    WHATSAPP_TEMPLATE_CATALOG.filter((t) => t.live).map((t) => [t.notificationType, {
+      templateName: t.name,
+      languageCode: t.language,
+      paramKeys: t.paramKeys,
+      ...(t.hasDocumentHeader ? { hasDocumentHeader: true } : {}),
+    } satisfies MetaTemplateConfig]),
+  ),
   // Placeholder only — the Mock Test Engine's WhatsApp delivery is a log-only
   // stub for now (see ../mock-test-whatsapp.stub.ts) and never reads this
   // entry. Registered here ahead of time so wiring the real send later is a

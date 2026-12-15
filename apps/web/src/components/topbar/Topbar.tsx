@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Menu, ArrowLeft, ChevronRight, ChevronDown, Clock, Settings, ShieldCheck, LogOut, Headphones } from 'lucide-react';
+import { Menu, ArrowLeft, ChevronRight, ChevronDown, Clock, Settings, ShieldCheck, LogOut, Headphones, MessageSquarePlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
@@ -15,6 +15,7 @@ import { SiriMiniOrb } from '@/features/companion/CompanionBuddy';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import { getHomePathForRole } from '@/features/auth/utils/roleHome';
 import { goBackOrFallback } from '@/lib/navigation';
+import { openFeedback } from '@/features/feedback/openFeedback';
 import fnicLogo from '@/assets/illustrations/fnic-logo.jpg';
 
 const WORKSPACE_LABELS: Record<string, string> = {
@@ -264,6 +265,14 @@ function ProfileMenu({ displayName, roleLabel, showSettings, onClose }: { displa
           </button>
         </>
       )}
+      <button
+        type="button"
+        onClick={() => { onClose(); openFeedback(); }}
+        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors text-left"
+      >
+        <MessageSquarePlus className="w-4 h-4 text-gray-400" />
+        Feedback
+      </button>
       <button
         type="button"
         onClick={() => { onClose(); window.location.href = `tel:${SUPPORT_PHONE}`; }}

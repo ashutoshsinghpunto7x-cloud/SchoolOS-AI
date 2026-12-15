@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import { Loader2, Mic, MessageSquarePlus, Send, Square, X } from 'lucide-react';
+import { Loader2, Mic, Send, Square, X } from 'lucide-react';
+import { OPEN_FEEDBACK_EVENT } from './openFeedback';
 import { toast } from 'sonner';
 import { apiClient } from '@/services/api';
 import { cn } from '@/lib/utils';
@@ -15,8 +16,10 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
   { key: 'other', label: 'Other' },
 ];
 
-/** Floating "Feedback" button available on every school dashboard. The user
- *  types or speaks; it lands in the Ops Centre Feedback screen. */
+/** "Send feedback" dialog, mounted once in AppLayout. There is no on-screen
+ *  button: it opens from the Feedback item in each role's header profile menu
+ *  (via openFeedback()). The user types or speaks; it lands in the Ops Centre
+ *  Feedback screen. */
 export function FeedbackWidget() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -43,8 +46,8 @@ export function FeedbackWidget() {
 
   useEffect(() => {
     const openIt = () => { setTab('new'); setOpen(true); };
-    window.addEventListener('schoolos:open-feedback', openIt);
-    return () => window.removeEventListener('schoolos:open-feedback', openIt);
+    window.addEventListener(OPEN_FEEDBACK_EVENT, openIt);
+    return () => window.removeEventListener(OPEN_FEEDBACK_EVENT, openIt);
   }, []);
 
   const close = () => {
@@ -70,22 +73,9 @@ export function FeedbackWidget() {
     }
   };
 
-  // The floating button would sit on top of the message box on the chat screen.
-  const hideButton = pathname === '/chat' || pathname === '/teacher/chat';
+  if (!open) return null;
 
   return (
-    <>
-      {!hideButton && <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Send feedback"
-        className="fixed left-3 bottom-[76px] md:bottom-4 z-30 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-xs font-semibold text-[#1B2A4E] shadow-[0_6px_20px_rgba(27,42,78,0.22)] ring-1 ring-[#1B2A4E]/15 active:scale-95"
-      >
-        <MessageSquarePlus className="h-4 w-4" />
-        <span className="hidden sm:inline">Feedback</span>
-      </button>}
-
-      {open && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={close}>
           <div
             role="dialog"
@@ -192,7 +182,5 @@ export function FeedbackWidget() {
             </>)}
           </div>
         </div>
-      )}
-    </>
   );
 }

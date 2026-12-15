@@ -7,6 +7,10 @@ export interface ChatRoom {
   title: string;
   peerUserId?: string;
   peerRole?: string;
+  description?: string;
+  memberCount?: number;
+  /** Principal-created group (server-side, members only). */
+  custom?: boolean;
   unreadCount: number;
   lastMessage?: { body: string; senderName: string; senderUserId: string; createdAt: string };
 }
@@ -53,6 +57,24 @@ async function unwrap<T>(p: Promise<{ data: ApiResponse<T> }>, fallback: T): Pro
   }
 }
 
+export interface ChatMember {
+  userId: string;
+  name: string;
+  role: string;
+  isAdmin: boolean;
+  isYou: boolean;
+}
+export interface ChatMembersInfo {
+  roomKey: string;
+  name: string;
+  description?: string;
+  createdByName?: string;
+  createdAt?: string;
+  memberCount: number;
+  members: ChatMember[];
+  canManage: boolean;
+}
+
 const roomUrl = (roomKey: string) => `/staff-chat/rooms/${encodeURIComponent(roomKey)}/messages`;
 
 export const staffChatApi = {
@@ -83,6 +105,14 @@ export const staffChatApi = {
   },
   send: (roomKey: string, body: string) =>
     unwrap(apiClient.post<ApiResponse<ChatMessageItem>>(roomUrl(roomKey), { body }), null as unknown as ChatMessageItem),
+  members: (roomKey: string) =>
+    unwrap(apiClient.get<ApiResponse<ChatMembersInfo>>(`/staff-chat/rooms/${encodeURIComponent(roomKey)}/members`), null as unknown as ChatMembersInfo),
+  createGroup: (payload: { name: string; description: string; memberIds: string[] }) =>
+    unwrap(apiClient.post<ApiResponse<{ roomKey: string; name: string }>>('/staff-chat/groups', payload), null as unknown as { roomKey: string; name: string }),
+  updateGroup: (roomKey: string, payload: { name?: string; description?: string; memberIds?: string[] }) =>
+    unwrap(apiClient.patch<ApiResponse<{ roomKey: string }>>(`/staff-chat/rooms/${encodeURIComponent(roomKey)}/group`, payload), null as unknown as { roomKey: string }),
+  deleteGroup: (roomKey: string) =>
+    unwrap(apiClient.delete<ApiResponse<{ roomKey: string }>>(`/staff-chat/rooms/${encodeURIComponent(roomKey)}/group`), null as unknown as { roomKey: string }),
   acknowledge: (messageId: string) =>
     unwrap(
       apiClient.post<ApiResponse<{ messageId: string; acknowledgedBy: ChatAck[] }>>(

@@ -1,5 +1,5 @@
 import { apiClient, extractErrorMessage } from '@/services/api';
-import type { ApiResponse, SchoolSettings, AttendanceRules, PayrollConfig, BehaviorWindow, AttendanceEditPolicy, UpdateAcademicYearPayload } from '@schoolos/types';
+import type { ApiResponse, SchoolSettings, SchoolGeofence, StaffShift, AttendanceRules, PayrollConfig, BehaviorWindow, AttendanceEditPolicy, UpdateAcademicYearPayload } from '@schoolos/types';
 
 export const schoolSettingsApi = {
   async getSettings(): Promise<SchoolSettings> {
@@ -36,6 +36,24 @@ export const schoolSettingsApi = {
   async updateAttendanceRules(payload: AttendanceRules): Promise<SchoolSettings> {
     try {
       const res = await apiClient.patch<ApiResponse<SchoolSettings>>('/school-settings/attendance-rules', payload);
+      return res.data.data!;
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
+    }
+  },
+
+  async updateGeofence(payload: SchoolGeofence): Promise<SchoolSettings> {
+    try {
+      const res = await apiClient.patch<ApiResponse<SchoolSettings>>('/school-settings/geofence', payload);
+      return res.data.data!;
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
+    }
+  },
+
+  async updateStaffShifts(shifts: StaffShift[]): Promise<SchoolSettings> {
+    try {
+      const res = await apiClient.patch<ApiResponse<SchoolSettings>>('/school-settings/staff-shifts', { shifts });
       return res.data.data!;
     } catch (err) {
       throw new Error(extractErrorMessage(err));

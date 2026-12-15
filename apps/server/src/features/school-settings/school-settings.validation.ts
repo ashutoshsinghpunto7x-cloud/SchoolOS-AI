@@ -11,6 +11,43 @@ export const updateAttendanceRulesSchema = z.object({
   schoolEndTime: hhmm,
 });
 
+export const updateGeofenceSchema = z
+  .object({
+    enabled:      z.boolean(),
+    latitude:     z.coerce.number().min(-90).max(90).optional(),
+    longitude:    z.coerce.number().min(-180).max(180).optional(),
+    radiusMeters: z.coerce.number().int().min(25, 'Radius must be at least 25 m').max(2000, 'Radius must be at most 2000 m'),
+    label:        z.string().trim().max(200).optional(),
+    approximate:  z.boolean().optional(),
+  })
+  .refine((v) => !v.enabled || (v.latitude !== undefined && v.longitude !== undefined), {
+    message: "Set the school's latitude and longitude before turning on auto check-in",
+    path: ['latitude'],
+  })
+  .refine((v) => !v.enabled || !v.approximate, {
+    message: 'Confirm the exact FNIC location first: stand at the school gate and tap "Use my current location"',
+    path: ['latitude'],
+  });
+
+const staffShiftSchema = z
+  .object({
+    key:          z.string().trim().min(1).max(40).regex(/^[a-z0-9_-]+$/, 'Shift key may use a-z, 0-9, _ and - only'),
+    name:         z.string().trim().min(1, 'Shift name is required').max(60),
+    startTime:    hhmm,
+    lateAfter:    hhmm,
+    halfDayAfter: hhmm,
+    endTime:      hhmm,
+  })
+  .refine((s) => s.startTime <= s.lateAfter && s.lateAfter <= s.halfDayAfter && s.halfDayAfter < s.endTime, {
+    message: 'Times must be in order: start ≤ late after ≤ half-day after < end',
+    path: ['endTime'],
+  });
+
+export const updateStaffShiftsSchema = z.object({
+  shifts: z.array(staffShiftSchema).min(1, 'Keep at least one shift').max(12)
+    .refine((arr) => new Set(arr.map((s) => s.key)).size === arr.length, { message: 'Each shift needs a unique key' }),
+});
+
 export const updatePayrollConfigSchema = z.object({
   workingDaysPerMonth: z.coerce.number().int().min(1).max(31),
 });
@@ -80,6 +117,7 @@ export const updateSchoolNameSchema = z.object({
 });
 
 export type UpdateAcademicYearInput = z.infer<typeof updateAcademicYearSchema>;
+export type UpdateGeofenceInput = z.infer<typeof updateGeofenceSchema>;
 export type UpdatePayrollConfigInput   = z.infer<typeof updatePayrollConfigSchema>;
 export type UpdateBehaviorWindowInput  = z.infer<typeof updateBehaviorWindowSchema>;
 export type UpdateAttendanceEditPolicyInput = z.infer<typeof updateAttendanceEditPolicySchema>;

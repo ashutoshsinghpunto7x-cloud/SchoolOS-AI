@@ -58,6 +58,9 @@ export interface IEmployee extends Document {
   userId?: string;
   // QR / attendance
   qr?: IEmployeeQr;
+  /** Explicit working-hours shift (SchoolSettings.staffShifts[].key). Unset =
+   *  default by role/designation — see staff-presence.ts resolveShift. */
+  shiftKey?: string;
   // Lifecycle
   status: EmployeeStatus;
   // Soft delete
@@ -111,6 +114,7 @@ const employeeSchema = new Schema<IEmployee>(
     teacherId:      { type: String },
     userId:         { type: String },
     qr:             { type: employeeQrSchema },
+    shiftKey:       { type: String, trim: true },
     status:         { type: String, enum: ['active', 'inactive'], default: 'active' },
     isDeleted:      { type: Boolean, default: false },
     deletedAt:      { type: Date },

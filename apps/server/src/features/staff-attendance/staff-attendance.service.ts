@@ -1,11 +1,11 @@
 import { staffAttendanceRepository } from './staff-attendance.repository';
-import { scanQrSchema, employeeHistoryQuerySchema, manualMarkSchema } from './staff-attendance.validation';
-import { IStaffAttendanceRecord, StaffAttendanceStatus } from './staff-attendance.model';
+import { scanQrSchema, employeeHistoryQuerySchema, manualMarkSchema, geoCheckInSchema, assignShiftSchema } from './staff-attendance.validation';
+import { distanceMeters, presenceGroup, presenceState, resolveShift, MAX_GEO_ACCURACY_METERS, PresenceGroup, PresenceState, ShiftLike } from './staff-presence';
+import { IStaffAttendanceRecord, IStaffAttendancePunchLocation, StaffAttendanceStatus } from './staff-attendance.model';
 import { employeeService } from '../employees/employee.service';
 import { employeeRepository } from '../employees/employee.repository';
 import { IEmployee } from '../employees/employee.model';
 import { schoolSettingsService } from '../school-settings/school-settings.service';
-import { IAttendanceRules } from '../school-settings/school-settings.model';
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
@@ -25,19 +25,66 @@ export interface ScanResult {
   employee: EmployeeSummary;
 }
 
+export interface GeoCheckInResult {
+  /** True when the reported position is inside the school geofence. */
+  inside: boolean;
+  distanceMeters: number;
+  radiusMeters: number;
+  /** Set only when inside: 'check_in' the first time, 'already_marked' after. */
+  action?: ScanAction;
+  record?: IStaffAttendanceRecord;
+}
+
+export interface StaffPresenceEntry {
+  employeeId: string;
+  fullName: string;
+  designation: string;
+  role: string;
+  group: PresenceGroup;
+  photoUrl?: string;
+  state: PresenceState;
+  shiftKey: string;
+  shiftName: string;
+  shiftStart: string;
+  shiftEnd: string;
+  /** True when the principal set this shift by hand (vs. the role default). */
+  shiftAssigned: boolean;
+  status?: StaffAttendanceStatus;
+  checkInTime?: Date;
+  /** How they were checked in: 'geofence', 'self', 'manual', 'web' (QR)… */
+  via?: string;
+}
+
+export interface StaffPresenceBoard {
+  date: string;
+  now: string;
+  startTime: string;
+  schoolEndTime: string;
+  geofenceEnabled: boolean;
+  counts: Record<PresenceState, number>;
+  shifts: ShiftLike[];
+  staff: StaffPresenceEntry[];
+}
+
 function timeOfDayString(date: Date): string {
   // IST time-of-day HH:mm, matching the IST-based date convention used for `date`.
   return date.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
-// rules.startTime marks the official shift start — check-ins up to
-// rules.lateAfter still count as on-time so a minor clock/network lag isn't
-// punished. rules.lateAfter and rules.halfDayAfter are the actual status cutoffs.
-function statusForCheckIn(time: Date, rules: IAttendanceRules): StaffAttendanceStatus {
+// shift.startTime marks the official start — check-ins up to shift.lateAfter
+// still count as on-time so a minor clock/network lag isn't punished.
+// shift.lateAfter and shift.halfDayAfter are the actual status cutoffs. Each
+// employee follows their own shift (teachers, sports, guards, helpers…).
+export function statusForCheckIn(time: Date, shift: Pick<ShiftLike, 'startTime' | 'lateAfter' | 'halfDayAfter'>): StaffAttendanceStatus {
   const t = timeOfDayString(time);
-  if (t <= rules.startTime || t <= rules.lateAfter) return 'present';
-  if (t <= rules.halfDayAfter) return 'late';
+  if (t <= shift.startTime || t <= shift.lateAfter) return 'present';
+  if (t <= shift.halfDayAfter) return 'late';
   return 'half_day';
+}
+
+async function shiftFor(employee: { role: string; designation?: string; shiftKey?: string }, schoolId: string): Promise<ShiftLike> {
+  const { staffShifts, attendanceRules } = await schoolSettingsService.getSettings(schoolId);
+  return resolveShift(employee, staffShifts, attendanceRules);
 }
 
 function toSummary(employee: IEmployee): EmployeeSummary {
@@ -77,7 +124,130 @@ export const staffAttendanceService = {
     );
   },
 
-  async punch(employee: IEmployee, ctx: AuthContext, device: string): Promise<ScanResult> {
+  /**
+   * Automatic check-in from the staff member's own device location. The
+   * client only calls this once it believes it is inside the geofence, but
+   * the distance is re-checked here against the school's saved location so a
+   * stale or edited client can't check someone in from home. Only ever
+   * checks IN — leaving the campus never auto-checks out.
+   */
+  async geoCheckIn(rawInput: unknown, ctx: AuthContext): Promise<GeoCheckInResult> {
+    const { latitude, longitude, accuracy } = geoCheckInSchema.parse(rawInput);
+    const { geofence, staffShifts, attendanceRules } = await schoolSettingsService.getSettings(ctx.schoolId);
+
+    if (!geofence?.enabled || geofence.latitude === undefined || geofence.longitude === undefined) {
+      throw new ValidationError('Automatic check-in is not set up for this school');
+    }
+    if (accuracy > MAX_GEO_ACCURACY_METERS) {
+      throw new ValidationError(`Location is too imprecise (±${Math.round(accuracy)} m). Move to an open area and try again.`);
+    }
+
+    const employee = await this.ownEmployee(ctx);
+    const shift = resolveShift(employee, staffShifts, attendanceRules);
+    if (timeOfDayString(new Date()) >= shift.endTime) {
+      throw new ValidationError(`Your working hours (${shift.name}) are over for today`);
+    }
+
+    const distance = Math.round(distanceMeters(latitude, longitude, geofence.latitude, geofence.longitude));
+    const base = { distanceMeters: distance, radiusMeters: geofence.radiusMeters };
+    if (distance > geofence.radiusMeters) return { inside: false, ...base };
+
+    const existing = await staffAttendanceRepository.findForEmployeeOnDate(
+      ctx.schoolId, employee.employeeId, staffAttendanceRepository.todayString(),
+    );
+    if (existing?.checkIn || existing?.status === 'absent') {
+      // Already in (or the principal marked them absent) — never overwrite.
+      return { inside: true, ...base, action: 'already_marked', record: existing };
+    }
+
+    const location: IStaffAttendancePunchLocation = {
+      latitude, longitude, accuracyMeters: Math.round(accuracy), distanceMeters: distance,
+    };
+    const result = await this.punch(employee, ctx, 'geofence', location);
+    return { inside: true, ...base, action: result.action, record: result.record };
+  },
+
+  /** Live board for the principal: every active employee as a green / yellow / red dot. */
+  async presenceBoard(ctx: AuthContext): Promise<StaffPresenceBoard> {
+    const date = staffAttendanceRepository.todayString();
+    const { Employee } = await import('../employees/employee.model');
+    const [settings, employees, records] = await Promise.all([
+      schoolSettingsService.getSettings(ctx.schoolId),
+      Employee.find({ schoolId: ctx.schoolId, isDeleted: false, status: 'active' })
+        .select('employeeId fullName role designation photoUrl shiftKey')
+        .sort({ fullName: 1 })
+        .lean<{ employeeId: string; fullName: string; role: string; designation: string; photoUrl?: string; shiftKey?: string }[]>(),
+      staffAttendanceRepository.listByDate(ctx.schoolId, date),
+    ]);
+
+    const { startTime, schoolEndTime } = settings.attendanceRules;
+    const shifts = settings.staffShifts ?? [];
+    const now = timeOfDayString(new Date());
+    const byEmp = new Map(records.map((r) => [r.employeeId, r]));
+    const counts: Record<PresenceState, number> = { arrived: 0, expected: 0, absent: 0 };
+
+    const staff = employees.map((emp): StaffPresenceEntry => {
+      const record = byEmp.get(emp.employeeId);
+      const shift = resolveShift(emp, shifts, settings.attendanceRules);
+      // Yellow until *their* shift starts — a sports coach due at 13:30 isn't red at 9 am.
+      const state = presenceState(record, now, shift.startTime);
+      counts[state]++;
+      return {
+        employeeId: emp.employeeId,
+        fullName: emp.fullName,
+        designation: emp.designation,
+        role: emp.role,
+        group: presenceGroup(emp.role, emp.designation),
+        photoUrl: emp.photoUrl,
+        state,
+        shiftKey: shift.key,
+        shiftName: shift.name,
+        shiftStart: shift.startTime,
+        shiftEnd: shift.endTime,
+        shiftAssigned: Boolean(emp.shiftKey && shifts.some((s) => s.key === emp.shiftKey)),
+        status: record?.status,
+        checkInTime: record?.checkIn?.time,
+        via: record?.checkIn?.device,
+      };
+    });
+
+    return {
+      date, now, startTime, schoolEndTime,
+      geofenceEnabled: Boolean(settings.geofence?.enabled),
+      counts,
+      shifts: shifts.map((s) => ({ key: s.key, name: s.name, startTime: s.startTime, lateAfter: s.lateAfter, halfDayAfter: s.halfDayAfter, endTime: s.endTime })),
+      staff,
+    };
+  },
+
+  /** Principal/admin sets which working-hours shift an employee follows (null = role default). */
+  async assignShift(employeeId: string, rawInput: unknown, ctx: AuthContext) {
+    const { shiftKey } = assignShiftSchema.parse(rawInput);
+    const employee = await employeeRepository.findByEmployeeId(employeeId, ctx.schoolId);
+    if (!employee) throw new NotFoundError('Employee');
+
+    if (shiftKey) {
+      const { staffShifts } = await schoolSettingsService.getSettings(ctx.schoolId);
+      if (!staffShifts?.some((s) => s.key === shiftKey)) throw new ValidationError('Unknown shift');
+    }
+    employee.shiftKey = shiftKey ?? undefined;
+    await employee.save();
+
+    auditService.log({
+      userId: ctx.userId, userDisplayName: ctx.displayName,
+      action: 'staff_attendance.shift_assigned', resource: 'staff_attendance',
+      resourceId: employee.employeeId, details: { employeeId, shiftKey: shiftKey ?? 'default' },
+      ip: ctx.ip, schoolId: ctx.schoolId,
+    });
+    return { employeeId, shiftKey: employee.shiftKey ?? null };
+  },
+
+  async punch(
+    employee: IEmployee,
+    ctx: AuthContext,
+    device: string,
+    location?: IStaffAttendancePunchLocation,
+  ): Promise<ScanResult> {
     const date = staffAttendanceRepository.todayString();
     let record = await staffAttendanceRepository.findForEmployeeOnDate(ctx.schoolId, employee.employeeId, date);
 
@@ -93,16 +263,16 @@ export const staffAttendanceService = {
     const now = new Date();
 
     if (!record.checkIn) {
-      const { attendanceRules } = await schoolSettingsService.getSettings(ctx.schoolId);
-      record.checkIn = { time: now, recordedBy: ctx.userId, device };
-      record.status = statusForCheckIn(now, attendanceRules);
+      const shift = await shiftFor(employee, ctx.schoolId);
+      record.checkIn = { time: now, recordedBy: ctx.userId, device, ...(location ? { location } : {}) };
+      record.status = statusForCheckIn(now, shift);
       await record.save();
 
       auditService.log({
         userId: ctx.userId, userDisplayName: ctx.displayName,
         action: 'staff_attendance.checked_in', resource: 'staff_attendance',
         resourceId: record._id.toString(),
-        details: { employeeId: employee.employeeId, status: record.status },
+        details: { employeeId: employee.employeeId, status: record.status, via: device },
         ip: ctx.ip, schoolId: ctx.schoolId,
       });
 

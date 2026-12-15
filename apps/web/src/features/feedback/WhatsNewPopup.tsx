@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import { MessageSquarePlus, Mic, BellRing, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { apiClient } from '@/services/api';
+import { openFeedback as openFeedbackDialog } from './openFeedback';
 
 /** Bump this id for each release you want announced — everyone sees it once. */
 const RELEASE_ID = '2026-11-feedback';
-export const OPEN_FEEDBACK_EVENT = 'schoolos:open-feedback';
+export { OPEN_FEEDBACK_EVENT } from './openFeedback';
 
 const SLIDES = [
   {
     icon: MessageSquarePlus,
     title: 'Tell us anything, from any screen',
-    body: 'The new Feedback button is on every dashboard. Facing a problem or have an idea? Send it in a few taps.',
+    body: 'Tap your profile picture at the top and choose Feedback. Facing a problem or have an idea? Send it in a few taps.',
   },
   {
     icon: Mic,
@@ -65,7 +66,7 @@ export function WhatsNewPopup() {
   const done = (openFeedback = false) => {
     try { localStorage.setItem(key, '1'); } catch { /* ignore */ }
     setOpen(false);
-    if (openFeedback) window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT));
+    if (openFeedback) openFeedbackDialog();
   };
   const slide = SLIDES[i];
   const Icon = slide.icon;

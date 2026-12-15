@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { schoolSettingsApi } from '../api/school-settings.api';
-import type { AttendanceRules, PayrollConfig, BehaviorWindow, AttendanceEditPolicy, UpdateAcademicYearPayload } from '@schoolos/types';
+import type { AttendanceRules, SchoolGeofence, StaffShift, PayrollConfig, BehaviorWindow, AttendanceEditPolicy, UpdateAcademicYearPayload } from '@schoolos/types';
 
 export const schoolSettingsKeys = {
   all: ['school-settings'] as const,
@@ -34,6 +34,25 @@ export const useUpdateAttendanceRules = () => {
   return useMutation({
     mutationFn: (payload: AttendanceRules) => schoolSettingsApi.updateAttendanceRules(payload),
     onSuccess: (data) => qc.setQueryData(schoolSettingsKeys.all, data),
+  });
+};
+
+export const useUpdateGeofence = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SchoolGeofence) => schoolSettingsApi.updateGeofence(payload),
+    onSuccess: (data) => qc.setQueryData(schoolSettingsKeys.all, data),
+  });
+};
+
+export const useUpdateStaffShifts = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (shifts: StaffShift[]) => schoolSettingsApi.updateStaffShifts(shifts),
+    onSuccess: (data) => {
+      qc.setQueryData(schoolSettingsKeys.all, data);
+      void qc.invalidateQueries({ queryKey: ['staff-attendance'] });
+    },
   });
 };
 

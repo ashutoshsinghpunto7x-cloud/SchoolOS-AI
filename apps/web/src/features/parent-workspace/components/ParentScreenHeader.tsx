@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogOut, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, LogOut, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { openFeedback } from '@/features/feedback/openFeedback';
 import { goBackOrFallback } from '@/lib/navigation';
 import type { ChildSummary } from '../types';
 import { ChildSwitcher } from './ChildSwitcher';
@@ -101,6 +102,17 @@ export function ParentScreenHeader({
                 >
                   <MoreHorizontal className="w-4 h-4 text-[#55607A]" />
                   Account &amp; More
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openFeedback();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#1B2A4E] hover:bg-[#FBF8F3] transition-colors text-left cursor-pointer"
+                >
+                  <MessageSquarePlus className="w-4 h-4 text-[#55607A]" />
+                  Feedback
                 </button>
                 <div className="border-t border-[#EFEAE0] mt-1 pt-1">
                   <button

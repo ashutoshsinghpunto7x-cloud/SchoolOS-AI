@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { UserRole } from '@schoolos/types';
-import { ChatMessage, ChatReadState, IChatAttachment } from './staff-chat.model';
+import { ChatMessage, ChatReadState, ChatGroup, IChatAttachment } from './staff-chat.model';
 import { saveImage, readImage, deleteImage } from '../../lib/image-store';
 import { User } from '../users/user.model';
 import { AuthContext } from '../../lib/auth-context';
@@ -18,7 +18,12 @@ const LEGACY_ADMIN_ROLES = ['admin', 'principal', 'incharge', 'academic_coordina
 /** Group posts from these roles notify everyone (announcement-like); others only bump the badge. */
 const BROADCAST_ROLES = ['admin', 'principal', 'incharge'];
 
+/** Only these roles may create staff groups, change their members, or add contacts
+ *  — the principal is the school's chat admin. */
+export const GROUP_ADMIN_ROLES = ['principal', 'incharge', 'admin'];
+
 const GROUP = 'group';
+const GRP_PREFIX = 'grp:';
 const LEGACY_PREFIX = 'direct:';
 const DM_PREFIX = 'dm:';
 
@@ -62,10 +67,35 @@ async function findChatUser(schoolId: string, userId: string) {
     .select('firstName lastName role').lean() as unknown as Promise<ContactLike | null>;
 }
 
-/** Throws unless the caller may read/write this room. Returns the DM peer id, if any. */
-function assertAccess(roomKey: string, ctx: AuthContext): { peerId?: string } {
+export const createGroupSchema = z.object({
+  name: z.string({ required_error: 'Group name is required' }).trim().min(2, 'Group name is required').max(80),
+  description: z.string().trim().max(300).optional().default(''),
+  memberIds: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).min(1, 'Add at least one member').max(500),
+});
+export const updateGroupSchema = createGroupSchema.partial();
+
+const groupIdOf = (roomKey: string) => {
+  const id = roomKey.slice(GRP_PREFIX.length);
+  return /^[a-f0-9]{24}$/i.test(id) ? id : null;
+};
+
+async function loadGroup(roomKey: string, ctx: AuthContext) {
+  const id = groupIdOf(roomKey);
+  if (!id) throw new ValidationError('Unknown chat room');
+  const group = await ChatGroup.findOne({ _id: id, schoolId: ctx.schoolId, isDeleted: false });
+  if (!group) throw new NotFoundError('Group');
+  return group;
+}
+
+/** Throws unless the caller may read/write this room. Returns the DM peer id / group, if any. */
+async function assertAccess(roomKey: string, ctx: AuthContext): Promise<{ peerId?: string; memberIds?: string[] }> {
   if (!isChatRole(ctx.role)) throw new ForbiddenError('You do not have access to chat');
   if (roomKey === GROUP) return {};
+  if (roomKey.startsWith(GRP_PREFIX)) {
+    const group = await loadGroup(roomKey, ctx);
+    if (!group.memberIds.includes(ctx.userId)) throw new ForbiddenError('You are not a member of this group');
+    return { memberIds: group.memberIds };
+  }
   const dm = parseDm(roomKey);
   if (dm) {
     if (!dm.includes(ctx.userId)) throw new ForbiddenError('You do not have access to this chat');
@@ -108,6 +138,10 @@ interface RoomSummary {
   roomKey: string;
   type: RoomType;
   title: string;
+  description?: string;
+  memberCount?: number;
+  /** True for principal-created groups (vs. the built-in All Staff group). */
+  custom?: boolean;
   peerUserId?: string;
   peerRole?: string;
   unreadCount: number;
@@ -123,8 +157,16 @@ async function conversations(ctx: AuthContext): Promise<RoomSummary[]> {
     ? { roomKey: { $regex: `^${LEGACY_PREFIX}` } }
     : ctx.role === 'teacher' ? { roomKey: `${LEGACY_PREFIX}${ctx.userId}` } : null;
 
+  const myGroups = await ChatGroup.find({ schoolId: ctx.schoolId, isDeleted: false, memberIds: ctx.userId })
+    .select('name description memberIds').lean() as unknown as { _id: unknown; name: string; description?: string; memberIds: string[] }[];
+  const groupKeys = myGroups.map((g) => `${GRP_PREFIX}${String(g._id)}`);
+
   const lasts = await ChatMessage.aggregate<{ _id: string; last: MessageLike }>([
-    { $match: { schoolId: ctx.schoolId, $or: [{ roomKey: GROUP }, { participantIds: ctx.userId }, ...(legacyMatch ? [legacyMatch] : [])] } },
+    { $match: { schoolId: ctx.schoolId, $or: [
+      { roomKey: GROUP }, { participantIds: ctx.userId },
+      ...(groupKeys.length ? [{ roomKey: { $in: groupKeys } }] : []),
+      ...(legacyMatch ? [legacyMatch] : []),
+    ] } },
     { $sort: { createdAt: -1 } },
     { $group: { _id: '$roomKey', last: { $first: '$$ROOT' } } },
   ]);
@@ -143,8 +185,14 @@ async function conversations(ctx: AuthContext): Promise<RoomSummary[]> {
   const personById = new Map(people.map((p) => [String(p._id), p]));
 
   const rooms: RoomSummary[] = [{ roomKey: GROUP, type: 'group', title: 'All Staff', unreadCount: 0 }];
+  for (const g of myGroups) {
+    rooms.push({
+      roomKey: `${GRP_PREFIX}${String(g._id)}`, type: 'group', title: g.name, description: g.description || undefined,
+      memberCount: g.memberIds.length, custom: true, unreadCount: 0,
+    });
+  }
   for (const l of lasts) {
-    if (l._id === GROUP) continue;
+    if (l._id === GROUP || l._id.startsWith(GRP_PREFIX)) continue;
     const dm = parseDm(l._id);
     if (dm) {
       const peerId = dm[0] === ctx.userId ? dm[1] : dm[0];
@@ -188,7 +236,7 @@ async function conversations(ctx: AuthContext): Promise<RoomSummary[]> {
   return rooms;
 }
 
-async function deliver(roomKey: string, peerId: string | undefined, body: string, attachment: IChatAttachment | undefined, ctx: AuthContext) {
+async function deliver(roomKey: string, peerId: string | undefined, body: string, attachment: IChatAttachment | undefined, ctx: AuthContext, memberIds?: string[]) {
   if (peerId && !(await findChatUser(ctx.schoolId, peerId))) {
     throw new ValidationError('This staff member is no longer available to chat');
   }
@@ -217,6 +265,14 @@ async function deliver(roomKey: string, peerId: string | undefined, body: string
           recipientUserId: roomKey.slice(LEGACY_PREFIX.length), type: 'message',
           title: `New chat from ${ctx.displayName}`, body: preview, payload,
         }, ctx);
+      }
+    } else if (memberIds) {
+      // Principal-made group: notify its members when leadership posts.
+      if (BROADCAST_ROLES.includes(ctx.role)) {
+        const group = await ChatGroup.findOne({ _id: groupIdOf(roomKey), schoolId: ctx.schoolId }).select('name').lean() as unknown as { name?: string } | null;
+        await Promise.all(memberIds.filter((id) => id !== ctx.userId).map((id) => notificationService.sendToUser({
+          recipientUserId: id, type: 'message', title: `${group?.name ?? 'Group'}: ${ctx.displayName}`, body: preview, payload,
+        }, ctx)));
       }
     } else if (BROADCAST_ROLES.includes(ctx.role)) {
       const staff = await User.find({ schoolId: ctx.schoolId, role: { $in: CHAT_ROLES }, status: 'active', _id: { $ne: ctx.userId } })
@@ -250,7 +306,7 @@ export const staffChatService = {
   },
 
   async listMessages(roomKey: string, query: { before?: string }, ctx: AuthContext) {
-    const { peerId } = assertAccess(roomKey, ctx);
+    const { peerId } = await assertAccess(roomKey, ctx);
     const before = query.before ? new Date(query.before) : undefined;
     const docs = await ChatMessage.find({
       schoolId: ctx.schoolId, roomKey,
@@ -267,14 +323,14 @@ export const staffChatService = {
   },
 
   async sendMessage(roomKey: string, rawInput: unknown, ctx: AuthContext) {
-    const access = assertAccess(roomKey, ctx);
+    const access = await assertAccess(roomKey, ctx);
     const { body } = sendChatSchema.parse(rawInput);
-    return deliver(roomKey, access.peerId, body, undefined, ctx);
+    return deliver(roomKey, access.peerId, body, undefined, ctx, access.memberIds);
   },
 
   /** Photo / video / audio / document, with an optional caption in `body`. */
   async sendMedia(roomKey: string, rawInput: unknown, file: Express.Multer.File | undefined, ctx: AuthContext) {
-    const access = assertAccess(roomKey, ctx);
+    const access = await assertAccess(roomKey, ctx);
     if (!file) throw new ValidationError('No file attached. Send it in a "file" form field.');
     if (file.size > CHAT_MEDIA_MAX_BYTES) throw new ValidationError('File is too large (max 25 MB)');
     const { body } = captionSchema.parse(rawInput ?? {});
@@ -283,7 +339,7 @@ export const staffChatService = {
     // multer decodes multipart filenames as latin1; re-read them as UTF-8 so Hindi etc. names survive.
     const name = (Buffer.from(file.originalname || 'file', 'latin1').toString('utf8') || 'file').slice(0, 255);
     try {
-      return await deliver(roomKey, access.peerId, body, { fileId, name, mimeType, size: file.size, kind: kindOf(mimeType) }, ctx);
+      return await deliver(roomKey, access.peerId, body, { fileId, name, mimeType, size: file.size, kind: kindOf(mimeType) }, ctx, access.memberIds);
     } catch (err) {
       await deleteImage(fileId, CHAT_MEDIA_BUCKET);
       throw err;
@@ -292,7 +348,7 @@ export const staffChatService = {
 
   /** Streams an attachment — only to people who can read the chat it was sent in. */
   async getMedia(roomKey: string, fileId: string, ctx: AuthContext) {
-    assertAccess(roomKey, ctx);
+    await assertAccess(roomKey, ctx);
     const msg = await ChatMessage.findOne({ schoolId: ctx.schoolId, roomKey, 'attachment.fileId': fileId })
       .select('attachment').lean() as unknown as { attachment?: IChatAttachment } | null;
     if (!msg?.attachment) throw new NotFoundError('Attachment');
@@ -301,12 +357,84 @@ export const staffChatService = {
     return { ...file, name: msg.attachment.name };
   },
 
+  /** WhatsApp-style "Group info": who is in this chat. */
+  async listMembers(roomKey: string, ctx: AuthContext) {
+    const access = await assertAccess(roomKey, ctx);
+    let ids: string[] | null = null; // null = everyone (All Staff)
+    let createdBy: string | undefined;
+    let meta: { name: string; description?: string; createdByName?: string; createdAt?: string } = { name: 'All Staff' };
+
+    if (roomKey.startsWith(GRP_PREFIX)) {
+      const group = await loadGroup(roomKey, ctx);
+      ids = group.memberIds;
+      createdBy = group.createdBy;
+      meta = { name: group.name, description: group.description || undefined, createdByName: group.createdByName, createdAt: group.createdAt.toISOString() };
+    } else if (roomKey !== GROUP) {
+      ids = [ctx.userId, ...(access.peerId ? [access.peerId] : [])];
+      meta = { name: 'Chat' };
+    }
+
+    const validIds = ids?.filter((id) => /^[a-f0-9]{24}$/i.test(id));
+    const people = await User.find({
+      schoolId: ctx.schoolId, role: { $in: CHAT_ROLES }, status: 'active',
+      ...(validIds ? { _id: { $in: validIds } } : {}),
+    }).select('firstName lastName role').sort({ firstName: 1, lastName: 1 }).lean() as unknown as ContactLike[];
+
+    const members = people.map((p) => {
+      const id = String(p._id);
+      return {
+        userId: id, name: fullName(p), role: p.role,
+        isAdmin: createdBy ? id === createdBy : GROUP_ADMIN_ROLES.includes(p.role),
+        isYou: id === ctx.userId,
+      };
+    }).sort((a, b) => Number(b.isAdmin) - Number(a.isAdmin) || Number(b.isYou) - Number(a.isYou));
+
+    return { roomKey, ...meta, memberCount: members.length, members, canManage: roomKey.startsWith(GRP_PREFIX) && GROUP_ADMIN_ROLES.includes(ctx.role) };
+  },
+
+  async createGroup(rawInput: unknown, ctx: AuthContext) {
+    if (!GROUP_ADMIN_ROLES.includes(ctx.role)) throw new ForbiddenError('Only the principal can create groups');
+    const { name, description, memberIds } = createGroupSchema.parse(rawInput);
+    const valid = await User.find({ _id: { $in: memberIds }, schoolId: ctx.schoolId, role: { $in: CHAT_ROLES }, status: 'active' })
+      .select('_id').lean() as unknown as { _id: unknown }[];
+    const members = [...new Set([ctx.userId, ...valid.map((u) => String(u._id))])];
+    if (members.length < 2) throw new ValidationError('Add at least one other staff member');
+    const group = await ChatGroup.create({
+      schoolId: ctx.schoolId, name, description, memberIds: members, createdBy: ctx.userId, createdByName: ctx.displayName,
+    });
+    return { roomKey: `${GRP_PREFIX}${String(group._id)}`, name: group.name, description: group.description, memberCount: members.length };
+  },
+
+  async updateGroup(roomKey: string, rawInput: unknown, ctx: AuthContext) {
+    if (!GROUP_ADMIN_ROLES.includes(ctx.role)) throw new ForbiddenError('Only the principal can change groups');
+    const group = await loadGroup(roomKey, ctx);
+    const input = updateGroupSchema.parse(rawInput);
+    if (input.name !== undefined) group.name = input.name;
+    if (input.description !== undefined) group.description = input.description;
+    if (input.memberIds) {
+      const valid = await User.find({ _id: { $in: input.memberIds }, schoolId: ctx.schoolId, role: { $in: CHAT_ROLES }, status: 'active' })
+        .select('_id').lean() as unknown as { _id: unknown }[];
+      // The creator always stays in their own group.
+      group.memberIds = [...new Set([group.createdBy, ...valid.map((u) => String(u._id))])];
+    }
+    await group.save();
+    return { roomKey, name: group.name, description: group.description, memberCount: group.memberIds.length };
+  },
+
+  async deleteGroup(roomKey: string, ctx: AuthContext) {
+    if (!GROUP_ADMIN_ROLES.includes(ctx.role)) throw new ForbiddenError('Only the principal can delete groups');
+    const group = await loadGroup(roomKey, ctx);
+    group.isDeleted = true;
+    await group.save();
+    return { roomKey, deleted: true };
+  },
+
   /** Records a staff member's acknowledgement on a Principal/leadership chat message. */
   async acknowledgeMessage(messageId: string, ctx: AuthContext) {
     if (!/^[a-f0-9]{24}$/i.test(messageId)) throw new ValidationError('Invalid message id');
     const msg = await ChatMessage.findOne({ _id: messageId, schoolId: ctx.schoolId });
     if (!msg) throw new NotFoundError('Message');
-    assertAccess(msg.roomKey, ctx);
+    await assertAccess(msg.roomKey, ctx);
     const already = (msg.acknowledgedBy ?? []).some((a) => a.userId === ctx.userId);
     if (!already) {
       await ChatMessage.updateOne(

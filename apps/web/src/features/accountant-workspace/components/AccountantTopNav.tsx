@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, IndianRupee, ClipboardList, Wallet, Receipt, FileBarChart,
   Store, FileBarChart2, GraduationCap, Users, Upload, Settings2, Mail,
-  ChevronDown, Menu, X, Settings, LogOut, Headphones, Wrench,
+  ChevronDown, Menu, X, Settings, LogOut, Headphones, Wrench, MessageSquarePlus,
 } from 'lucide-react';
 import { useBuddyTip } from '@/features/companion/useBuddyTip';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { StaffChatButton } from '@/features/internal-messages/components/StaffChatButton';
 import { SUPPORT_PHONE } from '@/lib/support';
+import { openFeedback } from '@/features/feedback/openFeedback';
 
 // Single combined header for the whole accountant workspace: nav (Dashboard/
 // Fees/Expenses/Other/Vendors/Reports, each its own bordered box) on the
@@ -180,6 +181,14 @@ function ProfileMenu({ displayName, onClose, onNavigateSettings, onContactSuppor
       </button>
       <button
         type="button"
+        onClick={() => { onClose(); openFeedback(); }}
+        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors text-left"
+      >
+        <MessageSquarePlus className="w-4 h-4 text-gray-400" />
+        Feedback
+      </button>
+      <button
+        type="button"
         onClick={onContactSupport}
         className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors text-left"
       >
@@ -313,6 +322,9 @@ export function AccountantTopNav() {
             </NavLink>
             <button type="button" onClick={() => navigate('/settings')} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 text-left">
               <Settings className="w-4 h-4 text-gray-400" /> Settings
+            </button>
+            <button type="button" onClick={() => openFeedback()} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 text-left">
+              <MessageSquarePlus className="w-4 h-4 text-gray-400" /> Feedback
             </button>
             <button type="button" onClick={() => { window.location.href = `tel:${SUPPORT_PHONE}`; }} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 text-left">
               <Headphones className="w-4 h-4 text-gray-400" /> Contact Support

@@ -1,9 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { apiClient } from '@/services/api';
-import { ProactiveAgentInsightsCard } from '@/features/communication/components/ProactiveAgentInsightsCard';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 import { usePrincipalDashboard } from '../hooks/usePrincipal';
@@ -13,30 +10,43 @@ import { usePendingTestApprovals } from '@/features/mock-tests/hooks/useMockTest
 import { usePendingDiscounts } from '@/features/fees/hooks/useFeeStructure';
 import { usePendingChangeRequests } from '@/features/student-change-requests/hooks/useStudentChangeRequests';
 import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
+import { StaffPresenceCard } from '../components/StaffPresenceCard';
 import { useNeedsSubstitute } from '@/features/timetable/hooks/useTimetable';
 import { SubstitutionPlan, localDateString } from '@/features/timetable/components/SubstitutionPlan';
 import { getPrincipalPagePath } from '@/components/topbar/AppLauncherModal';
+import { useDragReorder } from '@/hooks/useDragReorder';
 
 // Principal home — every number on this page comes from the live API
 // (/principal/dashboard, attendance analytics, and the four pending-approval
-// queues). Nothing is hardcoded, and nothing here sends a WhatsApp message.
+// queues) plus the live staff presence board. Nothing is hardcoded, and nothing here sends a WhatsApp message.
 // All other screens are the real feature pages, opened from the launcher.
 
-const QUICK_LINKS: { label: string; path: string; d: string }[] = [
+// Upper deck: the principal's daily tools first (visible), everything else
+// behind "More". Half Day opens the emergency half-day tool in place.
+const QUICK_LINKS: { label: string; path?: string; action?: 'half-day'; d: string }[] = [
   { label: 'Attendance', path: '/attendance', d: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' },
   { label: 'Leave', path: '/principal/leave-approvals', d: 'M5 6h14v13H5zM5 10h14M9 4v3M15 4v3M9 15l2 2 4-4' },
+  { label: 'Half Day', action: 'half-day', d: 'M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3' },
+  { label: 'Staff QR', path: '/admin/attendance-qr', d: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z' },
   { label: 'Messages', path: '/messages', d: 'M3 6h18v12H3zM3 7l9 7 9-7' },
   { label: 'Calendar', path: '/calendar', d: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5' },
-  { label: 'News', path: '/principal/updates', d: 'M3 11v3a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1zM19 9a5 5 0 0 1 0 7' },
+  { label: 'Timetable', path: '/timetable/school', d: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2' },
+  { label: 'Teachers', path: '/principal/teachers', d: 'M3 4h18v11H3zM8 20l4-5 4 5M9 9h6' },
+  { label: 'Enquiries', path: '/enquiries', d: 'M3 5h18v12H8l-5 4zM8 10h8M8 13h5' },
   { label: 'Exams', path: '/exams', d: 'M5 4h11v16H5zM8 9h5M8 13h5M17 20l4-9-2-1-4 9z' },
   { label: 'Marks', path: '/principal/marks', d: 'M12 3a5 5 0 100 10 5 5 0 000-10zM9 12l-2 9 5-3 5 3-2-9' },
+  { label: 'News', path: '/principal/updates', d: 'M3 11v3a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1zM19 9a5 5 0 0 1 0 7' },
   { label: 'Transport', path: '/principal/transport', d: 'M5 4h14v13H5zM5 11h14M8 17v3M16 17v3' },
-  { label: 'Teachers', path: '/principal/teachers', d: 'M3 4h18v11H3zM8 20l4-5 4 5M9 9h6' },
   { label: 'Academic Plan', path: '/principal/academic-plan', d: 'M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13' },
-  { label: 'Timetable', path: '/timetable/school', d: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2' },
-  { label: 'Enquiries', path: '/enquiries', d: 'M3 5h18v12H8l-5 4zM8 10h8M8 13h5' },
   { label: 'Hiring', path: '/principal/recruitment', d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M22 11h-6' },
+  { label: 'Insights', path: '/principal/insights', d: 'M3 3v18h18M7 15l4-4 3 3 5-6' },
+  { label: 'Parent Feedback', path: '/principal/teacher-feedback', d: 'M12 17.3l-5.4 3.2 1.4-6.1L3.3 10.3l6.2-.5L12 4l2.5 5.8 6.2.5-4.7 4.1 1.4 6.1z' },
+  { label: 'AI Hub', path: '/communication/agent-hub', d: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z' },
 ];
+
+
+const QUICK_LINK_IDS = QUICK_LINKS.map((q) => q.label);
+const QUICK_LINK_BY_ID = new Map(QUICK_LINKS.map((q) => [q.label, q]));
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -51,6 +61,11 @@ export const PrincipalWorkspace = () => {
   const { user } = useAuth();
   const bannerShown = useAmbientWinter(user?.role).active;
   const [showMoreLinks, setShowMoreLinks] = useState(false);
+  const [halfDayOpen, setHalfDayOpen] = useState(false);
+  // Upper-deck icons can be dragged into the principal's own order; the first
+  // 11 are always visible, so dragging a "More" icon up promotes it.
+  const quick = useDragReorder(`schoolos:principal:quicklinks:${user?.userId ?? 'anon'}`, QUICK_LINK_IDS);
+  const orderedLinks = quick.order.map((id) => QUICK_LINK_BY_ID.get(id)!).filter(Boolean);
 
   const { data, isLoading, error, refetch } = usePrincipalDashboard();
   const today = localDateString();
@@ -61,29 +76,6 @@ export const PrincipalWorkspace = () => {
   const { data: discounts, isError: discountsFailed } = usePendingDiscounts();
   const { data: changeRequests, isError: editsFailed } = usePendingChangeRequests();
   const { data: uncovered } = useNeedsSubstitute(today);
-  const { data: staffSummary } = useQuery({
-    queryKey: ['staff-attendance', 'summary'],
-    queryFn: async () => {
-      const res = await apiClient.get<{
-        data: {
-          date: string;
-          teaching: { total: number; present: number; absent: number; unmarked: number };
-          nonTeaching: { total: number; present: number; absent: number; unmarked: number };
-          breakdown: Array<{
-            label: string;
-            category: 'teaching' | 'non_teaching';
-            total: number;
-            present: number;
-            absent: number;
-            late: number;
-            unmarked: number;
-          }>;
-        };
-      }>('/staff-attendance/summary');
-      return res.data.data;
-    },
-    refetchInterval: 60_000,
-  });
 
   const lowest = useMemo(() => {
     const rows = analytics?.category === 'attendance' ? analytics.data.byClass : [];
@@ -153,6 +145,11 @@ export const PrincipalWorkspace = () => {
     Timetable: "Timetable|The whole school's timetable on one page.",
     Enquiries: enquiryTip,
     Hiring: 'Hiring|Candidates, interviews and hiring approvals.',
+    'Half Day': 'Emergency half day|Send a student home early — unwell, family emergency or early pickup.',
+    'Staff QR': 'Staff attendance|Scan staff QR codes or mark staff present / absent by hand.',
+    Insights: 'Insights|Attendance trends and class-wise analysis.',
+    'Parent Feedback': 'Parent feedback|Yearly, anonymous parent ratings of teachers.',
+    'AI Hub': 'AI hub|AI insights plus WhatsApp and calling for parents.',
   };
 
   return (
@@ -181,18 +178,25 @@ export const PrincipalWorkspace = () => {
           </div>
         )}
 
-        {/* Quick launch — 11 icons + Expand toggle (downward arrow) in slot 12; expands to show all 13 + upward arrow */}
-        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2 sm:gap-3">
-          {(showMoreLinks ? QUICK_LINKS : QUICK_LINKS.slice(0, 11)).map((q) => (
+        {/* Upper deck — drag icons (hold on a phone) to put the most-used first; the rest sit behind More */}
+        <div className="space-y-1.5">
+        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2 sm:gap-3 select-none">
+          {(showMoreLinks ? orderedLinks : orderedLinks.slice(0, 11)).map((q) => (
             <button
               key={q.label}
               type="button"
-              onClick={() => navigate(q.path)}
+              {...quick.bind(q.label)}
+              onClick={() => (q.action === 'half-day' ? setHalfDayOpen(true) : q.path && navigate(q.path))}
               data-buddy-tip={QUICK_TIPS[q.label]}
               data-buddy-kind="icon"
-              className="group flex flex-col items-center gap-1.5 text-[11px] sm:text-[12px] text-[#1B2A4E] font-medium cursor-pointer"
+              title={`${q.label} — drag to rearrange`}
+              className={`group flex flex-col items-center gap-1.5 text-[11px] sm:text-[12px] text-[#1B2A4E] font-medium cursor-pointer [-webkit-touch-callout:none] ${
+                quick.dragging === q.label ? 'opacity-60 scale-110 cursor-grabbing' : quick.dragging ? 'transition-transform' : ''
+              }`}
             >
-              <span className="relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full bg-[#EEF1F8] flex items-center justify-center transition-all group-hover:-translate-y-[2px] group-hover:bg-[#E2E8F5]">
+              <span className={`relative w-[52px] h-[52px] sm:w-[58px] sm:h-[58px] rounded-full flex items-center justify-center transition-all group-hover:-translate-y-[2px] group-hover:bg-[#E2E8F5] ${
+                quick.dragging === q.label ? 'bg-[#D9E2F5] ring-2 ring-[#254A9A]/40 shadow-lg' : 'bg-[#EEF1F8]'
+              }`}>
                 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#254A9A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                   <path d={q.d} />
                 </svg>
@@ -218,15 +222,26 @@ export const PrincipalWorkspace = () => {
             <span className="text-center leading-tight">{showMoreLinks ? 'Less' : 'More'}</span>
           </button>
         </div>
+        {showMoreLinks && (
+          <p className="text-center text-[11px] text-[#55607A]">
+            Drag an icon to move it — hold it first on a phone. The first 11 always show.
+            {quick.customised && (
+              <button type="button" onClick={quick.reset} className="ml-2 font-semibold text-[#D9822B] hover:underline cursor-pointer">
+                Reset order
+              </button>
+            )}
+          </p>
+        )}
+        </div>
 
-        {/* Key metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button type="button" onClick={() => navigate('/attendance')} data-buddy-tip={attendanceTip} className={`${card} p-5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
-            <div className="text-[13px] text-[#55607A]">Attendance today</div>
-            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">
+        {/* Row 1 — attendance today + leave requests, compact */}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => navigate('/attendance')} data-buddy-tip={attendanceTip} className={`${card} px-4 py-3 text-left cursor-pointer hover:shadow-md transition-shadow`}>
+            <div className="text-[12px] text-[#55607A]">Attendance today</div>
+            <div className="text-[24px] leading-tight font-medium text-[#1B2A4E]">
               {isLoading ? '…' : attendanceRate === null ? '—' : `${attendanceRate}%`}
             </div>
-            <span className="text-[11px] font-semibold text-emerald-600">
+            <span className="block text-[11px] font-semibold text-emerald-600 truncate">
               {!data
                 ? waitingText(dashboardFailed)
                 : attendance && attendance.total > 0
@@ -234,21 +249,55 @@ export const PrincipalWorkspace = () => {
                   : 'Not marked yet today'}
             </span>
           </button>
-          <button type="button" onClick={() => navigate('/principal/leave-approvals')} data-buddy-tip={leaveTip} className={`${card} p-5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
-            <div className="text-[13px] text-[#55607A]">Leave requests</div>
-            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{leaves ? pendingLeaves : '…'}</div>
-            <span className="text-[11px] font-semibold text-amber-600">
+          <button type="button" onClick={() => navigate('/principal/leave-approvals')} data-buddy-tip={leaveTip} className={`${card} px-4 py-3 text-left cursor-pointer hover:shadow-md transition-shadow`}>
+            <div className="text-[12px] text-[#55607A]">Leave requests</div>
+            <div className="text-[24px] leading-tight font-medium text-[#1B2A4E]">{leaves ? pendingLeaves : '…'}</div>
+            <span className="block text-[11px] font-semibold text-amber-600 truncate">
               {!leaves ? waitingText(leavesFailed) : pendingLeaves > 0 ? `${pendingLeaves} awaiting your decision` : 'Nothing pending'}
             </span>
           </button>
-          <button type="button" onClick={() => navigate('/enquiries')} data-buddy-tip={enquiryTip} className={`${card} p-5 text-left cursor-pointer hover:shadow-md transition-shadow`}>
-            <div className="text-[13px] text-[#55607A]">New enquiries this month</div>
-            <div className="text-[32px] font-medium text-[#1B2A4E] mt-1">{isLoading ? '…' : data ? newEnquiries : '—'}</div>
-            <span className="text-[11px] font-semibold text-[#254A9A]">
+        </div>
+
+        {/* Row 2 — new enquiries + alerts */}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => navigate('/enquiries')} data-buddy-tip={enquiryTip} className={`${card} px-4 py-3 text-left cursor-pointer hover:shadow-md transition-shadow`}>
+            <div className="text-[12px] text-[#55607A]">New enquiries this month</div>
+            <div className="text-[24px] leading-tight font-medium text-[#1B2A4E]">{isLoading ? '…' : data ? newEnquiries : '—'}</div>
+            <span className="block text-[11px] font-semibold text-[#254A9A] truncate">
               {data ? `${data.admissions.pendingFollowUp} need follow-up` : ''}
             </span>
           </button>
+          <div className={`${card} px-4 py-3 min-w-0`}>
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="text-[12px] text-[#55607A]">Alerts</div>
+              <div className={`text-[13px] font-bold ${alerts.length > 0 ? 'text-red-600' : 'text-[#55607A]'}`}>{data ? alerts.length : '…'}</div>
+            </div>
+            {!data ? (
+              <p className="text-[11px] text-[#55607A] mt-1">{waitingText(dashboardFailed)}</p>
+            ) : alerts.length === 0 ? (
+              <p className="text-[13px] text-emerald-700 font-semibold mt-1">All clear today</p>
+            ) : (
+              <ul className="mt-0.5 space-y-0.5 max-h-[58px] overflow-y-auto">
+                {alerts.slice(0, 5).map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => a.actionUrl && navigate(a.actionUrl)}
+                      title={a.message}
+                      className="w-full text-left text-[12px] font-semibold text-[#1B2A4E] truncate cursor-pointer hover:underline"
+                    >
+                      {a.title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
+
+
+        {/* Teachers & staff — always shown, refreshed live in the background */}
+        <StaffPresenceCard className={card} />
 
         {!!uncovered?.length && (
           <div className={`${card} p-5`}>
@@ -320,95 +369,28 @@ export const PrincipalWorkspace = () => {
           </div>
         </div>
 
-        {alerts.length > 0 && (
-          <div className={`${card} p-5`}>
-            <div className="text-[16px] font-bold text-[#1B2A4E] pb-1">Alerts</div>
-            {alerts.slice(0, 5).map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => a.actionUrl && navigate(a.actionUrl)}
-                className="w-full text-left py-2 border-b last:border-b-0 border-[#E8E2D6]/60 cursor-pointer"
-              >
-                <p className="text-[13px] font-semibold text-[#1B2A4E] m-0">{a.title}</p>
-                <p className="text-[12px] text-[#55607A] m-0">{a.message}</p>
-              </button>
-            ))}
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => navigate('/principal/teacher-feedback')}
-          className={`${card} p-5 w-full text-left flex items-center justify-between cursor-pointer hover:shadow-md transition-shadow`}
-        >
-          <span>
-            <span className="block text-[16px] font-bold text-[#1B2A4E]">Parent feedback on teachers</span>
-            <span className="block text-[12px] text-[#55607A] mt-0.5">Yearly, anonymous — see how parents rate the teachers</span>
-          </span>
-          <span className="text-[12px] font-semibold text-[#D9822B]">View →</span>
-        </button>
-
-        {/* AI Agent Proactive Insights & WhatsApp/Calling Hub */}
-        <ProactiveAgentInsightsCard />
-
-        {/* Teaching & Non-Teaching Staff Attendance (Cleaners, Drivers, Peons, Teachers) */}
-        {staffSummary && (
-          <div className={`${card} p-5 space-y-3`}>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[16px] font-bold text-[#1B2A4E]">All Staff Attendance Today</div>
-                <p className="text-xs text-[#55607A] m-0">
-                  Teaching &amp; non-teaching staff (cleaners, peons, drivers, front desk)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/admin/attendance-qr')}
-                className="text-[12px] font-semibold text-[#D9822B] hover:underline cursor-pointer shrink-0"
-              >
-                Mark / QR →
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl bg-[#FBF8F3] border border-[#E8E2D6] p-3">
-                <div className="text-xs font-semibold text-[#55607A]">Teaching Staff</div>
-                <div className="text-xl font-bold text-[#1B2A4E] mt-0.5">
-                  {staffSummary.teaching.present} / {staffSummary.teaching.total} present
-                </div>
-                <div className="text-[11px] text-[#55607A]">
-                  {staffSummary.teaching.absent} absent · {staffSummary.teaching.unmarked} unmarked
-                </div>
-              </div>
-              <div className="rounded-xl bg-[#FBF8F3] border border-[#E8E2D6] p-3">
-                <div className="text-xs font-semibold text-[#55607A]">Non-Teaching (Cleaners, Drivers, Support)</div>
-                <div className="text-xl font-bold text-[#1B2A4E] mt-0.5">
-                  {staffSummary.nonTeaching.present} / {staffSummary.nonTeaching.total} present
-                </div>
-                <div className="text-[11px] text-[#55607A]">
-                  {staffSummary.nonTeaching.absent} absent · {staffSummary.nonTeaching.unmarked} unmarked
-                </div>
-              </div>
-            </div>
-            {staffSummary.breakdown.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {staffSummary.breakdown.map((b) => (
-                  <span
-                    key={`${b.category}-${b.label}`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#E8E2D6] text-[11px] text-[#1B2A4E]"
-                  >
-                    <span className="font-semibold capitalize">{b.label}</span>
-                    <span className="text-emerald-700 font-bold">{b.present + b.late}/{b.total}</span>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        <EmergencyHalfDayLeaveCard />
       </div>
 
+      {halfDayOpen && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-3" onClick={() => setHalfDayOpen(false)}>
+          <div
+            role="dialog"
+            aria-label="Emergency half day"
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setHalfDayOpen(false)}
+              aria-label="Close"
+              className="absolute right-3 top-3 z-10 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <EmergencyHalfDayLeaveCard />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

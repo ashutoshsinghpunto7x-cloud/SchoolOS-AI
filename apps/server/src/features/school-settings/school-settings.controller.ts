@@ -39,6 +39,22 @@ export const schoolSettingsController = {
     } catch (err) { next(err); }
   },
 
+  async updateGeofence(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      const settings = await schoolSettingsService.updateGeofence(req.body, ctx);
+      sendSuccess(res, settings, 'School location updated');
+    } catch (err) { next(err); }
+  },
+
+  async updateStaffShifts(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      const settings = await schoolSettingsService.updateStaffShifts(req.body, ctx);
+      sendSuccess(res, settings, 'Staff timings updated');
+    } catch (err) { next(err); }
+  },
+
   async updateSchoolName(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ctx = buildAuthContext(req.user!, req.ip ?? undefined);

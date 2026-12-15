@@ -4,6 +4,7 @@ import { isWhatsAppRecipientAllowed } from '../../lib/whatsapp-test-gate';
 import { messageTemplateRepository } from './message-template.repository';
 import { getProvider } from './providers/provider-registry';
 import { META_TEMPLATE_MAP } from './providers/meta-template-map';
+import { templateBodyParams } from './providers/template-params';
 import { renderTemplate } from './templates/template-engine';
 import { INotificationLog } from './notification-log.model';
 import { NotificationChannel, NotificationType, NOTIFICATION_TYPES } from './notification-types';
@@ -109,7 +110,7 @@ export async function sendWhatsAppAttachmentTemplate(
       { type: 'header', parameters: [{ type: 'document', document: { id: upload.mediaId, filename: attachment.filename } }] },
       {
         type: 'body',
-        parameters: metaTemplate.paramKeys.map((key) => ({ type: 'text', text: String(templateData[key] ?? '') })),
+        parameters: templateBodyParams(metaTemplate.paramKeys, templateData),
       },
     ],
   });
@@ -246,7 +247,7 @@ export async function sendOne(input: SendOneInput): Promise<INotificationLog> {
       languageCode: metaTemplate.languageCode,
       components: [{
         type: 'body',
-        parameters: metaTemplate.paramKeys.map((key) => ({ type: 'text', text: String(templateData[key] ?? '') })),
+        parameters: templateBodyParams(metaTemplate.paramKeys, templateData),
       }],
     });
   } else {

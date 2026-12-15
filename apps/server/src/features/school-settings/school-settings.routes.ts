@@ -14,6 +14,8 @@ router.delete('/logo', authorize('admin', 'principal', 'accountant'), schoolSett
 router.patch('/attendance-rules', authorize('admin'), schoolSettingsController.updateAttendanceRules);
 router.patch('/name', authorize('admin', 'principal'), schoolSettingsController.updateSchoolName);
 router.patch('/academic-year', authorize('admin', 'principal'), schoolSettingsController.updateAcademicYear);
+router.patch('/geofence', authorize('admin', 'principal'), schoolSettingsController.updateGeofence);
+router.patch('/staff-shifts', authorize('admin', 'principal'), schoolSettingsController.updateStaffShifts);
 router.patch('/payroll-config', authorize('admin'), schoolSettingsController.updatePayrollConfig);
 router.patch('/behavior-window', authorize('admin', 'principal'), schoolSettingsController.updateBehaviorWindow);
 router.patch('/attendance-edit-policy', authorize('admin', 'principal'), schoolSettingsController.updateAttendanceEditPolicy);

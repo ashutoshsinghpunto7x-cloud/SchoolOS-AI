@@ -21,12 +21,15 @@ import {
   MessageCircle,
   Moon,
   Fingerprint,
+  MessageSquarePlus,
+  Pencil,
 } from 'lucide-react';
 import { useTeacherWorkspace } from '../hooks/useTeacherWorkspace';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { DARK_MODE_ENABLED, useTeacherTheme } from '../context/TeacherThemeContext';
 import { ThemeTogglePill } from '../components/ThemeTogglePill';
 import { SUPPORT_PHONE } from '@/lib/support';
+import { openFeedback } from '@/features/feedback/openFeedback';
 
 const STATUS_LABEL: Record<string, string> = {
   active:      'Active',
@@ -137,9 +140,13 @@ export function TeacherProfilePage() {
             className="rounded-2xl p-6 text-center"
             style={{ background: 'linear-gradient(135deg, #1B2A4E 0%, #254A9A 100%)' }}
           >
-            <div className="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3">
-              <span className="text-2xl font-bold text-white">{initials}</span>
-            </div>
+            {teacher.photoUrl ? (
+              <img src={teacher.photoUrl} alt={teacher.fullName} className="w-20 h-20 rounded-full object-cover mx-auto mb-3 border-2 border-white/40" />
+            ) : (
+              <div className="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3">
+                <span className="text-2xl font-bold text-white">{initials}</span>
+              </div>
+            )}
             <h2 className="text-xl font-bold text-white">{teacher.fullName}</h2>
             <p className="text-white/70 text-sm mt-1">Employee ID: {teacher.employeeId}</p>
             <span
@@ -151,6 +158,15 @@ export function TeacherProfilePage() {
             >
               {STATUS_LABEL[teacher.employmentStatus] ?? teacher.employmentStatus}
             </span>
+            <div>
+              <button
+                type="button"
+                onClick={() => navigate('/teacher/profile/edit')}
+                className="mt-4 inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white text-[#1B2A4E] text-sm font-semibold shadow-sm hover:bg-white/90"
+              >
+                <Pencil className="w-4 h-4" /> Edit Profile
+              </button>
+            </div>
           </div>
 
           {/* Stats row */}
@@ -283,6 +299,8 @@ export function TeacherProfilePage() {
             <MenuRow icon={ScanLine} label="My Attendance"    onClick={() => navigate('/teacher/my-attendance')} />
             <MenuRow icon={KeyRound} label="Change Password"  onClick={() => navigate('/teacher/change-password')} />
             <MenuRow icon={Fingerprint} label="Fingerprint Sign-In" onClick={() => navigate('/teacher/passkeys')} />
+
+            <MenuRow icon={MessageSquarePlus} label="Feedback" onClick={() => openFeedback()} />
 
             {/* Contact support — tapping the row calls the school office;
                 the WhatsApp icon opens a chat with the same number directly. */}

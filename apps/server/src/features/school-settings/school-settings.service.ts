@@ -1,5 +1,5 @@
-import { SchoolSettings, ISchoolSettings, IAttendanceRules, IPayrollConfig, IBehaviorWindow, IAttendanceEditPolicy, ICommunicationSettings, DEFAULT_BEHAVIOR_WINDOW, DEFAULT_COMMUNICATION_SETTINGS } from './school-settings.model';
-import { updateAttendanceRulesSchema, updatePayrollConfigSchema, updateBehaviorWindowSchema, updateAttendanceEditPolicySchema, updateReportCardBrandingSchema, updateCommunicationSettingsSchema, updateAcademicYearSchema, updateSchoolNameSchema } from './school-settings.validation';
+import { SchoolSettings, ISchoolSettings, IAttendanceRules, IPayrollConfig, IBehaviorWindow, IAttendanceEditPolicy, ICommunicationSettings, IGeofence, IStaffShift, DEFAULT_BEHAVIOR_WINDOW, DEFAULT_COMMUNICATION_SETTINGS, DEFAULT_GEOFENCE, DEFAULT_STAFF_SHIFTS } from './school-settings.model';
+import { updateAttendanceRulesSchema, updatePayrollConfigSchema, updateBehaviorWindowSchema, updateAttendanceEditPolicySchema, updateReportCardBrandingSchema, updateCommunicationSettingsSchema, updateAcademicYearSchema, updateSchoolNameSchema, updateGeofenceSchema, updateStaffShiftsSchema } from './school-settings.validation';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { isKnownTestSchoolId } from '../../lib/test-tenant';
@@ -29,6 +29,19 @@ export const schoolSettingsService = {
       existing.attendanceEditPolicy = {};
       await existing.save();
     }
+    // Same backfill for geofence (auto check-in), added after launch.
+    if (!existing.geofence) {
+      existing.geofence = { ...DEFAULT_GEOFENCE };
+      await existing.save();
+    } else if (existing.geofence.latitude === undefined && !existing.geofence.enabled) {
+      // Never configured — fill in the FNIC Triveni Nagar preset (still off).
+      existing.geofence = { ...DEFAULT_GEOFENCE, radiusMeters: existing.geofence.radiusMeters };
+      await existing.save();
+    }
+    if (!existing.staffShifts || existing.staffShifts.length === 0) {
+      existing.staffShifts = DEFAULT_STAFF_SHIFTS.map((s) => ({ ...s }));
+      await existing.save();
+    }
     return existing;
   },
 
@@ -48,6 +61,44 @@ export const schoolSettingsService = {
     });
 
     return updated;
+  },
+
+  async updateGeofence(rawInput: unknown, ctx: AuthContext): Promise<ISchoolSettings> {
+    const geofence: IGeofence = updateGeofenceSchema.parse(rawInput);
+
+    const updated = await SchoolSettings.findOneAndUpdate(
+      { schoolId: ctx.schoolId },
+      { $set: { geofence, updatedBy: ctx.displayName }, $setOnInsert: { schoolName: 'FNIC' } },
+      { new: true, upsert: true },
+    );
+
+    auditService.log({
+      userId: ctx.userId, userDisplayName: ctx.displayName,
+      action: 'school_settings.geofence_updated', resource: 'school_settings', resourceId: ctx.schoolId,
+      details: { ...geofence }, ip: ctx.ip, schoolId: ctx.schoolId,
+    });
+
+    return updated;
+  },
+
+  async updateStaffShifts(rawInput: unknown, ctx: AuthContext): Promise<ISchoolSettings> {
+    const { shifts } = updateStaffShiftsSchema.parse(rawInput);
+    const staffShifts: IStaffShift[] = shifts;
+
+    await schoolSettingsService.getSettings(ctx.schoolId); // ensure the doc exists
+    const updated = await SchoolSettings.findOneAndUpdate(
+      { schoolId: ctx.schoolId },
+      { $set: { staffShifts, updatedBy: ctx.displayName } },
+      { new: true },
+    );
+
+    auditService.log({
+      userId: ctx.userId, userDisplayName: ctx.displayName,
+      action: 'school_settings.staff_shifts_updated', resource: 'school_settings', resourceId: ctx.schoolId,
+      details: { shifts: staffShifts.map((s) => `${s.key} ${s.startTime}-${s.endTime}`) }, ip: ctx.ip, schoolId: ctx.schoolId,
+    });
+
+    return updated!;
   },
 
   async updatePayrollConfig(rawInput: unknown, ctx: AuthContext): Promise<ISchoolSettings> {

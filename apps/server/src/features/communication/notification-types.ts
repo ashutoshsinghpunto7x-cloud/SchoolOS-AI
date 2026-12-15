@@ -25,6 +25,10 @@ export type NotificationType =
   | 'ADMISSION_FOLLOWUP'
   | 'EMERGENCY_ALERT'
   | 'GENERAL_BROADCAST'
+  | 'STUDENT_LATE'
+  | 'HALF_DAY_LEAVE'
+  | 'REPORT_CARD_READY'
+  | 'TRANSPORT_DELAY'
   // Mock Test Engine — not yet sent for real, see providers/meta-template-map.ts
   // and mock-test-whatsapp.stub.ts (log-only stub pending Meta template approval).
   | 'MOCK_TEST_LINK';
@@ -82,7 +86,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationTypeMeta> 
   },
   HOLIDAY_ANNOUNCEMENT: {
     label: 'Holiday Announcement',
-    placeholders: ['date', 'school_name'],
+    placeholders: ['date', 'occasion', 'school_name'],
     defaultChannel: 'whatsapp',
   },
   ADMISSION_FOLLOWUP: {
@@ -92,12 +96,32 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationTypeMeta> 
   },
   EMERGENCY_ALERT: {
     label: 'Emergency Alert',
-    placeholders: ['school_name'],
+    placeholders: ['message', 'school_name'],
     defaultChannel: 'whatsapp',
   },
   GENERAL_BROADCAST: {
     label: 'General Broadcast',
-    placeholders: ['school_name'],
+    placeholders: ['message', 'school_name'],
+    defaultChannel: 'whatsapp',
+  },
+  STUDENT_LATE: {
+    label: 'Student Late Arrival',
+    placeholders: ['student_name', 'class', 'section', 'time', 'school_name'],
+    defaultChannel: 'whatsapp',
+  },
+  HALF_DAY_LEAVE: {
+    label: 'Emergency Half Day / Early Pickup',
+    placeholders: ['student_name', 'class', 'section', 'time', 'reason', 'school_name'],
+    defaultChannel: 'whatsapp',
+  },
+  REPORT_CARD_READY: {
+    label: 'Report Card Ready',
+    placeholders: ['student_name', 'class', 'section', 'term', 'school_name'],
+    defaultChannel: 'whatsapp',
+  },
+  TRANSPORT_DELAY: {
+    label: 'School Bus Delay',
+    placeholders: ['route', 'minutes', 'school_name'],
     defaultChannel: 'whatsapp',
   },
   // Not sent through this general engine today — see mock-test-whatsapp.stub.ts.

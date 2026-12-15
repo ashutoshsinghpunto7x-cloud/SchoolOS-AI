@@ -7,6 +7,8 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { isPrincipalRole } from '@/features/auth/utils/roleHome';
 import { useSchoolSettings, useUploadSchoolLogo, useRemoveSchoolLogo } from '../hooks/useSchoolSettings';
 import { AttendanceRulesPanel } from '../components/AttendanceRulesPanel';
+import { SchoolGeofencePanel } from '../components/SchoolGeofencePanel';
+import { StaffShiftsPanel } from '../components/StaffShiftsPanel';
 import { BehaviorSettingsPanel } from '../components/BehaviorSettingsPanel';
 import { AttendanceEditCutoffPanel } from '../components/AttendanceEditCutoffPanel';
 import { AcademicYearPanel } from '../components/AcademicYearPanel';
@@ -144,6 +146,9 @@ export function SchoolSettingsPage() {
       {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <SchoolNamePanel />}
 
       {user?.role === 'admin' && <AttendanceRulesPanel />}
+
+      {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <SchoolGeofencePanel />}
+      {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <StaffShiftsPanel />}
 
       {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <BehaviorSettingsPanel />}
 

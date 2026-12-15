@@ -47,6 +47,19 @@ router.get('/rooms/:roomKey/messages', wrap(async (req, res) => {
 router.post('/rooms/:roomKey/messages', wrap(async (req, res) => {
   sendSuccess(res, await staffChatService.sendMessage(req.params.roomKey, req.body, ctxOf(req)));
 }));
+router.get('/rooms/:roomKey/members', wrap(async (req, res) => {
+  sendSuccess(res, await staffChatService.listMembers(req.params.roomKey, ctxOf(req)));
+}));
+// Groups: only the principal (GROUP_ADMIN_ROLES) — enforced again in the service.
+router.post('/groups', authorize('principal', 'incharge', 'admin'), wrap(async (req, res) => {
+  sendSuccess(res, await staffChatService.createGroup(req.body, ctxOf(req)), 'Group created');
+}));
+router.patch('/rooms/:roomKey/group', authorize('principal', 'incharge', 'admin'), wrap(async (req, res) => {
+  sendSuccess(res, await staffChatService.updateGroup(req.params.roomKey, req.body, ctxOf(req)), 'Group updated');
+}));
+router.delete('/rooms/:roomKey/group', authorize('principal', 'incharge', 'admin'), wrap(async (req, res) => {
+  sendSuccess(res, await staffChatService.deleteGroup(req.params.roomKey, ctxOf(req)), 'Group deleted');
+}));
 router.post('/messages/:messageId/acknowledge', wrap(async (req, res) => {
   sendSuccess(res, await staffChatService.acknowledgeMessage(req.params.messageId, ctxOf(req)));
 }));

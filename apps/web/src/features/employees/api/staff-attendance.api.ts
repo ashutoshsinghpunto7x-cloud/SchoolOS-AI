@@ -5,6 +5,9 @@ import type {
   ManualMarkPayload,
   StaffAttendanceScanResult,
   StaffAttendanceRecord,
+  GeoCheckInPayload,
+  GeoCheckInResult,
+  StaffPresenceBoard,
 } from '@schoolos/types';
 
 const BASE = '/attendance-qr';
@@ -27,6 +30,29 @@ export const staffAttendanceApi = {
   async selfPunch(): Promise<StaffAttendanceScanResult> {
     try {
       const res = await apiClient.post<ApiResponse<StaffAttendanceScanResult>>(`${BASE}/me/punch`);
+      return res.data.data!;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  async geoCheckIn(payload: GeoCheckInPayload): Promise<GeoCheckInResult> {
+    try {
+      const res = await apiClient.post<ApiResponse<GeoCheckInResult>>(`${BASE}/me/geo-checkin`, payload);
+      return res.data.data!;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  async assignShift(employeeId: string, shiftKey: string | null): Promise<{ employeeId: string; shiftKey: string | null }> {
+    try {
+      const res = await apiClient.patch<ApiResponse<{ employeeId: string; shiftKey: string | null }>>(
+        `${BASE}/employee/${encodeURIComponent(employeeId)}/shift`, { shiftKey },
+      );
+      return res.data.data!;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  async presence(): Promise<StaffPresenceBoard> {
+    try {
+      const res = await apiClient.get<ApiResponse<StaffPresenceBoard>>(`${BASE}/presence`);
       return res.data.data!;
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },

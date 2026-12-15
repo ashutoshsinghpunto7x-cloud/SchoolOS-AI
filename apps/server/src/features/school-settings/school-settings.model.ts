@@ -11,6 +11,36 @@ export interface IAttendanceRules {
   schoolEndTime: string;
 }
 
+/** School campus geofence for automatic staff check-in. Staff whose device
+ *  reports a position within `radiusMeters` of (latitude, longitude) are
+ *  checked in automatically. Disabled until an admin/principal sets the
+ *  school's location in Settings. */
+export interface IGeofence {
+  enabled: boolean;
+  latitude?: number;
+  longitude?: number;
+  radiusMeters: number;
+  /** Human-readable place the coordinates refer to (shown in Settings). */
+  label?: string;
+  /** True while the coordinates are only the preset area centre, not yet
+   *  confirmed on site with "Use my current location". */
+  approximate?: boolean;
+}
+
+/** A named working-hours window (HH:mm, IST). Each employee follows one —
+ *  by role by default (see staff-presence.ts resolveShift), or explicitly via
+ *  Employee.shiftKey (e.g. an after-school sports teacher). Drives check-in
+ *  status (present/late/half-day), the principal's presence dots and the
+ *  auto check-in cutoff. */
+export interface IStaffShift {
+  key: string;
+  name: string;
+  startTime: string;
+  lateAfter: string;
+  halfDayAfter: string;
+  endTime: string;
+}
+
 export interface IPayrollConfig {
   workingDaysPerMonth: number;
 }
@@ -82,6 +112,8 @@ export interface ISchoolSettings extends Document {
   academicYearStart?: Date;
   academicYearEnd?: Date;
   attendanceRules: IAttendanceRules;
+  geofence: IGeofence;
+  staffShifts: IStaffShift[];
   payrollConfig: IPayrollConfig;
   behaviorWindow: IBehaviorWindow;
   attendanceEditPolicy: IAttendanceEditPolicy;
@@ -136,6 +168,57 @@ const attendanceRulesSchema = new Schema<IAttendanceRules>(
     lateAfter:     { type: String, required: true, default: DEFAULT_ATTENDANCE_RULES.lateAfter },
     halfDayAfter:  { type: String, required: true, default: DEFAULT_ATTENDANCE_RULES.halfDayAfter },
     schoolEndTime: { type: String, required: true, default: DEFAULT_ATTENDANCE_RULES.schoolEndTime },
+  },
+  { _id: false },
+);
+
+// FNIC Triveni Nagar is the only campus. OpenStreetMap has no point for the
+// school building itself, so the preset is the Triveni Nagar (226020) area
+// centre and stays `approximate` + disabled until the principal confirms the
+// exact spot at the gate in Settings → School Location.
+export const FNIC_TRIVENI_NAGAR = {
+  label: 'FNIC – Florence Nightingale Inter College, Tulsi Puram, Triveni Nagar-2, Lucknow 226020',
+  latitude: 26.8870953,
+  longitude: 80.9264283,
+};
+
+export const DEFAULT_GEOFENCE: IGeofence = {
+  enabled: false,
+  radiusMeters: 150,
+  latitude: FNIC_TRIVENI_NAGAR.latitude,
+  longitude: FNIC_TRIVENI_NAGAR.longitude,
+  label: FNIC_TRIVENI_NAGAR.label,
+  approximate: true,
+};
+
+export const DEFAULT_STAFF_SHIFTS: IStaffShift[] = [
+  { key: 'teachers', name: 'Teachers',           startTime: '07:30', lateAfter: '08:00', halfDayAfter: '09:30', endTime: '15:00' },
+  { key: 'sports',   name: 'After-school sports', startTime: '13:30', lateAfter: '13:45', halfDayAfter: '14:30', endTime: '18:00' },
+  { key: 'guards',   name: 'Security guards',    startTime: '06:30', lateAfter: '06:45', halfDayAfter: '08:00', endTime: '20:00' },
+  { key: 'helpers',  name: 'Helper staff',       startTime: '07:00', lateAfter: '07:15', halfDayAfter: '08:30', endTime: '15:30' },
+  { key: 'office',   name: 'Office staff',       startTime: '08:30', lateAfter: '08:45', halfDayAfter: '10:00', endTime: '16:30' },
+];
+
+const staffShiftSchema = new Schema<IStaffShift>(
+  {
+    key:          { type: String, required: true, trim: true },
+    name:         { type: String, required: true, trim: true },
+    startTime:    { type: String, required: true },
+    lateAfter:    { type: String, required: true },
+    halfDayAfter: { type: String, required: true },
+    endTime:      { type: String, required: true },
+  },
+  { _id: false },
+);
+
+const geofenceSchema = new Schema<IGeofence>(
+  {
+    enabled:      { type: Boolean, required: true, default: false },
+    latitude:     { type: Number, min: -90, max: 90 },
+    longitude:    { type: Number, min: -180, max: 180 },
+    radiusMeters: { type: Number, required: true, min: 25, max: 2000, default: DEFAULT_GEOFENCE.radiusMeters },
+    label:        { type: String, trim: true },
+    approximate:  { type: Boolean },
   },
   { _id: false },
 );
@@ -202,6 +285,8 @@ const schoolSettingsSchema = new Schema<ISchoolSettings>(
     academicYearStart: { type: Date },
     academicYearEnd:   { type: Date },
     attendanceRules:   { type: attendanceRulesSchema, default: () => ({ ...DEFAULT_ATTENDANCE_RULES }) },
+    geofence:          { type: geofenceSchema, default: () => ({ ...DEFAULT_GEOFENCE }) },
+    staffShifts:       { type: [staffShiftSchema], default: () => DEFAULT_STAFF_SHIFTS.map((s) => ({ ...s })) },
     payrollConfig:     { type: payrollConfigSchema, default: () => ({ ...DEFAULT_PAYROLL_CONFIG }) },
     behaviorWindow:    { type: behaviorWindowSchema, default: () => ({ ...DEFAULT_BEHAVIOR_WINDOW }) },
     attendanceEditPolicy: { type: attendanceEditPolicySchema, default: () => ({}) },

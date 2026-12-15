@@ -15,10 +15,25 @@ router.post('/scan',   authorize('admin', 'principal', 'operations_manager'), st
 router.post('/manual', authorize('admin', 'principal', 'operations_manager'), staffAttendanceController.markManual);
 router.get('/today',   authorize('admin', 'principal', 'operations_manager'), staffAttendanceController.today);
 router.get('/summary', authorize('admin', 'principal', 'incharge', 'operations_manager'), staffAttendanceController.summaryToday);
+// Live green/yellow/red presence board on the principal dashboard.
+router.get('/presence', authorize('admin', 'principal', 'incharge', 'operations_manager'), staffAttendanceController.presence);
+
+// Every school role that can be an employee (not parents) — used by the
+// automatic geofence check-in, which runs in the background of any staff
+// dashboard. Users without a linked employee record get a 404 and the
+// client stops trying.
+const STAFF_SELF_ROLES = [
+  'teacher', 'principal', 'admin', 'reception', 'accountant',
+  'operations_manager', 'academic_coordinator', 'driver',
+] as const;
 
 // Teacher self check-in / check-out (shows up on the principal's live list).
 router.post('/me/punch', authorize('teacher'), staffAttendanceController.selfPunch);
-router.get('/me/today', authorize('teacher'), staffAttendanceController.selfToday);
+router.get('/me/today', authorize(...STAFF_SELF_ROLES), staffAttendanceController.selfToday);
+router.post('/me/geo-checkin', authorize(...STAFF_SELF_ROLES), staffAttendanceController.geoCheckIn);
+
+// Principal sets an employee's working-hours shift (e.g. after-school sports, guards).
+router.patch('/employee/:employeeId/shift', authorize('admin', 'principal'), staffAttendanceController.assignShift);
 
 // A teacher may fetch only their own history — enforced in the controller.
 router.get('/employee/:employeeId', authorize('admin', 'principal', 'operations_manager', 'teacher'), staffAttendanceController.forEmployee);

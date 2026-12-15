@@ -22,6 +22,30 @@ export const staffAttendanceController = {
     } catch (err) { next(err); }
   },
 
+  async geoCheckIn(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx    = buildAuthContext(req.user!);
+      const result = await staffAttendanceService.geoCheckIn(req.body, ctx);
+      sendSuccess(res, result, result.action === 'check_in' ? 'Checked in automatically' : 'Location checked');
+    } catch (err) { next(err); }
+  },
+
+  async presence(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx   = buildAuthContext(req.user!);
+      const board = await staffAttendanceService.presenceBoard(ctx);
+      sendSuccess(res, board);
+    } catch (err) { next(err); }
+  },
+
+  async assignShift(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx    = buildAuthContext(req.user!);
+      const result = await staffAttendanceService.assignShift(req.params.employeeId, req.body, ctx);
+      sendSuccess(res, result, 'Shift updated');
+    } catch (err) { next(err); }
+  },
+
   async selfToday(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ctx    = buildAuthContext(req.user!);

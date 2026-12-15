@@ -87,6 +87,29 @@ export const DEFAULT_TEMPLATE_BODIES: Record<NotificationType, string> = {
     'This is an important announcement from {{school_name}}.\n\n' +
     'Regards,\n{{school_name}}',
 
+  STUDENT_LATE:
+    'Dear Parent,\n\n' +
+    '{{student_name}} of Class {{class}}-{{section}} reached school late today at {{time}}.\n\n' +
+    'Please help your child arrive before the morning assembly.\n\n' +
+    'Regards,\n{{school_name}}',
+
+  HALF_DAY_LEAVE:
+    'Dear Parent,\n\n' +
+    '{{student_name}} of Class {{class}}-{{section}} was sent home early today at {{time}}.\n\n' +
+    'Reason:\n{{reason}}\n\n' +
+    'Please contact the class teacher if you need more details.\n\n' +
+    'Regards,\n{{school_name}}',
+
+  REPORT_CARD_READY:
+    'Dear Parent,\n\n' +
+    'The {{term}} report card of {{student_name}} (Class {{class}}-{{section}}) is now available in the parent app.\n\n' +
+    'Regards,\n{{school_name}}',
+
+  TRANSPORT_DELAY:
+    'Dear Parent,\n\n' +
+    'School bus {{route}} is running about {{minutes}} minutes late today. We are sorry for the inconvenience.\n\n' +
+    'Regards,\n{{school_name}}',
+
   // Placeholder only — not sent through this engine today, see mock-test-whatsapp.stub.ts.
   MOCK_TEST_LINK:
     'Dear Parent,\n\n' +

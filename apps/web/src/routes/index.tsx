@@ -758,6 +758,10 @@ const TeacherWorkspaceProfilePage = lazyPage(
   () => import('@/features/teacher-workspace/pages/TeacherProfilePage'),
   'TeacherProfilePage',
 );
+const TeacherEditProfilePage = lazyPage(
+  () => import('@/features/teacher-workspace/pages/TeacherEditProfilePage'),
+  'TeacherEditProfilePage',
+);
 const TeacherChangePasswordPage = lazyPage(
   () => import('@/features/teacher-workspace/pages/TeacherChangePasswordPage'),
   'TeacherChangePasswordPage',
@@ -1158,6 +1162,7 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
                       { path: 'teacher/history',                                      element: <TeacherHistoryPage /> },
                       { path: 'teacher/timetable',                                    element: <TeacherWorkspaceTimetablePage /> },
                       { path: 'teacher/profile',                                      element: <TeacherWorkspaceProfilePage /> },
+                      { path: 'teacher/profile/edit',                                 element: <TeacherEditProfilePage /> },
                       { path: 'teacher/change-password',                              element: <TeacherChangePasswordPage /> },
                       { path: 'teacher/passkeys',                                     element: <PasskeyManagePage /> },
                       { path: 'teacher/id-card',                                      element: <TeacherIdCardPage /> },

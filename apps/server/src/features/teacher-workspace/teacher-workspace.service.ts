@@ -6,7 +6,12 @@ import { Attendance } from '../attendance/attendance.model';
 import { Student } from '../students/student.model';
 import { ClassTeacherAssignment } from '../classes/class-teacher.model';
 import { TimetableSubstitute } from '../timetable/timetable.substitute.model';
-import { ForbiddenError, NotFoundError } from '../../middlewares/errorHandler';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
+import { z } from 'zod';
+import { teacherRepository } from '../teachers/teacher.repository';
+import { Employee } from '../employees/employee.model';
+import { internalMessageService } from '../internal-messages/internal-message.service';
+import { auditService } from '../audit/audit.service';
 import { AuthContext } from '../../lib/auth-context';
 import type { TeacherWorkspaceData, TodayClass, TeacherWeekEntry } from '@schoolos/types';
 
@@ -47,7 +52,58 @@ function jsDayToSchoolDay(jsDay: number): number {
   return jsDay === 0 ? 7 : jsDay;
 }
 
+/** A teacher may change only their photo themselves; anything else is a
+ *  request that lands in the principal's inbox. */
+export const profileChangeRequestSchema = z.object({
+  fields: z.array(z.enum(['name', 'phone', 'email', 'department', 'subjects', 'classes', 'other'])).min(1, 'Pick what should change'),
+  details: z.string({ required_error: 'Describe the change' }).trim().min(3, 'Describe the change').max(1000),
+});
+
+const FIELD_LABEL: Record<string, string> = {
+  name: 'Name', phone: 'Phone', email: 'Email', department: 'Department',
+  subjects: 'Subjects', classes: 'Assigned classes', other: 'Other',
+};
+
 export const teacherWorkspaceService = {
+  /** Teacher changes (or removes) their own profile photo — the only
+   *  self-editable profile field. Mirrored onto their Employee record so the
+   *  principal's staff board and ID card show the same picture. */
+  async updateMyPhoto(dataUri: string | undefined, ctx: AuthContext) {
+    const teacher = await resolveTeacher(ctx);
+    const id = String(teacher._id);
+    const updated = await teacherRepository.updatePhoto(id, ctx.schoolId, dataUri, ctx.displayName);
+    if (!updated) throw new NotFoundError('Teacher');
+
+    await Employee.updateOne(
+      { schoolId: ctx.schoolId, isDeleted: false, $or: [{ userId: ctx.userId }, { teacherId: id }] },
+      dataUri ? { $set: { photoUrl: dataUri } } : { $unset: { photoUrl: '' } },
+    );
+
+    auditService.log({
+      userId: ctx.userId, userDisplayName: ctx.displayName,
+      action: 'teacher.updated', resource: 'teachers', resourceId: id,
+      details: { fields: ['photoUrl'], self: true, removed: !dataUri }, ip: ctx.ip, schoolId: ctx.schoolId,
+    });
+    return { photoUrl: dataUri ?? null };
+  },
+
+  /** Teacher asks the principal to change other profile details. */
+  async requestProfileChange(rawInput: unknown, ctx: AuthContext) {
+    const { fields, details } = profileChangeRequestSchema.parse(rawInput);
+    const teacher = await resolveTeacher(ctx);
+    const subject = `Profile change request — ${teacher.fullName} (${teacher.employeeId})`;
+    const body = `${teacher.fullName} has asked to update: ${fields.map((f) => FIELD_LABEL[f]).join(', ')}.\n\n${details}\n\nUpdate it from Teachers → ${teacher.fullName} if approved.`;
+
+    for (const recipientRole of ['principal', 'admin'] as const) {
+      try {
+        return await internalMessageService.send({ recipientRole, subject, body, priority: 'normal' }, ctx);
+      } catch (err) {
+        if (!(err instanceof ValidationError)) throw err; // no user in that role — try the next
+      }
+    }
+    throw new ValidationError('No principal account found to send this request to');
+  },
+
   async getMe(ctx: AuthContext): Promise<TeacherWorkspaceData> {
     const teacher = await resolveTeacher(ctx);
     const teacherId = String(teacher._id);
@@ -196,6 +252,7 @@ export const teacherWorkspaceService = {
         subjects:         teacher.subjects,
         assignedClasses:  teacher.assignedClasses,
         employmentStatus: teacher.employmentStatus,
+        photoUrl:         teacher.photoUrl,
         createdAt:        (teacher.createdAt as Date).toISOString(),
         updatedAt:        (teacher.updatedAt as Date).toISOString(),
       },

@@ -3221,6 +3221,28 @@ export interface PayrollConfig {
   workingDaysPerMonth: number;
 }
 
+/** School campus geofence used for automatic staff check-in. */
+export interface SchoolGeofence {
+  enabled: boolean;
+  latitude?: number;
+  longitude?: number;
+  radiusMeters: number;
+  /** Place the coordinates refer to — FNIC Triveni Nagar. */
+  label?: string;
+  /** Still the preset area centre, not yet confirmed at the school gate. */
+  approximate?: boolean;
+}
+
+/** A named working-hours window (HH:mm IST) — teachers, sports, guards, helpers… */
+export interface StaffShift {
+  key: string;
+  name: string;
+  startTime: string;
+  lateAfter: string;
+  halfDayAfter: string;
+  endTime: string;
+}
+
 export interface BehaviorWindow {
   startTime: string;
   endTime: string;
@@ -3251,6 +3273,8 @@ export interface SchoolSettings extends BaseEntity {
   academicYearStart?: string;
   academicYearEnd?: string;
   attendanceRules: AttendanceRules;
+  geofence?: SchoolGeofence;
+  staffShifts?: StaffShift[];
   payrollConfig: PayrollConfig;
   behaviorWindow: BehaviorWindow;
   attendanceEditPolicy: AttendanceEditPolicy;
@@ -3727,6 +3751,7 @@ export interface TeacherWorkspaceSelf {
   subjects: string[];
   assignedClasses: string[];
   employmentStatus: EmploymentStatus;
+  photoUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -3962,6 +3987,53 @@ export interface StaffAttendanceRecord extends BaseEntity {
 }
 
 export type StaffAttendanceScanAction = 'check_in' | 'check_out' | 'already_marked';
+
+export interface GeoCheckInPayload {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+}
+
+export interface GeoCheckInResult {
+  inside: boolean;
+  distanceMeters: number;
+  radiusMeters: number;
+  action?: StaffAttendanceScanAction;
+  record?: StaffAttendanceRecord;
+}
+
+/** green = arrived, yellow = expected (before school start), red = absent / not arrived after start */
+export type StaffPresenceState = 'arrived' | 'expected' | 'absent';
+export type StaffPresenceGroup = 'teachers' | 'staff' | 'helpers';
+
+export interface StaffPresenceEntry {
+  employeeId: string;
+  fullName: string;
+  designation: string;
+  role: EmployeeRole;
+  group: StaffPresenceGroup;
+  photoUrl?: string;
+  state: StaffPresenceState;
+  shiftKey: string;
+  shiftName: string;
+  shiftStart: string;
+  shiftEnd: string;
+  shiftAssigned: boolean;
+  status?: StaffAttendanceStatus;
+  checkInTime?: string;
+  via?: string;
+}
+
+export interface StaffPresenceBoard {
+  date: string;
+  now: string;
+  startTime: string;
+  schoolEndTime: string;
+  geofenceEnabled: boolean;
+  counts: Record<StaffPresenceState, number>;
+  shifts: StaffShift[];
+  staff: StaffPresenceEntry[];
+}
 
 export interface StaffAttendanceScanSummary {
   photoUrl?: string;

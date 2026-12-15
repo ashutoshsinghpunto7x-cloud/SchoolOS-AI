@@ -268,16 +268,22 @@ export function PlusFlowModal({
                   </div>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setStep('new_group_members')}
-                className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#FBF8F3] text-left cursor-pointer transition-colors"
-              >
-                <span className="w-9 h-9 rounded-full bg-[#EEF1F8] text-[#254A9A] flex items-center justify-center shrink-0">
-                  <Users className="w-4 h-4" />
-                </span>
-                <span className="text-sm font-semibold text-[#1B2A4E]">New Group</span>
-              </button>
+              {/* Only the principal (chat admin) creates groups — the server enforces this too. */}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setStep('new_group_members')}
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#FBF8F3] text-left cursor-pointer transition-colors"
+                >
+                  <span className="w-9 h-9 rounded-full bg-[#EEF1F8] text-[#254A9A] flex items-center justify-center shrink-0">
+                    <Users className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-sm font-semibold text-[#1B2A4E]">New Group</span>
+                    <span className="block text-[11px] text-gray-500">Principal only</span>
+                  </div>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -363,7 +369,7 @@ export function PlusFlowModal({
         )}
 
         {/* Step: New Group (Select Members) */}
-        {step === 'new_group_members' && (
+        {step === 'new_group_members' && isAdmin && (
           <div className="flex-1 min-h-0 flex flex-col">
             <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
               {contacts.map((c) => {
@@ -406,7 +412,7 @@ export function PlusFlowModal({
         )}
 
         {/* Step: New Group (Group Name & Description) */}
-        {step === 'new_group_name' && (
+        {step === 'new_group_name' && isAdmin && (
           <div className="p-4 space-y-3">
             <div className="flex items-center gap-3">
               <span className="w-12 h-12 rounded-full bg-[#1B2A4E] text-white flex items-center justify-center shrink-0">
