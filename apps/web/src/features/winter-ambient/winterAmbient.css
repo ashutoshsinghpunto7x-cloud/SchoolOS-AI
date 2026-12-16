@@ -108,3 +108,12 @@
   .tw-hero-compact .tw-moon { right: 30%; }
   .tw-hero-compact .tw-bubble { display: block; right: calc(40px + 92px); bottom: 56px; width: 200px; }
 }
+
+/* Laptop "bento" dashboards (principal / reception / accountant): plain white page,
+   and the banner lives inside the bento column so the shortcut rail sits at the top. */
+@media (min-width: 1024px) {
+  .tw-ambient:has([data-bento-shell]) { background: #fff !important; }
+  .tw-ambient:has([data-bento-shell])::before { display: none; }
+  .tw-ambient main:has([data-bento-shell]) > .tw-ambient-banner { display: none; }
+}
+.tw-ambient-banner-inline { flex-shrink: 0; }

@@ -9,17 +9,18 @@ import { localDateString } from '@/lib/date';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
+import { WinterBanner } from '@/features/winter-ambient/WinterBanner';
 
 // Building blocks for the laptop/desktop "bento" dashboards (principal,
 // reception, accountant). Phones keep their existing screens: every page
 // renders these inside `hidden lg:flex`.
 
 export const BENTO = {
-  lavender: 'bg-[#E7DEFB]',
-  sky: 'bg-[#CDE9F6]',
-  mint: 'bg-[#D3EFDD]',
-  rose: 'bg-[#F8D3D1]',
-  butter: 'bg-[#FBE5A2]',
+  lavender: 'bg-gradient-to-br from-[#F1EAFF] to-[#D9C9FF] shadow-[0_14px_34px_-20px_rgba(108,72,214,0.55)]',
+  sky: 'bg-gradient-to-br from-[#E4F5FF] to-[#BCE2FB] shadow-[0_14px_34px_-20px_rgba(34,128,196,0.55)]',
+  mint: 'bg-gradient-to-br from-[#E3F9EB] to-[#B5EACB] shadow-[0_14px_34px_-20px_rgba(36,140,80,0.55)]',
+  rose: 'bg-gradient-to-br from-[#FFE7E6] to-[#FBC3C0] shadow-[0_14px_34px_-20px_rgba(214,72,72,0.5)]',
+  butter: 'bg-gradient-to-br from-[#FFF4CC] to-[#FCDA7E] shadow-[0_14px_34px_-20px_rgba(196,140,20,0.55)]',
 } as const;
 
 export function BentoCard({
@@ -68,12 +69,21 @@ export function BentoGreeting({ greetingText, firstName }: { greetingText: strin
   );
 }
 
-/** Page shell: icon rail on the left, scrolling content on the right. Desktop only. */
+/**
+ * Page shell: icon rail on the left, scrolling content on the right. Desktop only.
+ * The seasonal banner is drawn here (AppLayout's copy is hidden on lg via
+ * `[data-bento-shell]`) so the rail starts at the very top, beside it.
+ */
 export function BentoShell({ rail, children }: { rail: ReactNode; children: ReactNode }) {
+  const { user } = useAuth();
+  const bannerShown = useGreetingBannerShown();
   return (
-    <div className="hidden lg:flex flex-1 min-h-0 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
+    <div data-bento-shell className="hidden lg:flex flex-1 min-h-0 w-full bg-white font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       {rail}
-      <div className="flex-1 min-w-0 pr-6 xl:pr-8 pl-2 py-6 space-y-6 max-w-[1500px] mx-auto">{children}</div>
+      <div className="flex-1 min-w-0 pr-6 xl:pr-8 pl-2 py-6 space-y-6 max-w-[1500px] mx-auto">
+        {bannerShown && <WinterBanner firstName={user?.firstName ?? ''} inline />}
+        {children}
+      </div>
     </div>
   );
 }
