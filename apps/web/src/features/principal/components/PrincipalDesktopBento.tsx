@@ -174,7 +174,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
                     : `Not in: ${selectedPerson.shiftName} started ${selectedPerson.shiftStart}`}
             </div>
           </div>
-          <button type="button" onClick={() => onNavigate('/admin/attendance-qr')} className="text-[13px] font-semibold text-[#5F3DC4] hover:underline cursor-pointer shrink-0">
+          <button type="button" onClick={() => onNavigate('/principal/attendance-scanner')} className="text-[13px] font-semibold text-[#5F3DC4] hover:underline cursor-pointer shrink-0">
             Staff attendance →
           </button>
         </div>
