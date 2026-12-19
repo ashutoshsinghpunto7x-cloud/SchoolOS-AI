@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { z } from 'zod';
 import { userRepository, FindUsersOptions, PaginatedUsers } from './user.repository';
 import { studentRepository } from '../students/student.repository';
 import {
@@ -147,6 +148,17 @@ export const userService = {
     });
 
     return user;
+  },
+
+  /** Self-service: remembers the language on the account, so it follows the person to any device. */
+  async setMyLanguage(rawInput: unknown, ctx: AuthContext): Promise<{ language: 'hi' | 'en' }> {
+    const { language } = z.object({ language: z.enum(['hi', 'en']) }).parse(rawInput);
+    const res = await User.updateOne(
+      { _id: ctx.userId, schoolId: ctx.schoolId, deletedAt: { $exists: false } },
+      { $set: { language } },
+    );
+    if (res.matchedCount === 0) throw new NotFoundError('User');
+    return { language };
   },
 
   /** Self-service: any signed-in user picks (or clears) their illustrated avatar. */

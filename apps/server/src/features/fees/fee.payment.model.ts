@@ -24,6 +24,8 @@ export interface IFeePayment extends Document {
   /** Client-supplied key to make a payment submission safe to retry — a resend
    *  of the same key returns the original payment instead of creating a second one. */
   idempotencyKey?: string;
+  /** When the printed receipt was handed over (accountant home, "Receipts to give"). */
+  receiptGivenAt?: Date;
   metadata?: Record<string, unknown>;
 
   isDeleted: boolean;
@@ -58,6 +60,7 @@ const feePaymentSchema = new Schema<IFeePayment>(
     receiptNumber:  { type: String, trim: true },
     batchId:        { type: String, trim: true },
     idempotencyKey: { type: String, trim: true },
+    receiptGivenAt: { type: Date },
     metadata:       { type: Schema.Types.Mixed },
 
     isDeleted:      { type: Boolean, default: false },

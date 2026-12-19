@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useUpdateStudent } from '@/features/students/hooks/useStudents';
 import { useSendReceiptEmail } from '../hooks/useAccountantWorkspace';
+import { accountantHomeApi } from '../api/accountant-home.api';
 import { useWhatsappReceiptStatus, useRetryWhatsappReceipt } from '@/features/fees/hooks/useFees';
 import { feesApi } from '@/features/fees/api/fees.api';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
@@ -403,6 +404,8 @@ export function FeeReceiptSuccessScreen({
       } catch { setSaveState('idle'); }
     }
     window.print();
+    // Printed here, so it need not wait in "Receipts to give" on the accountant's home page.
+    if (paymentIds?.length) accountantHomeApi.markReceiptsGiven(paymentIds, true).catch(() => {});
   }, [paymentIds, receiptNumber, context.studentName]);
 
   useEffect(() => {

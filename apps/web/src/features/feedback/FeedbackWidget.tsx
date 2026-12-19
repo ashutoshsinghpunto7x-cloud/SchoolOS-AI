@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { Loader2, Mic, Send, Square, X } from 'lucide-react';
 import { OPEN_FEEDBACK_EVENT } from './openFeedback';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { savedParentLang } from '@/features/parent-workspace/lib/ParentLangContext';
 import { toast } from 'sonner';
 import { apiClient } from '@/services/api';
 import { cn } from '@/lib/utils';
@@ -10,10 +12,10 @@ import { useVoice, type VoiceLang } from '@/features/principal-assistant/hooks/u
 
 type Category = 'issue' | 'suggestion' | 'other';
 
-const CATEGORIES: Array<{ key: Category; label: string }> = [
-  { key: 'issue', label: 'Problem' },
-  { key: 'suggestion', label: 'Suggestion' },
-  { key: 'other', label: 'Other' },
+const CATEGORIES: Array<{ key: Category; hi: string; en: string }> = [
+  { key: 'issue', hi: 'परेशानी', en: 'Problem' },
+  { key: 'suggestion', hi: 'सुझाव', en: 'Suggestion' },
+  { key: 'other', hi: 'अन्य', en: 'Other' },
 ];
 
 /** "Send feedback" dialog, mounted once in AppLayout. There is no on-screen
@@ -22,6 +24,11 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
  *  Feedback screen. */
 export function FeedbackWidget() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  // Parents see this dialog in the language they picked; staff screens are in English.
+  const isParent = user?.role === 'parent';
+  const uiLang = isParent ? savedParentLang() : 'en';
+  const t = (hi: string, en: string) => (uiLang === 'hi' ? hi : en);
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<Category>('issue');
   const [message, setMessage] = useState('');
@@ -45,10 +52,14 @@ export function FeedbackWidget() {
   });
 
   useEffect(() => {
-    const openIt = () => { setTab('new'); setOpen(true); };
+    const openIt = () => {
+      setTab('new');
+      if (isParent) setLang(savedParentLang() === 'hi' ? 'hi-IN' : 'en-IN');
+      setOpen(true);
+    };
     window.addEventListener(OPEN_FEEDBACK_EVENT, openIt);
     return () => window.removeEventListener(OPEN_FEEDBACK_EVENT, openIt);
-  }, []);
+  }, [isParent]);
 
   const close = () => {
     voice.stopListening();
@@ -62,12 +73,12 @@ export function FeedbackWidget() {
     setSending(true);
     try {
       await apiClient.post('/feedback', { category, message: text, page: pathname, viaVoice: usedVoice });
-      toast.success('Thank you! Your feedback has been sent.');
+      toast.success(t('धन्यवाद! आपकी बात पहुँच गई।', 'Thank you! Your feedback has been sent.'));
       setMessage('');
       setUsedVoice(false);
       setOpen(false);
     } catch {
-      toast.error('Could not send feedback. Please try again.');
+      toast.error(t('नहीं भेजा जा सका। फिर कोशिश करें।', 'Could not send feedback. Please try again.'));
     } finally {
       setSending(false);
     }
@@ -79,22 +90,22 @@ export function FeedbackWidget() {
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={close}>
           <div
             role="dialog"
-            aria-label="Send feedback"
+            aria-label={t('ऐप के बारे में बताएँ', 'Send feedback')}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl"
           >
             <div className="mb-3 flex items-start justify-between">
               <div>
-                <h2 className="text-base font-bold text-[#1B2A4E]">Send feedback</h2>
-                <p className="text-xs text-gray-500">Facing a problem or have an idea? Tell us — type or speak.</p>
+                <h2 className="text-base font-bold text-[#1B2A4E]">{t('ऐप के बारे में बताएँ', 'Send feedback')}</h2>
+                <p className="text-xs text-gray-500">{t('परेशानी या सुझाव, लिखकर या बोलकर बताएँ।', 'Facing a problem or have an idea? Tell us — type or speak.')}</p>
               </div>
-              <button type="button" onClick={close} aria-label="Close" className="rounded-full p-1 text-gray-500 hover:bg-gray-100">
+              <button type="button" onClick={close} aria-label={t('बंद करें', 'Close')} className="rounded-full p-1 text-gray-500 hover:bg-gray-100">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="mb-3 flex gap-4 border-b border-gray-100 text-sm font-semibold">
-              {([['new', 'New'], ['mine', 'My feedback']] as const).map(([k, l]) => (
+              {([['new', t('नया', 'New')], ['mine', t('मेरे संदेश', 'My feedback')]] as const).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setTab(k)}
                   className={cn('-mb-px border-b-2 pb-2', tab === k ? 'border-[#1B2A4E] text-[#1B2A4E]' : 'border-transparent text-gray-400')}>{l}</button>
               ))}
@@ -102,15 +113,15 @@ export function FeedbackWidget() {
 
             {tab === 'mine' ? (
               <div className="max-h-72 space-y-2 overflow-y-auto">
-                {mine.isLoading && <p className="py-6 text-center text-sm text-gray-400">Loading…</p>}
-                {mine.data?.length === 0 && <p className="py-6 text-center text-sm text-gray-400">You haven't sent any feedback yet.</p>}
+                {mine.isLoading && <p className="py-6 text-center text-sm text-gray-400">{t('खुल रहा है…', 'Loading…')}</p>}
+                {mine.data?.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{t('आपने अभी कुछ नहीं भेजा है।', "You haven't sent any feedback yet.")}</p>}
                 {mine.data?.map((f) => (
                   <div key={f._id} className="rounded-xl bg-[#FBF8F3] p-3 text-sm">
                     <p className="text-gray-800">{f.message}</p>
                     {f.reply ? (
-                      <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800"><b>SchoolOS replied:</b> {f.reply}</p>
+                      <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800"><b>{t('जवाब:', 'SchoolOS replied:')}</b> {f.reply}</p>
                     ) : (
-                      <p className="mt-1 text-xs text-gray-400">{f.status === 'resolved' ? 'Resolved' : 'We have received this'}</p>
+                      <p className="mt-1 text-xs text-gray-400">{f.status === 'resolved' ? t('ठीक हो गया', 'Resolved') : t('हमें मिल गया है', 'We have received this')}</p>
                     )}
                   </div>
                 ))}
@@ -127,7 +138,7 @@ export function FeedbackWidget() {
                     category === c.key ? 'border-[#1B2A4E] bg-[#1B2A4E] text-white' : 'border-gray-200 text-gray-600',
                   )}
                 >
-                  {c.label}
+                  {c[uiLang]}
                 </button>
               ))}
             </div>
@@ -138,7 +149,7 @@ export function FeedbackWidget() {
               readOnly={voice.listening}
               rows={5}
               maxLength={4000}
-              placeholder="Describe the problem or your suggestion…"
+              placeholder={t('परेशानी या सुझाव लिखें…', 'Describe the problem or your suggestion…')}
               className="w-full resize-none rounded-xl border border-gray-200 bg-[#FBF8F3] p-3 text-sm text-gray-800 outline-none focus:border-[#254A9A]"
             />
 
@@ -156,7 +167,7 @@ export function FeedbackWidget() {
                     )}
                   >
                     {voice.listening ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
-                    {voice.listening ? 'Stop' : 'Speak'}
+                    {voice.listening ? t('रोकें', 'Stop') : t('बोलें', 'Speak')}
                   </button>
                   <button
                     type="button"
@@ -176,7 +187,7 @@ export function FeedbackWidget() {
                 className="ml-auto flex items-center gap-1.5 rounded-full bg-[#1B2A4E] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Send
+                {t('भेजें', 'Send')}
               </button>
             </div>
             </>)}

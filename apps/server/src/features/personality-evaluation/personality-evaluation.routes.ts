@@ -19,5 +19,7 @@ router.get('/class/:class/:section', wrap((req) => svc.getClass(req.params.class
 router.get('/student/:studentId', wrap((req) => svc.getStudentHistory(req.params.studentId, ctxOf(req))));
 router.get('/student/:studentId/profile', wrap((req) => svc.getProfile(req.params.studentId, ctxOf(req))));
 router.put('/student/:studentId', wrap((req) => svc.save(req.params.studentId, req.body, ctxOf(req)), 'Evaluation saved'));
+router.post('/student/:studentId/parent-summary/draft', wrap((req) => svc.draftParentSummary(req.params.studentId, ctxOf(req))));
+router.put('/student/:studentId/parent-summary', wrap((req) => svc.saveParentSummary(req.params.studentId, req.body, ctxOf(req)), 'Saved'));
 
 export default router;

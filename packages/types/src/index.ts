@@ -188,6 +188,8 @@ export interface AuthUser {
   lastName: string;
   /** Illustrated avatar picked in the profile section; unset = default avatar derived from the user id. */
   avatarPreset?: string;
+  /** Language picked in the app; unset = never chosen. */
+  language?: 'hi' | 'en';
   mustResetPassword?: boolean;
   mustResetPin?: boolean;
 }
@@ -288,6 +290,7 @@ export interface LoginResponse {
   user: AuthUser;
   mustResetPassword?: boolean;
   mustResetPin?: boolean;
+  language?: 'hi' | 'en';
   // Present only when the request carried the `X-Client-Platform: mobile`
   // header. Web never gets this in the body — it relies solely on the
   // httpOnly refresh-token cookie (see auth-cookies.ts) so the token is
@@ -1837,6 +1840,93 @@ export interface AccountantDashboardData {
   generatedAt: string;
 }
 
+// ── Accountant home (laptop dashboard) ───────────────────────────────────────
+
+/** One class+section bar: how many of its students have cleared every fee due this month. */
+export interface AccountantHomeClass {
+  key: string;
+  /** Short label, e.g. "4B" (or "4" when the class has one section). */
+  label: string;
+  total: number;
+  paid: number;
+  pendingAmount: number;
+  unpaidStudentIds: string[];
+}
+
+/** A student with fees overdue from two or more different months. */
+export interface AccountantHomeDefaulter {
+  studentId: string;
+  studentName: string;
+  classLabel: string;
+  months: number;
+  amount: number;
+  /** Due date of the oldest unpaid fee, YYYY-MM-DD. */
+  oldestDue: string;
+  /** Same value for brothers/sisters who share a parent phone number. */
+  familyKey: string;
+  hasPhone: boolean;
+}
+
+export interface AccountantMoneyRow {
+  id: string;
+  kind: 'fee' | 'other' | 'expense' | 'vendor' | 'voucher' | 'salary';
+  title: string;
+  detail: string;
+  channel: 'online' | 'counter';
+  modeLabel: string;
+  amount: number;
+  at: string;
+  /** Fee payments behind this row (several when months were paid together). */
+  paymentIds?: string[];
+}
+
+export interface AccountantReceiptToGive {
+  paymentIds: string[];
+  studentName: string;
+  classLabel: string;
+  amount: number;
+  at: string;
+}
+
+export interface AccountantHomeData {
+  /** YYYY-MM-DD in India time. */
+  today: string;
+  /** Last day of this month, YYYY-MM-DD. */
+  monthEnd: string;
+  fees: {
+    collected: number;
+    pending: number;
+    percent: number;
+    pendingStudents: number;
+    classes: AccountantHomeClass[];
+  };
+  defaulters: { families: number; rows: AccountantHomeDefaulter[] };
+  money: {
+    online: number;
+    counter: number;
+    paidOut: number;
+    /** Cash received today minus cash paid out today. */
+    cashBox: number;
+    cameIn: AccountantMoneyRow[];
+    wentOut: AccountantMoneyRow[];
+  };
+  /** Online payments from the last 7 days whose printed receipt has not been handed over. */
+  receiptsToGive: AccountantReceiptToGive[];
+}
+
+export interface CreateFeeInvoicePayload {
+  studentId: string;
+  feeRecordIds: string[];
+  /** Printed on the invoice only; the fee record itself is not changed. */
+  lateFee?: number;
+}
+
+export interface FeeInvoiceResult {
+  invoiceNumber: string;
+  total: number;
+  pdfBase64: string;
+}
+
 export interface ClassDefaulterGroup {
   class: string;
   section: string;
@@ -2108,6 +2198,8 @@ export interface SchoolEvent extends BaseEntity {
   endTime?: string;
   isAllDay: boolean;
   location?: string;
+  /** Other-language version of title, description and location, for parents. */
+  translation?: EventTranslation & { language: 'hi' | 'en'; checked: boolean; checkedByName?: string } | null;
   audience: EventAudience[];
   organizer?: string;
   notes?: string;
@@ -2122,6 +2214,12 @@ export interface SchoolEvent extends BaseEntity {
   metadata?: Record<string, unknown>;
 }
 
+export interface EventTranslation {
+  title: string;
+  description?: string;
+  location?: string;
+}
+
 export interface CreateEventPayload {
   title: string;
   description?: string;
@@ -2133,6 +2231,7 @@ export interface CreateEventPayload {
   endTime?: string;
   isAllDay?: boolean;
   location?: string;
+  translation?: EventTranslation;
   audience?: EventAudience[];
   organizer?: string;
   notes?: string;
@@ -6169,3 +6268,4 @@ export interface FrontOfficeBusRoute {
 }
 
 export * from './personality';
+export * from './school-labels';

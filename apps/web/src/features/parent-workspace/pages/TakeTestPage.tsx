@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Clock, ChevronLeft, ChevronRight, CheckCircle2, Trophy } from 'lucide-react';
+import { CheckCircle2, Clock } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useParentWorkspace } from '../hooks/useParentWorkspace';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Button, CARD, Loading, Notice, Page, ScreenHeader } from '../components/ui';
+import { useParentLang } from '../lib/ParentLangContext';
 import { useMockTestForTaking, useSubmitMockTest } from '@/features/mock-tests/hooks/useMockTests';
 import type { SubmitMockTestResult } from '@schoolos/types';
 
@@ -18,7 +20,8 @@ export function TakeTestPage() {
   const navigate = useNavigate();
   const { activeChild, isLoading: workspaceLoading } = useParentWorkspace();
 
-  const { data, isLoading, isError, error } = useMockTestForTaking(id, activeChild?._id);
+  const { t } = useParentLang();
+  const { data, isLoading, isError } = useMockTestForTaking(id, activeChild?._id);
   const submit = useSubmitMockTest();
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -42,13 +45,13 @@ export function TakeTestPage() {
         };
         const res = await submit.mutateAsync({ id, payload });
         setResult(res);
-        if (auto) toast.info('Time is up — your test was submitted automatically.');
-      } catch (err) {
+        if (auto) toast.info(t('समय पूरा हुआ। टेस्ट अपने आप जमा हो गया।', 'Time is up. The test was handed in by itself.'));
+      } catch {
         submittedRef.current = false;
-        toast.error('Could not submit', { description: err instanceof Error ? err.message : undefined });
+        toast.error(t('टेस्ट जमा नहीं हुआ। फिर कोशिश करें।', 'The test was not handed in. Please try again.'));
       }
     },
-    [id, activeChild, answers, submit],
+    [id, activeChild, answers, submit, t],
   );
 
   useEffect(() => {
@@ -61,121 +64,82 @@ export function TakeTestPage() {
     return () => clearTimeout(timer);
   }, [secondsLeft, result, handleSubmit]);
 
-  if (workspaceLoading || isLoading) {
-    return (
-      <div className="min-h-screen bg-[#FBF8F3] flex items-center justify-center">
-        <div className="h-40 w-full max-w-md bg-gray-100 rounded-2xl animate-pulse mx-4" />
-      </div>
-    );
-  }
+  if (workspaceLoading || isLoading) return <Page><Loading rows={3} /></Page>;
+
+  const back = <Button tone="light" onClick={() => navigate('/parent/tests', { replace: true })}>{t('टेस्ट की सूची', 'All tests')}</Button>;
 
   if (isError || !data) {
     return (
-      <div className="min-h-screen bg-[#FBF8F3]">
-        <EmptyState icon={Clock} title="This test isn't available" description={error instanceof Error ? error.message : 'It may not be open right now.'} />
-        <div className="text-center pb-8">
-          <button type="button" onClick={() => navigate('/parent/tests')} className="text-sm font-semibold text-[#1B2A4E]">Back to tests</button>
-        </div>
-      </div>
+      <>
+        <ScreenHeader title={t('अभ्यास टेस्ट', 'Practice test')} backTo="/parent/tests" />
+        <Page>
+          <div className={CARD}><Notice text={t('यह टेस्ट अभी खुला नहीं है।', 'This test is not open right now.')} /></div>
+          {back}
+        </Page>
+      </>
     );
   }
 
   if (result) {
     return (
-      <div className="min-h-screen bg-[#FBF8F3] flex items-center justify-center px-4">
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 max-w-md w-full text-center">
-          <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-gray-900">Test submitted</h1>
-          <p className="text-4xl font-bold text-[#1B2A4E] mt-4 tabular-nums">{result.score} / {result.totalMarks}</p>
-          <p className="text-sm text-gray-500 mt-1">{result.correctCount} of {result.totalQuestions} correct · {result.scorePercent}%</p>
-          {result.mode === 'ranked' && result.rank && (
-            <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1B2A4E]">
-              <Trophy className="w-4 h-4" /> Rank #{result.rank}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => navigate('/parent/tests')}
-            className="mt-6 w-full h-11 rounded-xl bg-[#1B2A4E] hover:bg-purple-800 text-white text-sm font-semibold transition-colors"
-          >
-            Back to tests
-          </button>
-        </div>
-      </div>
+      <Page className="pt-12">
+        <section className={cn(CARD, 'p-6 text-center')}>
+          <CheckCircle2 className="w-14 h-14 text-[#16713F] mx-auto" aria-hidden="true" />
+          <h1 className="text-lg font-semibold mt-3 mb-0">{t('टेस्ट जमा हो गया', 'Test handed in')}</h1>
+          <p className="text-[36px] font-semibold m-0 tabular-nums">{result.score} / {result.totalMarks}</p>
+          <p className="text-base text-[#55607A] m-0">
+            {t(`${result.totalQuestions} में से ${result.correctCount} सही`, `${result.correctCount} of ${result.totalQuestions} correct`)}
+          </p>
+          {result.mode === 'ranked' && result.rank && <p className="text-base font-semibold mt-2 mb-0">{t(`स्थान: ${result.rank}`, `Rank: ${result.rank}`)}</p>}
+        </section>
+        {back}
+      </Page>
     );
   }
 
   const { test, questions } = data;
   const question = questions[current];
-  const answeredCount = Object.keys(answers).length;
-  const timeCritical = secondsLeft !== null && secondsLeft <= 60;
+  const answered = Object.keys(answers).length;
+  const isLast = current === questions.length - 1;
+  const hurry = secondsLeft !== null && secondsLeft <= 60;
 
   return (
-    <div className="min-h-screen bg-[#FBF8F3] pb-8">
-      <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+    <>
+      <header className="sticky top-0 z-20 bg-[#FDF8F0] border-b border-[#EFE7D8]">
+        <div className="max-w-[520px] mx-auto min-h-16 px-4 py-2 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-base font-bold text-gray-900 truncate">{test.title}</p>
-            <p className="text-xs text-gray-400">Question {current + 1} of {questions.length}</p>
+            <h1 className="text-base font-semibold truncate m-0">{test.title}</h1>
+            <p className="text-[15px] text-[#55607A] m-0">{t(`सवाल ${current + 1}, कुल ${questions.length}`, `Question ${current + 1} of ${questions.length}`)}</p>
           </div>
-          <div className={`flex items-center gap-1.5 text-sm font-bold tabular-nums shrink-0 ${timeCritical ? 'text-red-600' : 'text-gray-700'}`}>
-            <Clock className="w-4 h-4" /> {secondsLeft !== null ? formatClock(secondsLeft) : '--:--'}
-          </div>
+          <p role="timer" aria-label={t('बचा हुआ समय', 'Time left')} className={cn('flex items-center gap-1.5 text-lg font-semibold tabular-nums shrink-0 m-0', hurry && 'text-[#B3261E]')}>
+            <Clock className="w-5 h-5" aria-hidden="true" /> {secondsLeft !== null ? formatClock(secondsLeft) : '--:--'}
+          </p>
         </div>
       </header>
-
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 sm:p-6">
-          <p className="text-base font-semibold text-gray-900 mb-4">{question.questionText}</p>
-          <div className="space-y-2.5">
-            {question.options.map((opt, oi) => (
-              <button
-                key={oi}
-                type="button"
-                onClick={() => setAnswers((prev) => ({ ...prev, [question._id]: oi }))}
-                className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
-                  answers[question._id] === oi
-                    ? 'border-purple-600 bg-[#EEF1F8] text-purple-800 font-semibold'
-                    : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                {String.fromCharCode(65 + oi)}. {opt}
-              </button>
-            ))}
+      <Page className="pb-8">
+        <section className={cn(CARD, 'p-4')}>
+          <p className="text-lg leading-snug font-semibold m-0">{question.questionText}</p>
+          <div className="mt-4 space-y-2.5">
+            {question.options.map((option, i) => {
+              const on = answers[question._id] === i;
+              return (
+                <button key={i} type="button" aria-pressed={on} onClick={() => setAnswers((prev) => ({ ...prev, [question._id]: i }))}
+                  className={cn('w-full min-h-[52px] px-4 py-3 rounded-2xl border text-left text-base', on ? 'bg-[#1B2A4E] border-[#1B2A4E] text-white font-semibold' : 'bg-white border-[#B9C8E0]')}>
+                  {String.fromCharCode(65 + i)}. {option}
+                </button>
+              );
+            })}
           </div>
+        </section>
+        <p className="text-[15px] text-center text-[#55607A] m-0">{t(`${questions.length} में से ${answered} के जवाब दिए`, `${answered} of ${questions.length} answered`)}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button tone="light" disabled={current === 0} onClick={() => setCurrent((c) => c - 1)}>{t('पिछला', 'Back')}</Button>
+          {isLast
+            ? <Button tone="orange" disabled={submit.isPending} onClick={() => void handleSubmit(false)}>{submit.isPending ? t('रुकिए…', 'Please wait…') : t('जमा करें', 'Hand in')}</Button>
+            : <Button onClick={() => setCurrent((c) => c + 1)}>{t('अगला', 'Next')}</Button>}
         </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setCurrent((c) => Math.max(0, c - 1))}
-            disabled={current === 0}
-            className="flex items-center gap-1 px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 disabled:opacity-40"
-          >
-            <ChevronLeft className="w-4 h-4" /> Previous
-          </button>
-          <p className="text-xs text-gray-400">{answeredCount} / {questions.length} answered</p>
-          {current < questions.length - 1 ? (
-            <button
-              type="button"
-              onClick={() => setCurrent((c) => Math.min(questions.length - 1, c + 1))}
-              className="flex items-center gap-1 px-4 py-2 rounded-xl bg-[#1B2A4E] hover:bg-purple-800 text-white text-sm font-semibold"
-            >
-              Next <ChevronRight className="w-4 h-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void handleSubmit(false)}
-              disabled={submit.isPending}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold"
-            >
-              {submit.isPending ? 'Submitting…' : 'Submit Test'}
-            </button>
-          )}
-        </div>
-      </main>
-    </div>
+      </Page>
+    </>
   );
 }
 

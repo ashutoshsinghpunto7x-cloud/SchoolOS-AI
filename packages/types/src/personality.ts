@@ -457,6 +457,39 @@ export interface PersonalityTrait {
   earlier?: { cycleKey: string; position: number }[];
 }
 
+/** A few lines for parents in both languages, read and saved by the class teacher. */
+export interface PersonalityParentSummary {
+  hi: string;
+  en: string;
+  /** One thing to try at home. */
+  tryHi: string;
+  tryEn: string;
+  /** The first draft came from AI. */
+  fromAi?: boolean;
+  checkedByName?: string;
+  checkedByNameHi?: string;
+  checkedAt?: string;
+}
+
+export type SavePersonalityParentSummary = Pick<PersonalityParentSummary, 'hi' | 'en' | 'tryHi' | 'tryEn' | 'fromAi'>;
+
+/** Short names for the spectrum questions a parent sees as dots, most telling first.
+ *  Only questions whose high end is a nameable quality are here. */
+export const PERSONALITY_TRAIT_NAMES: { id: string; hi: string; en: string }[] = [
+  { id: 'L3', hi: 'जिज्ञासा',             en: 'Curious' },
+  { id: 'S4', hi: 'मदद करना',            en: 'Helpful' },
+  { id: 'E4', hi: 'खुलकर बोलना',         en: 'Speaks up' },
+  { id: 'C3', hi: 'दूसरों का ख़याल',      en: 'Caring' },
+  { id: 'S1', hi: 'मिलनसार',             en: 'Friendly' },
+  { id: 'N3', hi: 'अपने आप काम करना',    en: 'Works on their own' },
+  { id: 'L7', hi: 'ज़िम्मेदारी',          en: 'Responsible' },
+  { id: 'C2', hi: 'पहल करना',            en: 'Takes the lead' },
+  { id: 'L8', hi: 'समय पर काम',          en: 'On time' },
+  { id: 'E2', hi: 'हार के बाद सँभलना',    en: 'Bounces back' },
+  { id: 'L2', hi: 'ध्यान लगाना',          en: 'Focus' },
+  { id: 'N4', hi: 'नई चीज़ों में रुचि',    en: 'Open to new things' },
+];
+
 export interface PersonalityProfile {
   childId: string;
   name: string;
@@ -477,6 +510,10 @@ export interface PersonalityProfile {
   summary: { hi: string; en: string };
   /** "Habits to nurture" gathered from the chosen options. */
   habits: { hi: string; en: string }[];
+  /** Missing until the class teacher has checked it. */
+  parentSummary?: PersonalityParentSummary;
+  evaluatedByName: string;
+  evaluatedByNameHi?: string;
   /** Teacher-only; stripped for parents. */
   note?: string;
 }

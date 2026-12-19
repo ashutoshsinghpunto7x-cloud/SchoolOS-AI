@@ -98,6 +98,7 @@ export type AuditAction =
   | 'fee.deleted'
   | 'fee.payment_recorded'
   | 'fee.bulk_payment_recorded'
+  | 'fee.invoice_created'
   | 'fee.receipt_emailed'
   | 'fee.defaulters_emailed'
   | 'fee.reminder_sent'

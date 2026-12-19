@@ -9,11 +9,12 @@ export const accountantWorkspaceKeys = {
   classSummary: (klass: string, section: string) => ['accountant-workspace', 'class-fee-summary', klass, section] as const,
 };
 
-export const useAccountantDashboard = () =>
+export const useAccountantDashboard = (enabled = true) =>
   useQuery({
     queryKey: accountantWorkspaceKeys.dashboard,
     queryFn:  accountantWorkspaceApi.getDashboard,
     staleTime: 30_000,
+    enabled,
   });
 
 /** `enabled: false` by default from callers that only need this on-demand (e.g. opening a "send reminder" modal) — avoids fetching up to 1000 records on every dashboard view. */

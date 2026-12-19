@@ -16,6 +16,8 @@ export const sendFeeReminderSchema = z.object({
   class: z.string().trim().optional(),
   section: z.string().trim().optional(),
   studentIds: z.array(z.string()).optional(),
+  /** Only count fees due on or before this day, so a reminder never asks for a future month. */
+  dueBefore: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 const broadcastMessage = z.object({

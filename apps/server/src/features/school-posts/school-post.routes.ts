@@ -13,6 +13,7 @@ const canPost = authorize('teacher', 'principal', 'admin');
 router.get('/targets', canPost, schoolPostController.getTargets);
 router.get('/', canPost, schoolPostController.list);
 router.post('/', canPost, postPhotosUploadMiddleware, schoolPostController.create);
+router.put('/:id/translation', canPost, schoolPostController.saveTranslation);
 router.delete('/:id', canPost, schoolPostController.remove);
 router.get('/:id/photos/:photoId', authorize('teacher', 'principal', 'admin', 'parent'), schoolPostController.getPhoto);
 

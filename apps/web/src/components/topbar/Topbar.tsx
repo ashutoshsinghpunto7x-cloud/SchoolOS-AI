@@ -10,6 +10,7 @@ import { ReminderPanel } from '@/features/reminders/components/ReminderPanel';
 import { PrincipalSearchBar } from '@/features/principal/components/PrincipalSearchBar';
 import { AppLauncherModal } from './AppLauncherModal';
 import { ReceptionTopNav } from '@/features/reception/components/shell/ReceptionTopNav';
+import { AccountantTopNav } from '@/features/accountant-workspace/components/shell/AccountantTopNav';
 import { useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
 import { ACCOUNTANT_HERO_GRADIENT_STYLE } from '@/features/accountant-workspace/gradient';
 import { SUPPORT_PHONE } from '@/lib/support';
@@ -397,13 +398,13 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
           aria-label="Open account menu"
           aria-expanded={profileMenuOpen}
           className={cn(
-            isReception ? 'w-11 h-11' : 'w-[42px] h-[42px]',
+            isReception || isAccountant ? 'w-11 h-11' : 'w-[42px] h-[42px]',
             'rounded-full font-bold text-[13px] flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-[#D9822B]/40 transition-all select-none',
             user?.avatarPreset ? 'bg-transparent' : 'bg-[#1B2A4E] text-[#F5B332]',
           )}
           title={`${displayName} · ${ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}`}
         >
-          {user?.avatarPreset ? <MyAvatar size={isReception ? 44 : 42} /> : initials}
+          {user?.avatarPreset ? <MyAvatar size={isReception || isAccountant ? 44 : 42} /> : initials}
         </button>
         {profileMenuOpen && (
           <ProfileMenu
@@ -418,11 +419,12 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
     );
     return (
       <>
-        {/* Reception swaps this bar for a text menu on laptops; its left rail comes from AppLayout. */}
+        {/* Reception and accounts swap this bar for a text menu on laptops; their left rail comes from AppLayout. */}
         {isReception && <ReceptionTopNav account={desktopAccount} />}
+        {isAccountant && <AccountantTopNav account={desktopAccount} />}
 
         {/* Desktop Top App Bar (Exact 76px Spec Match) */}
-        <header className={cn("hidden md:flex h-[76px] shrink-0 bg-white border-b border-[#E8E2D6] px-7 items-center justify-between sticky top-0 z-40 shadow-[0_1px_3px_rgba(27,42,78,0.03)] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]", isReception && 'lg:hidden')}>
+        <header className={cn("hidden md:flex h-[76px] shrink-0 bg-white border-b border-[#E8E2D6] px-7 items-center justify-between sticky top-0 z-40 shadow-[0_1px_3px_rgba(27,42,78,0.03)] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]", (isReception || isAccountant) && 'lg:hidden')}>
           {/* Left: Back button (when on inner screen) + Logo + Title */}
           <div className="flex items-center gap-2.5 min-w-[230px] shrink-0">
             {!isAtHome && (

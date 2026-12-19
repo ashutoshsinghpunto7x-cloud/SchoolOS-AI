@@ -6,6 +6,7 @@ import type {
   EventType,
   EventAudience,
 } from '@schoolos/types';
+import { TranslationDialog } from '@/features/translations/TranslationDialog';
 import { FormSection } from '@/features/students/components/FormSection';
 import { EVENT_TYPE_LABEL } from './EventTypeBadge';
 
@@ -67,6 +68,9 @@ export const EventForm = ({
     tags:        defaultValues?.tags?.join(', ') ?? '',
   });
 
+  // Filled in and valid, waiting for its translation to be checked.
+  const [checking, setChecking] = useState<CreateEventPayload | null>(null);
+  const [saveError, setSaveError] = useState('');
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -114,7 +118,23 @@ export const EventForm = ({
       tags:        form.tags.split(',').map((t) => t.trim()).filter(Boolean),
     };
 
-    await onSubmit(payload);
+    // Only parents read the translation, and an unchanged text keeps the checked one.
+    const forParents = payload.audience?.some((a) => a === 'all' || a === 'parents');
+    const was = defaultValues;
+    const sameText = !!was?.translation?.checked && was.title === payload.title
+      && (was.description || undefined) === payload.description && (was.location || undefined) === payload.location;
+    setSaveError('');
+    if (forParents && !sameText) setChecking(payload);
+    else await onSubmit(payload);
+  }
+
+  async function finish(payload: CreateEventPayload) {
+    setSaveError('');
+    try {
+      await onSubmit(payload);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not save the event. Please try again.');
+    }
   }
 
   const inputCls = (field: keyof FormState) =>
@@ -123,6 +143,18 @@ export const EventForm = ({
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-6">
+      {checking && (
+        <TranslationDialog
+          text={{ title: checking.title, description: checking.description, location: checking.location }}
+          confirmLabel={submitLabel}
+          skipLabel="Save without a translation"
+          isSaving={isLoading}
+          error={saveError}
+          onConfirm={(translation) => void finish({ ...checking, translation })}
+          onSkip={() => void finish(checking)}
+          onClose={() => setChecking(null)}
+        />
+      )}
       {/* Section 1 — Basic Info */}
       <FormSection number={1} title="Event Details" description="Title, type, and dates">
         <div className="flex flex-col gap-4">

@@ -1,44 +1,39 @@
-import { NavLink } from 'react-router-dom';
-import { useBuddyTip } from '@/features/companion/useBuddyTip';
-import { Home, BookOpen, CalendarCheck, Wallet, MoreHorizontal, Sparkles } from 'lucide-react';
-
-const NAV = [
-  { to: '/parent', icon: Home, label: 'Home', end: true },
-  { to: '/parent/academics', icon: BookOpen, label: 'Academics', end: false },
-  { to: '/parent/attendance', icon: CalendarCheck, label: 'Attendance', end: false },
-  { to: '/parent/school', icon: Sparkles, label: 'School', end: false },
-  { to: '/parent/fees', icon: Wallet, label: 'Fees', end: false },
-  { to: '/parent/more', icon: MoreHorizontal, label: 'More', end: false },
-];
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Award, Home, IndianRupee, MessageCircle, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useParentLang } from '../lib/ParentLangContext';
+import { useSheet } from '../hooks/useSheet';
 
 export function ParentBottomNav() {
-  const buddyTip = useBuddyTip();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const sheet = useSheet();
+  const { t } = useParentLang();
+
+  const items: { label: string; icon: LucideIcon; active: boolean; onClick: () => void }[] = [
+    { label: t('होम', 'Home'), icon: Home, active: pathname === '/parent', onClick: () => navigate('/parent') },
+    { label: t('फ़ीस', 'Fees'), icon: IndianRupee, active: /^\/parent\/(fees|receipts)/.test(pathname), onClick: () => navigate('/parent/fees') },
+    { label: t('रिज़ल्ट', 'Results'), icon: Award, active: /^\/parent\/(results|academics)/.test(pathname), onClick: () => navigate('/parent/results') },
+    { label: t('संपर्क', 'Contact'), icon: MessageCircle, active: false, onClick: () => sheet.open('contact') },
+  ];
+
   return (
     <nav
-      aria-label="Parent navigation"
-      className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur-sm border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      aria-label={t('मुख्य मेन्यू', 'Main menu')}
+      className="print:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pointer-events-none"
     >
-      <div className="flex items-center h-16">
-        {NAV.map(({ to, icon: Icon, label, end }) => (
-          <NavLink key={to} to={to} end={end} className="flex-1" {...buddyTip(to, 'icon', label)}>
-            {({ isActive }) => (
-              <div
-                className={`flex flex-col items-center gap-0.5 py-1.5 transition-all duration-200 ${
-                  isActive ? 'text-[#1B2A4E]' : 'text-gray-400 hover:text-gray-600'
-                }`}
-              >
-                <div
-                  className={`w-11 h-7 rounded-xl flex items-center justify-center transition-all duration-200 ${
-                    isActive ? 'bg-[#EEF1F8]' : ''
-                  }`}
-                >
-                  <Icon className="w-[19px] h-[19px]" strokeWidth={isActive ? 2.5 : 1.75} />
-                </div>
-                <span className="text-[10px] font-semibold tracking-wide">{label}</span>
-              </div>
-            )}
-          </NavLink>
+      <div className="pointer-events-auto max-w-[496px] mx-auto grid grid-cols-4 gap-1 p-1.5 rounded-[26px] bg-[#1B2A4E] shadow-[0_8px_24px_rgba(27,42,78,0.28)]">
+        {items.map(({ label, icon: Icon, active, onClick }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={onClick}
+            aria-current={active ? 'page' : undefined}
+            className={cn('h-14 rounded-[20px] flex flex-col items-center justify-center gap-0.5 text-sm font-medium text-white transition-colors', active ? 'bg-[#2F4A8A]' : 'hover:bg-white/10')}
+          >
+            <Icon className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
+            {label}
+          </button>
         ))}
       </div>
     </nav>

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Search, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { CompanionBuddy, SiriMiniOrb } from './CompanionBuddy';
+import { SiriMiniOrb } from './CompanionBuddy';
 import {
   companionConfigFor,
   findCompanionRoute,
@@ -168,20 +168,10 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
 // (mounted by PrincipalAssistantWidget in AppLayout).
 export const RoleCompanion = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const role = user?.role;
   const config = companionConfigFor(role);
   if (!config || role === 'principal' || role === 'incharge' || role === 'admin') return null;
 
-  if (role === 'parent') {
-    return (
-      <CompanionBuddy
-        config={config}
-        label="Ask about your child"
-        onActivate={() => navigate('/parent', { state: { openAssistant: true } })}
-      />
-    );
-  }
   if (role === 'teacher') return <TeacherAssistantWidget />;
   if (role === 'accountant') return <AccountantAssistantWidget />;
   return <QuickGuideAssistant config={config} />;

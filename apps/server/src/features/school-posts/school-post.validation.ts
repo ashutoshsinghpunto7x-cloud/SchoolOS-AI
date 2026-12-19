@@ -44,6 +44,9 @@ export const createSchoolPostSchema = z
     dueDate: z.union([isoDay, z.literal('')]).optional().transform((v) => v || undefined),
     category: z.union([z.enum(ACTIVITY_CATEGORIES), z.literal('')]).optional().transform((v) => v || undefined),
     activityDate: z.union([isoDay, z.literal('')]).optional().transform((v) => v || undefined),
+    // Read (and maybe corrected) by the person posting.
+    translatedTitle: optionalText(400),
+    translatedDescription: optionalText(4000),
   })
   .superRefine((v, ctx) => {
     const need = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });

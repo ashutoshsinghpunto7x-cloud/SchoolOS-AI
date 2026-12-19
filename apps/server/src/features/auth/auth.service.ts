@@ -25,7 +25,7 @@ export const authService = {
     ip?: string
   ): Promise<{
     accessToken: string; refreshToken: string; sessionId: string; user: AccessTokenPayload;
-    mustResetPassword?: boolean; mustResetPin?: boolean;
+    mustResetPassword?: boolean; mustResetPin?: boolean; language?: 'hi' | 'en';
   }> {
     const { identifier: rawIdentifier, password } = loginSchema.parse(rawInput);
     const identifier = rawIdentifier.trim().toLowerCase();
@@ -124,6 +124,7 @@ export const authService = {
       accessToken, refreshToken, sessionId, user: payload,
       mustResetPassword: user.mustResetPassword || undefined,
       mustResetPin: user.mustResetPin || undefined,
+      language: user.language,
     };
   },
 
@@ -192,7 +193,7 @@ export const authService = {
     });
   },
 
-  async me(userId: string): Promise<AccessTokenPayload & { avatarPreset?: string; lastLoginAt?: Date; mustResetPassword?: boolean; mustResetPin?: boolean }> {
+  async me(userId: string): Promise<AccessTokenPayload & { avatarPreset?: string; language?: 'hi' | 'en'; lastLoginAt?: Date; mustResetPassword?: boolean; mustResetPin?: boolean }> {
     const user = await userRepository.findByIdForAuth(userId);
     if (!user) throw new UnauthorizedError('User not found');
     return {
@@ -203,6 +204,7 @@ export const authService = {
       firstName: user.firstName,
       lastName: user.lastName,
       avatarPreset: user.avatarPreset || undefined,
+      language: user.language,
       lastLoginAt: user.lastLoginAt,
       mustResetPassword: user.mustResetPassword || undefined,
       mustResetPin: user.mustResetPin || undefined,

@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import type { SavePersonalityParentSummary } from '@schoolos/types';
 
 export interface IPersonalityEvaluation extends Document {
   schoolId: string;
@@ -11,6 +12,8 @@ export interface IPersonalityEvaluation extends Document {
   answers: { questionId: string; values: string[] }[];
   /** Teacher's private observation — never exposed to parents. */
   note?: string;
+  /** What parents read, checked by the teacher. Dropped when the answers change. */
+  parentSummary?: SavePersonalityParentSummary & { checkedByName: string; checkedAt: Date };
   status: 'draft' | 'submitted';
   evaluatedById: string;
   evaluatedByName: string;
@@ -29,6 +32,18 @@ const schema = new Schema<IPersonalityEvaluation>(
     cycleKey: { type: String, required: true },
     answers: [{ _id: false, questionId: { type: String, required: true }, values: { type: [String], default: [] } }],
     note: { type: String, trim: true, maxlength: 1000 },
+    parentSummary: {
+      type: new Schema({
+        hi: { type: String, required: true, trim: true, maxlength: 800 },
+        en: { type: String, required: true, trim: true, maxlength: 800 },
+        tryHi: { type: String, required: true, trim: true, maxlength: 400 },
+        tryEn: { type: String, required: true, trim: true, maxlength: 400 },
+        fromAi: { type: Boolean },
+        checkedByName: { type: String, required: true },
+        checkedAt: { type: Date, required: true },
+      }, { _id: false }),
+      default: undefined,
+    },
     status: { type: String, enum: ['draft', 'submitted'], default: 'draft' },
     evaluatedById: { type: String, required: true },
     evaluatedByName: { type: String, required: true },

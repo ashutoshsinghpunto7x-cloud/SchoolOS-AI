@@ -72,6 +72,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       ...data.user,
       mustResetPassword: data.mustResetPassword ?? data.user.mustResetPassword,
       mustResetPin: data.mustResetPin ?? data.user.mustResetPin,
+      language: data.language ?? data.user.language,
     };
     setUser(mergedUser);
     return mergedUser;

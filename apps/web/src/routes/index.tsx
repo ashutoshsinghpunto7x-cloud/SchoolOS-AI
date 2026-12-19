@@ -935,21 +935,21 @@ const ParentDashboardPage = lazyPage(
   () => import('@/features/parent-workspace/pages/ParentDashboardPage'),
   'ParentDashboardPage',
 );
-const ParentAcademicsPage = lazyPage(
-  () => import('@/features/parent-workspace/pages/AcademicsPage'),
-  'AcademicsPage',
+const ParentResultsPage = lazyPage(
+  () => import('@/features/parent-workspace/pages/ResultsPage'),
+  'ResultsPage',
 );
-const ParentAttendancePage = lazyPage(
-  () => import('@/features/parent-workspace/pages/AttendancePage'),
-  'AttendancePage',
+const ParentReceiptsPage = lazyPage(
+  () => import('@/features/parent-workspace/pages/ReceiptsPage'),
+  'ReceiptsPage',
 );
 const ParentFeesPage = lazyPage(
   () => import('@/features/parent-workspace/pages/FeesPage'),
   'FeesPage',
 );
-const ParentMorePage = lazyPage(
-  () => import('@/features/parent-workspace/pages/MorePage'),
-  'MorePage',
+const ParentPaymentDonePage = lazyPage(
+  () => import('@/features/parent-workspace/pages/PaymentDonePage'),
+  'PaymentDonePage',
 );
 const ParentReportCardPage = lazyPage(
   () => import('@/features/parent-workspace/pages/ReportCardPage'),
@@ -1272,13 +1272,16 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
                     element: <ParentLayout />,
                     children: [
                       { path: 'parent', element: <ParentDashboardPage /> },
-                      { path: 'parent/academics', element: <ParentAcademicsPage /> },
+                      { path: 'parent/results', element: <ParentResultsPage /> },
+                      { path: 'parent/academics', element: <Navigate to="/parent/results" replace /> },
                       { path: 'parent/academics/report-card', element: <ParentReportCardPage /> },
-                      { path: 'parent/attendance', element: <ParentAttendancePage /> },
+                      { path: 'parent/attendance', element: <Navigate to="/parent?sheet=attendance" replace /> },
                       { path: 'parent/fees', element: <ParentFeesPage /> },
+                      { path: 'parent/fees/done', element: <ParentPaymentDonePage /> },
+                      { path: 'parent/receipts', element: <ParentReceiptsPage /> },
                       { path: 'parent/tests', element: <ParentTestsPage /> },
                       { path: 'parent/tests/:id/take', element: <ParentTakeTestPage /> },
-                      { path: 'parent/more', element: <ParentMorePage /> },
+                      { path: 'parent/more', element: <Navigate to="/parent?sheet=more" replace /> },
                       { path: 'parent/personality', element: <ParentPersonalityPage /> },
                       { path: 'parent/teacher-feedback', element: <ParentTeacherFeedbackPage /> },
                       { path: 'parent/transport', element: <ParentTransportPage /> },

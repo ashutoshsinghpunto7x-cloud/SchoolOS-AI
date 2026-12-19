@@ -1,280 +1,196 @@
-import type { CSSProperties } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
-import {
-  AlertCircle,
-  BookOpen,
-  Bus,
-  CheckCircle2,
-  CreditCard,
-  GraduationCap,
-  Home,
-  Receipt,
-  Wallet,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, ChevronRight, Loader2, Phone, FileText } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { parentWorkspaceApi } from '../api/parent-workspace.api';
-import { useParentWorkspace } from '../hooks/useParentWorkspace';
-import { ParentScreenHeader } from '../components/ParentScreenHeader';
-import { EmptyState } from '@/components/ui/EmptyState';
-import type { FeeRecordView, FeeStatus } from '../types';
+import { KidAvatar } from '../components/KidAvatar';
+import { Button, CARD, LoadError, Loading, NoChildren, Page, ScreenHeader } from '../components/ui';
+import { useContacts } from '../hooks/useContacts';
+import { feesKey, useFees } from '../hooks/useFees';
+import { useNames, useParentWorkspace } from '../hooks/useParentWorkspace';
+import { dayMonth } from '../lib/parentDates';
+import { useParentLang } from '../lib/ParentLangContext';
+import { prettyPhone, telLink, tenDigits } from '../lib/phone';
+import { openRazorpay } from '../lib/razorpay';
+import type { PaymentResult, UnpaidFee } from '../types';
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0 },
-};
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
-const STATUS_BADGE: Record<FeeStatus, string> = {
-  paid: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-  pending: 'bg-amber-50 text-amber-900 border border-amber-200',
-  partially_paid: 'bg-amber-50 text-amber-900 border border-amber-200',
-  overdue: 'bg-rose-50 text-rose-800 border border-rose-200',
-  waived: 'bg-slate-100 text-slate-600 border border-slate-200',
-};
-
-const STATUS_LABEL: Record<FeeStatus, string> = {
-  paid: 'Paid',
-  pending: 'Due',
-  partially_paid: 'Partially paid',
-  overdue: 'Overdue',
-  waived: 'Waived',
-};
-
-const HEAD_LABEL: Record<FeeRecordView['feeHead'], string> = {
-  tuition: 'Tuition Fee',
-  admission: 'Admission Fee',
-  examination: 'Exam Fee',
-  transport: 'Transport Fee',
-  hostel: 'Hostel Fee',
-  miscellaneous: 'Activity / Other',
-};
-
-const HEAD_STYLE: Record<FeeRecordView['feeHead'], { icon: typeof Wallet; cls: string }> = {
-  tuition: { icon: GraduationCap, cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  admission: { icon: BookOpen, cls: 'bg-teal-50 text-teal-700 border-teal-200' },
-  examination: { icon: Receipt, cls: 'bg-violet-50 text-violet-700 border-violet-200' },
-  transport: { icon: Bus, cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  hostel: { icon: Home, cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  miscellaneous: { icon: CreditCard, cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-};
-
-function money(n: number): string {
-  return `₹${n.toLocaleString('en-IN')}`;
+function FeeRow({ fee, checked, onToggle }: { fee: UnpaidFee; checked: boolean; onToggle?: () => void }) {
+  const { children } = useParentWorkspace();
+  const { lang, t, both } = useParentLang();
+  const names = useNames();
+  const index = children.findIndex((c) => c._id === fee.childId);
+  const child = children[index];
+  const body = (
+    <>
+      {child && <KidAvatar child={child} index={index} size={44} />}
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold">{child ? names.first(child) : ''}</span>
+        <span className="block text-[15px] text-[#55607A]">{both(fee.label)}</span>
+        <span className={cn('block text-sm', fee.overdue ? 'text-[#B3261E] font-medium' : 'text-[#55607A]')}>
+          {fee.overdue
+            ? t(`${dayMonth(fee.dueDate, lang)} तक भरनी थी`, `Was due on ${dayMonth(fee.dueDate, lang)}`)
+            : t(`${dayMonth(fee.dueDate, lang)} तक`, `By ${dayMonth(fee.dueDate, lang)}`)}
+        </span>
+      </span>
+      <span className="text-base font-semibold tabular-nums">{rupees(fee.balance)}</span>
+    </>
+  );
+  if (!onToggle) return <div className="flex items-center gap-3 py-3">{body}</div>;
+  return (
+    <label className="flex items-center gap-3 py-3 cursor-pointer">
+      {body}
+      <input type="checkbox" className="peer sr-only" checked={checked} onChange={onToggle} />
+      <span aria-hidden="true" className={cn(
+        'w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-[#1F4AA0]',
+        checked ? 'bg-[#1F4AA0] border-[#1F4AA0] text-white' : 'bg-white border-[#7C879E]',
+      )}>
+        {checked && <Check className="w-5 h-5" strokeWidth={3} />}
+      </span>
+    </label>
+  );
 }
 
-function FeeRow({ fee }: { fee: FeeRecordView }) {
-  const label = fee.feeHead === 'miscellaneous' && fee.customHead ? fee.customHead : HEAD_LABEL[fee.feeHead];
-  const head = HEAD_STYLE[fee.feeHead];
-  const HeadIcon = head.icon;
-
+/** Without a payment gateway parents still see what is due, and who to pay. */
+function PayAtSchool() {
+  const { activeChild } = useParentWorkspace();
+  const { t } = useParentLang();
+  const phone = tenDigits(useContacts(activeChild?._id).data?.school.phone);
   return (
-    <div className="flex items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3.5 min-w-0">
-        <span className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${head.cls}`}>
-          <HeadIcon className="w-5 h-5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm sm:text-base font-semibold text-[#1B2A4E] truncate m-0">
-            {fee.description || label}
-          </p>
-          <p className="text-xs sm:text-sm text-[#55607A] m-0 mt-0.5">
-            {label} · Due{' '}
-            {new Date(fee.dueDate).toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            })}
-          </p>
-        </div>
-      </div>
-
-      <div className="text-right shrink-0">
-        <p className="text-sm sm:text-base font-bold text-[#1B2A4E] tabular-nums m-0">
-          {money(fee.balance > 0 ? fee.balance : fee.totalAmount)}
-        </p>
-        <span className={`inline-block mt-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${STATUS_BADGE[fee.status]}`}>
-          {STATUS_LABEL[fee.status]}
-        </span>
-      </div>
-    </div>
+    <section className={cn(CARD, 'p-4')}>
+      <p className="text-base font-semibold m-0">{t('फ़ीस स्कूल कार्यालय में जमा करें', 'Pay at the school office')}</p>
+      <p className="text-[15px] text-[#55607A] mt-1 mb-0">
+        {t('इस स्कूल में अभी ऐप से भुगतान चालू नहीं है।', 'Paying in the app is not switched on for this school yet.')}
+      </p>
+      {phone && (
+        <a href={telLink(phone)} className="mt-3 w-full min-h-[52px] rounded-full bg-[#1B2A4E] text-white text-base font-semibold flex items-center justify-center gap-2">
+          <Phone className="w-5 h-5" aria-hidden="true" />{t('स्कूल को फ़ोन करें', 'Call the school')} {prettyPhone(phone)}
+        </a>
+      )}
+    </section>
   );
 }
 
 export function FeesPage() {
-  const { data: workspace, activeChild, isLoading: workspaceLoading, setActiveChildId } = useParentWorkspace();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { data: workspace, children, isLoading: loadingFamily } = useParentWorkspace();
+  const { t } = useParentLang();
+  const { data, isLoading, isError, refetch } = useFees();
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['parent-fees', activeChild?._id],
-    queryFn: () => parentWorkspaceApi.getFees(activeChild!._id),
-    enabled: !!activeChild,
+  // Everything due now starts ticked; only what the parent changes is kept here.
+  const [changed, setChanged] = useState<Record<string, boolean>>({});
+  const [typed, setTyped] = useState('');
+
+  const unpaid = useMemo(() => data?.unpaid ?? [], [data]);
+  const isChecked = (f: UnpaidFee) => changed[f._id] ?? f.dueNow;
+  const picked = unpaid.filter(isChecked);
+  const pickedTotal = Math.round(picked.reduce((s, f) => s + f.balance, 0) * 100) / 100;
+  const own = typed ? Number(typed) : null;
+  const allTotal = Math.round(unpaid.reduce((s, f) => s + f.balance, 0) * 100) / 100;
+  const amount = own ?? pickedTotal;
+  const tooMuch = own !== null && own > allTotal;
+
+  const pay = useMutation({
+    mutationFn: async (): Promise<PaymentResult | null> => {
+      // A typed amount goes to the oldest dues first; ticked months are paid in full.
+      const order = await parentWorkspaceApi.createPaymentOrder(
+        own !== null ? { feeIds: unpaid.map((f) => f._id), amount: own } : { feeIds: picked.map((f) => f._id) },
+      );
+      const reply = await openRazorpay(order, workspace?.school.name ?? '');
+      return reply ? parentWorkspaceApi.verifyPayment(reply) : null;
+    },
+    onSuccess: (result) => {
+      void qc.invalidateQueries({ queryKey: feesKey });
+      void qc.invalidateQueries({ queryKey: ['parent-workspace'] });
+      if (result) navigate('/parent/fees/done', { replace: true, state: result });
+    },
+    onError: () => {
+      // The money may have left the account even though the reply got lost.
+      void qc.invalidateQueries({ queryKey: feesKey });
+      toast.error(t('भुगतान पक्का नहीं हो पाया।', 'The payment could not be confirmed.'), {
+        description: t('अगर पैसे कट गए हैं तो दोबारा न भरें। थोड़ी देर में यहाँ अपने आप दिखेगा।', 'If money was taken, do not pay again. It will show here by itself in a little while.'),
+        duration: 10_000,
+      });
+    },
   });
 
-  if (workspaceLoading || (isLoading && !data)) {
-    return (
-      <div className="min-h-screen bg-[#FBF8F3]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5" aria-hidden="true">
-          <div className="h-28 bg-gray-100 rounded-2xl animate-pulse" />
-          <div className="h-64 bg-gray-100 rounded-2xl animate-pulse" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!activeChild || isError || !data) {
-    return (
-      <div className="min-h-screen bg-[#FBF8F3]">
-        <EmptyState
-          icon={Wallet}
-          title={!activeChild ? 'No children linked yet' : 'Could not load fees'}
-          description={!activeChild ? "Ask the school office to link your child's profile to this account." : 'Please try again shortly.'}
-        />
-      </div>
-    );
-  }
-
-  const outstanding = data.records.filter((f) => f.balance > 0);
-  const settled = data.records.filter((f) => f.balance <= 0);
-  const paidPercent = data.totalCharged > 0 ? Math.min(100, Math.round((data.totalPaid / data.totalCharged) * 100)) : 100;
+  const online = data?.onlinePayment ?? false;
+  const toggle = (f: UnpaidFee) => { setTyped(''); setChanged((c) => ({ ...c, [f._id]: !isChecked(f) })); };
+  const dueNow = unpaid.filter((f) => f.dueNow);
+  const later = unpaid.filter((f) => !f.dueNow);
+  const rows = (fees: UnpaidFee[]) => fees.map((f) => (
+    <li key={f._id}><FeeRow fee={f} checked={own === null && isChecked(f)} onToggle={online ? () => toggle(f) : undefined} /></li>
+  ));
 
   return (
-    <div className="min-h-screen bg-[#FBF8F3]">
-      <ParentScreenHeader
-        title="Fee History & Dues"
-        subtitle={`${data.child.name}'s fee breakdown, receipts & pending installments`}
-        children={workspace?.children}
-        activeChild={activeChild}
-        onSelectChild={setActiveChildId}
-      />
+    <>
+      <ScreenHeader title={t('फ़ीस भरें', 'Pay fees')} />
+      <Page>
+        {(isLoading || loadingFamily) && <Loading rows={3} />}
+        {isError && <LoadError onRetry={() => void refetch()} />}
+        {workspace && children.length === 0 && <NoChildren />}
+        {data && children.length > 0 && (
+          <>
+            {online && dueNow.length > 0 && (
+              <p className="text-[15px] text-[#55607A] m-0">{t('कम भरना हो तो महीने का निशान हटाएँ।', 'To pay less, untick a month.')}</p>
+            )}
+            <section className={cn(CARD, 'px-4 py-1')}>
+              {dueNow.length === 0
+                ? <p className="text-base font-semibold text-[#16713F] py-3 m-0">{t('अभी कोई फ़ीस बकाया नहीं है।', 'No fees are due right now.')}</p>
+                : <ul className="m-0 p-0 list-none divide-y divide-[#DCE6F4]">{rows(dueNow)}</ul>}
+              {online && unpaid.length > 0 && (
+                <label className="flex items-center justify-between gap-3 py-3 border-t border-[#DCE6F4]">
+                  <span className="text-base font-semibold">{t('या रकम लिखें', 'Or type an amount')}</span>
+                  <span className={cn('flex items-center gap-1 h-12 px-3 rounded-xl border bg-white text-base', tooMuch ? 'border-[#B3261E]' : 'border-[#B9C8E0] focus-within:border-[#1F4AA0]')}>
+                    ₹
+                    <input
+                      inputMode="numeric"
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                      placeholder="2000"
+                      aria-invalid={tooMuch}
+                      className="w-20 bg-transparent outline-none tabular-nums placeholder:text-[#7C879E]"
+                    />
+                  </span>
+                </label>
+              )}
+            </section>
+            {tooMuch && <p role="alert" className="text-[15px] font-medium text-[#B3261E] m-0">{t(`कुल बाकी ${rupees(allTotal)} है। इससे ज़्यादा नहीं भर सकते।`, `Only ${rupees(allTotal)} is left to pay.`)}</p>}
 
-      <motion.main
-        initial="hidden"
-        animate="show"
-        transition={{ staggerChildren: 0.05 }}
-        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5"
-      >
-        {/* Colourful 3-Card Summary + Paid Progress Bar */}
-        <motion.section
-          variants={fadeUp}
-          transition={{ duration: 0.25 }}
-          aria-label="Fee totals"
-          className="bg-white rounded-2xl border border-amber-200/80 shadow-sm p-5 sm:p-6 space-y-4"
-        >
-          <div className="grid sm:grid-cols-3 gap-3.5">
-            <div className="rounded-xl bg-[#FBF8F3] border border-[#E8E2D6] p-4">
-              <p className="text-xs uppercase tracking-wider text-[#55607A] font-semibold m-0">Total Charged</p>
-              <p className="text-xl font-bold text-[#1B2A4E] mt-1 tabular-nums m-0">{money(data.totalCharged)}</p>
-            </div>
-            <div className="rounded-xl bg-emerald-50/85 border border-emerald-200 p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-wider text-emerald-800 font-semibold m-0">Total Paid</p>
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-              </div>
-              <p className="text-xl font-bold text-emerald-900 mt-1 tabular-nums m-0">{money(data.totalPaid)}</p>
-            </div>
-            <div
-              className={`rounded-xl border p-4 ${
-                data.totalOutstanding > 0
-                  ? 'bg-amber-50 border-amber-300 text-amber-950'
-                  : 'bg-emerald-50/50 border-emerald-200 text-emerald-900'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-wider font-semibold opacity-80 m-0">Pending Dues</p>
-                {data.totalOutstanding > 0 && <AlertCircle className="w-4 h-4 text-amber-600" aria-hidden="true" />}
-              </div>
-              <p className="text-xl font-bold mt-1 tabular-nums m-0">{money(data.totalOutstanding)}</p>
-            </div>
-          </div>
+            {later.length > 0 && (
+              <section className={cn(CARD, 'px-4 pt-3 pb-1')}>
+                <h2 className="text-base font-semibold m-0">{t('आगे की फ़ीस', 'Coming up')}</h2>
+                <ul className="m-0 p-0 list-none divide-y divide-[#DCE6F4]">{rows(later)}</ul>
+              </section>
+            )}
 
-          {data.totalCharged > 0 && (
-            <div>
-              <div className="flex items-center justify-between text-xs font-semibold text-[#55607A] mb-1.5">
-                <span>Annual Fee Progress</span>
-                <span className="text-emerald-700 tabular-nums">{paidPercent}% Paid</span>
-              </div>
-              <progress
-                value={paidPercent}
-                max={100}
-                aria-label={`Annual fee paid: ${paidPercent}%`}
-                className="pw-progress w-full h-2.5 block"
-                style={
-                  {
-                    '--pw-fill': '#059669',
-                    '--pw-track': '#FEF3C7',
-                  } as CSSProperties
-                }
-              />
-            </div>
-          )}
-        </motion.section>
+            <button type="button" onClick={() => navigate('/parent/receipts')} className={cn(CARD, 'w-full min-h-[56px] px-4 flex items-center gap-3 text-left')}>
+              <FileText className="w-5 h-5 text-[#1F4AA0]" aria-hidden="true" />
+              <span className="flex-1 text-base font-semibold">{t('पिछले भुगतान', 'Past payments')}</span>
+              <ChevronRight className="w-5 h-5 text-[#55607A]" aria-hidden="true" />
+            </button>
 
-        {data.totalOutstanding > 0 && (
-          <motion.div
-            variants={fadeUp}
-            transition={{ duration: 0.25 }}
-            className="bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-2xl px-5 py-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-          >
-            <div>
-              <p className="text-sm font-bold m-0">
-                {money(data.totalOutstanding)} due for {data.child.name.split(' ')[0]}
-              </p>
-              <p className="text-xs sm:text-sm text-white/90 m-0 mt-0.5">
-                Payments are collected at the school accounts desk — visit or contact the office to clear dues and collect your receipt.
-              </p>
-            </div>
-          </motion.div>
+            {!online && unpaid.length > 0 && <PayAtSchool />}
+            {online && unpaid.length > 0 && (
+              <div className="pt-4">
+                <div className="flex items-end justify-between">
+                  <span className="text-base text-[#55607A]">{t('आप भर रहे हैं', 'You are paying')}</span>
+                  <span className="text-[26px] leading-none font-semibold tabular-nums">{rupees(amount)}</span>
+                </div>
+                <Button tone="orange" className="mt-3" disabled={amount < 1 || tooMuch || pay.isPending} onClick={() => pay.mutate()}>
+                  {pay.isPending && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+                  {pay.isPending ? t('रुकिए…', 'Please wait…') : t(`${rupees(amount)} भरें`, `Pay ${rupees(amount)}`)}
+                </Button>
+              </div>
+            )}
+          </>
         )}
-
-        {outstanding.length > 0 && (
-          <motion.section
-            variants={fadeUp}
-            transition={{ duration: 0.25 }}
-            aria-label="Outstanding fees"
-            className="bg-white rounded-2xl border border-amber-200 shadow-sm px-5 py-5 sm:px-6 sm:py-6"
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <p className="text-lg font-bold text-[#1B2A4E] m-0">Pending Installments</p>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">
-                {outstanding.length} Due
-              </span>
-            </div>
-            <div className="divide-y divide-[#EFEAE0]">
-              {outstanding.map((f) => (
-                <FeeRow key={f._id} fee={f} />
-              ))}
-            </div>
-          </motion.section>
-        )}
-
-        {settled.length > 0 ? (
-          <motion.section
-            variants={fadeUp}
-            transition={{ duration: 0.25 }}
-            aria-label="Fee history"
-            className="bg-white rounded-2xl border border-emerald-200/80 shadow-sm px-5 py-5 sm:px-6 sm:py-6"
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <p className="text-lg font-bold text-[#1B2A4E] m-0">Fee Payment History</p>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                {settled.length} Settled
-              </span>
-            </div>
-            <div className="divide-y divide-[#EFEAE0]">
-              {settled.map((f) => (
-                <FeeRow key={f._id} fee={f} />
-              ))}
-            </div>
-          </motion.section>
-        ) : outstanding.length === 0 ? (
-          <motion.div variants={fadeUp} transition={{ duration: 0.25 }}>
-            <EmptyState
-              icon={Wallet}
-              title="No fee records yet"
-              description="Fee charges and payment history will appear here once issued by the school office."
-            />
-          </motion.div>
-        ) : null}
-      </motion.main>
-    </div>
+      </Page>
+    </>
   );
 }
 

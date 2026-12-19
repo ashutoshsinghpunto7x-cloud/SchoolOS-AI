@@ -44,6 +44,8 @@ export interface IUser extends Document {
   avatarUrl?: string;
   /** Illustrated avatar id picked in the profile section (see avatar-presets.ts). */
   avatarPreset?: string;
+  /** Language the Parent Workspace opens in. Unset until the person picks one. */
+  language?: 'hi' | 'en';
   lastLoginAt?: Date;
   schoolId: string;
   deletedAt?: Date;
@@ -88,6 +90,7 @@ const userSchema = new Schema<IUser>(
     tokenVersion: { type: Number, default: 0 },
     avatarUrl: { type: String },
     avatarPreset: { type: String },
+    language: { type: String, enum: ['hi', 'en'] },
     lastLoginAt: { type: Date },
     schoolId: { type: String, required: true, index: true },
     deletedAt: { type: Date },

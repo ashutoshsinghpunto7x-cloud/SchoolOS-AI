@@ -5,6 +5,15 @@ import { buildAuthContext } from '../../lib/auth-context';
 import type { UserRole, UserStatus } from './user.model';
 
 export const userController = {
+  async setMyLanguage(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await userService.setMyLanguage(req.body, buildAuthContext(req.user!, req.ip ?? undefined));
+      sendSuccess(res, result, 'Language saved');
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async setMyAvatar(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const result = await userService.setMyAvatar(req.body, buildAuthContext(req.user!, req.ip ?? undefined));

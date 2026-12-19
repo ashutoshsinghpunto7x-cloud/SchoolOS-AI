@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Wallet, Send, ChevronDown, CalendarClock, IndianRupee, AlertTriangle, CheckCircle2, X, FileWarning } from 'lucide-react';
 import { useFeeList } from '@/features/fees/hooks/useFees';
 import { useGroupedDefaulters } from '../hooks/useAccountantWorkspace';
@@ -209,6 +209,8 @@ function NotifyClassTeachersPanel({ onClose }: { onClose: () => void }) {
 export function PendingFeesPage() {
   const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState(todayStr());
+  // "Bus fees" in the accountant's rail opens this page showing transport only.
+  const busOnly = useSearchParams()[0].get('head') === 'transport';
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
 
@@ -217,6 +219,7 @@ export function PendingFeesPage() {
     sortBy: 'dueDate',
     sortOrder: 'asc',
     limit: 500,
+    ...(busOnly ? { feeHead: 'transport' as const } : {}),
   });
 
   const unpaidRecords = useMemo(
@@ -238,7 +241,7 @@ export function PendingFeesPage() {
           <ArrowLeft className="w-5 h-5 text-gray-600" />
         </button>
         <div className="flex-1">
-          <h1 className="text-base font-bold text-gray-900">Pending Fees</h1>
+          <h1 className="text-base font-bold text-gray-900">{busOnly ? 'Pending Bus Fees' : 'Pending Fees'}</h1>
           <p className="text-xs text-gray-500">
             {totalStudents} student{totalStudents !== 1 ? 's' : ''} · {fmt(totalDue)} outstanding as of the selected date
           </p>

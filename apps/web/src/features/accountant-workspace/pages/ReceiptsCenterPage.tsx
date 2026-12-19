@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Download, FileText, Files, Loader2, ClipboardCheck, AlertTriangle, Receipt as ReceiptText } from 'lucide-react';
 import { usePeriodSummary } from '../hooks/useReceiptsCenter';
 import { receiptsCenterApi, saveBlob, type PackParts, type SummaryRow } from '../api/receipts-center.api';
@@ -43,6 +44,9 @@ export function ReceiptsCenterPage() {
   const [[from, to], setRange] = useState<[string, string]>(() => PRESETS[3].range());
   const [preset, setPreset] = useState<string | null>('month');
   const [filter, setFilter] = useState<KindFilter>('all');
+  // "Cheques" in the accountant's rail opens this page showing cheques only.
+  const [params, setParams] = useSearchParams();
+  const chequesOnly = params.get('mode') === 'cheque';
   const [busy, setBusy] = useState<PackParts | 'row' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,9 +57,9 @@ export function ReceiptsCenterPage() {
   const total = summary ? summary.counts.receipts + summary.counts.voucher : 0;
 
   const visibleRows = useMemo(() => {
-    const rows = summary?.rows ?? [];
+    const rows = (summary?.rows ?? []).filter((r) => !chequesOnly || r.mode === 'cheque');
     return (filter === 'all' ? rows : rows.filter((r) => r.kind === filter)).slice(0, 300);
-  }, [summary, filter]);
+  }, [summary, filter, chequesOnly]);
 
   async function download(parts: PackParts) {
     setBusy(parts);
@@ -243,7 +247,12 @@ export function ReceiptsCenterPage() {
           <div className={`${card} lg:col-span-8 overflow-hidden`}>
             <div className="flex flex-wrap items-center gap-2 p-3.5 border-b border-[#E8E2D6]">
               <ReceiptText className="w-4 h-4 text-[#254A9A]" />
-              <h3 className="text-sm font-bold text-[#1B2A4E] mr-auto">Receipts in this range</h3>
+              <h3 className="text-sm font-bold text-[#1B2A4E] mr-auto">{chequesOnly ? 'Cheques in this range' : 'Receipts in this range'}</h3>
+              {chequesOnly && (
+                <button type="button" onClick={() => setParams({})} className="h-7 px-3 rounded-full text-[11px] font-semibold text-[#254A9A] hover:underline cursor-pointer">
+                  Show all modes
+                </button>
+              )}
               {(['all', 'fee', 'other', 'voucher'] as KindFilter[]).map((k) => (
                 <button
                   key={k} type="button" onClick={() => setFilter(k)}
@@ -276,7 +285,7 @@ export function ReceiptsCenterPage() {
                 </div>
               ))}
               {!visibleRows.length && (
-                <p className="p-10 text-center text-sm text-[#55607A]">{isLoading ? 'Loading…' : 'No receipts in this date range.'}</p>
+                <p className="p-10 text-center text-sm text-[#55607A]">{isLoading ? 'Loading…' : chequesOnly ? 'No cheques in this date range.' : 'No receipts in this date range.'}</p>
               )}
             </div>
             {(summary?.rows.length ?? 0) > 300 && filter === 'all' && (

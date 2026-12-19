@@ -18,6 +18,7 @@ import { FeedbackWidget } from '@/features/feedback/FeedbackWidget';
 import { WhatsNewPopup } from '@/features/feedback/WhatsNewPopup';
 import { GeoAutoCheckIn } from '@/features/employees/components/GeoAutoCheckIn';
 import { ReceptionRail } from '@/features/reception/components/shell/ReceptionRail';
+import { AccountantRail } from '@/features/accountant-workspace/components/shell/AccountantRail';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { MobileDock } from './MobileDock';
 import { SnowCanvas } from '@/features/teacher-workspace/winter/SnowCanvas';
@@ -38,6 +39,7 @@ function AppLayoutInner() {
   // button) — same "no sidebar/topbar chrome" treatment as teacher/parent/accountant.
   const isDriver = user?.role === 'driver';
   const isReception = user?.role === 'reception';
+  const isAccountant = user?.role === 'accountant';
   const isDesktop = useIsDesktop();
   const mainRef = useRef<HTMLElement>(null);
 
@@ -50,8 +52,8 @@ function AppLayoutInner() {
 
   // Seasonal winter look for every non-teacher dashboard (teacher has its own).
   const ambient = useAmbientWinter(user?.role);
-  // The reception laptop dashboard has its own full-colour design, so no snow there.
-  const winterOn = ambient.active && !isDark && !(isReception && isDesktop);
+  // The reception and accounts laptop dashboards have their own full-colour design, so no snow there.
+  const winterOn = ambient.active && !isDark && !((isReception || isAccountant) && isDesktop);
 
   // Ops Center > Module Access — if the current page's module is currently
   // restricted, swap only the page content for a notice; sidebar/topbar and
@@ -92,13 +94,14 @@ function AppLayoutInner() {
           : "bg-[#FBF8F3]"
     )}>
       {winterOn && <SnowCanvas />}
-      <NotificationNudge />
+      {/* Parents get their own bell and sheets in their own language. */}
+      {!isParentWorkspace && <NotificationNudge />}
       <ReminderWatcher />
       <HighPriorityMessageGate />
       {(user?.role === 'principal' || user?.role === 'incharge' || user?.role === 'admin') && <PrincipalAssistantWidget />}
       <RoleCompanion />
       <FeedbackWidget />
-      <WhatsNewPopup />
+      {!isParentWorkspace && <WhatsNewPopup />}
       <GeoAutoCheckIn />
 
       {/* Backdrop — mobile-only, since the sidebar is permanently docked on desktop */}
@@ -113,6 +116,7 @@ function AppLayoutInner() {
       {/* Left sidebar removed — all workspace roles use the Chrome-like Topbar 9-dot launcher
           on desktop and the sticky bottom capsule dock on mobile. */}
       {isReception && <ReceptionRail />}
+      {isAccountant && <AccountantRail />}
       <div className="flex flex-1 flex-col min-h-0 min-w-0">
         {!isParentWorkspace && !isDriver && (
           <Topbar onMenuToggle={() => setSidebarOpen(prev => !prev)} />

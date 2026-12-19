@@ -13,9 +13,9 @@ import { getHomePathForRole } from '@/features/auth/utils/roleHome';
  * toggle of their own.
  */
 
-/** Roles whose dashboard gets the ambient look. Teacher has its own theme;
- *  driver is a single full-bleed page. */
-const EXCLUDED: UserRole[] = ['teacher', 'driver'];
+/** Roles whose dashboard does not get the ambient look. Teacher and parent have their
+ *  own winter scenes; driver is a single full-bleed page. */
+const EXCLUDED: UserRole[] = ['teacher', 'parent', 'driver'];
 
 export function useAmbientWinter(role: UserRole | undefined) {
   const { pathname } = useLocation();

@@ -20,11 +20,23 @@ export interface PostClass {
   section: string;
 }
 
+/** The other-language version of something staff typed. */
+export interface TextTranslation {
+  language: 'hi' | 'en';
+  title: string;
+  description?: string;
+  location?: string;
+  /** False while nobody at school has read the machine translation. */
+  checked: boolean;
+  checkedByName?: string;
+}
+
 export interface SchoolPost {
   _id: string;
   kind: SchoolPostKind;
   title: string;
   description?: string;
+  translation?: TextTranslation;
   /** Empty = the whole school. */
   classes: PostClass[];
   subject?: string;
@@ -58,4 +70,7 @@ export interface NewSchoolPost {
   category?: ActivityCategory;
   activityDate?: string;
   photos: Blob[];
+  /** Read by the person posting. */
+  translatedTitle?: string;
+  translatedDescription?: string;
 }

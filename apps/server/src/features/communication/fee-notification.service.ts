@@ -18,7 +18,7 @@ interface DefaulterAggregate {
 
 async function findFeeDefaulters(
   schoolId: string,
-  opts: { month?: string; class?: string; section?: string; studentIds?: string[] },
+  opts: { month?: string; class?: string; section?: string; studentIds?: string[]; dueBefore?: string },
 ): Promise<DefaulterAggregate[]> {
   const match: Record<string, unknown> = {
     schoolId,
@@ -30,6 +30,7 @@ async function findFeeDefaulters(
   if (opts.class) match.class = opts.class;
   if (opts.section) match.section = opts.section;
   if (opts.studentIds?.length) match.studentId = { $in: opts.studentIds };
+  if (opts.dueBefore) match.dueDate = { $lte: new Date(`${opts.dueBefore}T23:59:59.999+05:30`) };
 
   return FeeRecord.aggregate<DefaulterAggregate>([
     { $match: match },

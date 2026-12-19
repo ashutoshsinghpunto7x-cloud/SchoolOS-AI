@@ -39,6 +39,13 @@ export const schoolPostController = {
     } catch (err) { next(err); }
   },
 
+  async saveTranslation(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      sendSuccess(res, await schoolPostService.saveTranslation(postId(req), req.body, ctx), 'Saved');
+    } catch (err) { next(err); }
+  },
+
   async remove(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ctx = buildAuthContext(req.user!, req.ip ?? undefined);

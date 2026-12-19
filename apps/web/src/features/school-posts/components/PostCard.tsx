@@ -1,4 +1,4 @@
-import { BookOpenCheck, Megaphone, Sparkles, Trash2, type LucideIcon } from 'lucide-react';
+import { BookOpenCheck, Languages, Megaphone, Sparkles, Trash2, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ACTIVITY_CATEGORY_LABELS, type SchoolPost, type SchoolPostKind } from '../types';
 import { dueStatus, formatDay } from '../lib/postDates';
@@ -24,9 +24,11 @@ interface PostCardProps {
   /** Staff list shows who the post went to; parents don't need it. */
   showAudience?: boolean;
   onDelete?: () => void;
+  /** Opens the other-language version for checking. */
+  onCheckTranslation?: () => void;
 }
 
-export function PostCard({ post, showAudience = false, onDelete }: PostCardProps) {
+export function PostCard({ post, showAudience = false, onDelete, onCheckTranslation }: PostCardProps) {
   const { label, icon: Icon, chip } = KIND_STYLE[post.kind];
   const due = post.kind === 'homework' && post.dueDate ? dueStatus(post.dueDate) : null;
   const posted = new Date(post.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -56,6 +58,29 @@ export function PostCard({ post, showAudience = false, onDelete }: PostCardProps
 
       <h3 className="text-base sm:text-lg font-bold text-[#1B2A4E] mt-2.5 mb-0">{post.title}</h3>
       {post.description && <p className="text-sm text-[#55607A] mt-1 mb-0 whitespace-pre-line">{post.description}</p>}
+
+      {onCheckTranslation && (
+        <div className="mt-3 rounded-xl bg-[#F4F6FB] px-3 py-2.5">
+          {post.translation && (
+            <>
+              <p className="text-sm font-semibold text-[#1B2A4E] m-0">{post.translation.title}</p>
+              {post.translation.description && <p className="text-sm text-[#55607A] whitespace-pre-line m-0">{post.translation.description}</p>}
+            </>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3">
+            <span className={cn('text-xs font-semibold', post.translation?.checked ? 'text-emerald-700' : 'text-[#8A4B00]')}>
+              {post.translation?.checked ? `Checked by ${post.translation.checkedByName ?? 'staff'}`
+                : post.translation ? 'Automatic translation, not checked yet' : 'No translation yet'}
+            </span>
+            {post.canDelete && (
+              <button type="button" onClick={onCheckTranslation} className="min-h-[36px] inline-flex items-center gap-1.5 text-sm font-semibold text-[#254A9A] cursor-pointer">
+                <Languages className="w-4 h-4" aria-hidden="true" />
+                {post.translation?.checked ? 'Change' : post.translation ? 'Check it' : 'Add it'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <PostPhotos postId={post._id} photoIds={post.photoIds} title={post.title} />
 

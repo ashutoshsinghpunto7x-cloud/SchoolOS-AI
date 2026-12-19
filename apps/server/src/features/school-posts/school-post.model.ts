@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
+import { textTranslationSchema, TextTranslation } from '../translations/translation.service';
 
 export const SCHOOL_POST_KINDS = ['homework', 'news', 'activity'] as const;
 export type SchoolPostKind = (typeof SCHOOL_POST_KINDS)[number];
@@ -19,6 +20,8 @@ export interface ISchoolPost extends Document {
   kind: SchoolPostKind;
   title: string;
   description?: string;
+  /** Title and description in the other language (Hindi when typed in English, and the reverse). */
+  translation?: TextTranslation;
   /** Empty = the whole school. */
   classes: PostClass[];
   /** Homework only. */
@@ -55,6 +58,7 @@ const schoolPostSchema = new Schema<ISchoolPost>(
     kind:          { type: String, required: true, enum: SCHOOL_POST_KINDS },
     title:         { type: String, required: true, trim: true, maxlength: 200 },
     description:   { type: String, trim: true, maxlength: 2000 },
+    translation:   { type: textTranslationSchema, default: undefined },
     classes:       { type: [postClassSchema], default: [] },
     subject:       { type: String, trim: true, maxlength: 100 },
     dueDate:       { type: String },

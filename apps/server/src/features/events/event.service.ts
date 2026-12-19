@@ -12,6 +12,7 @@ import {
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
+import { languageOf, otherLanguage, TextTranslation } from '../translations/translation.service';
 
 export interface ReadReceiptEntry {
   userId: string;
@@ -33,6 +34,11 @@ const STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> = {
   completed: [],
   cancelled: [],
 };
+
+/** Staff saw the translation in the form before saving, so it counts as checked. */
+const checked = (title: string, t: Pick<TextTranslation, 'title' | 'description' | 'location'>, ctx: AuthContext): TextTranslation => ({
+  ...t, language: otherLanguage(languageOf(title)), checked: true, checkedByName: ctx.displayName,
+});
 
 export const eventService = {
   async setAttachment(id: string, dataUri: string, fileName: string, ctx: AuthContext): Promise<ISchoolEvent> {
@@ -90,6 +96,7 @@ export const eventService = {
       tags:        data.tags,
       createdBy:   ctx.displayName,
       metadata:    data.metadata,
+      translation: data.translation ? checked(data.title, data.translation, ctx) : undefined,
     };
 
     const event = await eventRepository.create(createData);
@@ -136,7 +143,20 @@ export const eventService = {
       startDate: data.startDate ? new Date(data.startDate) : undefined,
       endDate:   data.endDate   ? new Date(data.endDate)   : undefined,
       updatedBy: ctx.displayName,
+      translation: undefined,
     };
+    if (data.translation) {
+      update.translation = checked(data.title ?? existing.title, data.translation, ctx);
+    } else if (
+      (data.title !== undefined && data.title !== existing.title) ||
+      (data.description !== undefined && data.description !== existing.description) ||
+      (data.location !== undefined && data.location !== existing.location)
+    ) {
+      // The old translation no longer matches; parents get a fresh one.
+      update.translation = null;
+    } else {
+      delete update.translation;
+    }
 
     const event = await eventRepository.update(id, ctx.schoolId, update);
     if (!event) throw new NotFoundError('Event');

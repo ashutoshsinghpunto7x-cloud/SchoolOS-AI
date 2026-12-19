@@ -6,6 +6,7 @@ import type {
   PersonalityEvaluation,
   PersonalityProfile,
   SavePersonalityEvaluationPayload,
+  SavePersonalityParentSummary,
   SubmitTeacherFeedbackPayload,
   TeacherFeedbackStatus,
   TeacherFeedbackSummary,
@@ -26,6 +27,10 @@ export const personalityApi = {
     call<PersonalityProfile | null>(apiClient.get(`/personality-evaluations/student/${studentId}/profile`)),
   save: (studentId: string, payload: SavePersonalityEvaluationPayload) =>
     call<PersonalityEvaluation>(apiClient.put(`/personality-evaluations/student/${studentId}`, payload)),
+  draftParentSummary: (studentId: string) =>
+    call<SavePersonalityParentSummary>(apiClient.post(`/personality-evaluations/student/${studentId}/parent-summary/draft`)),
+  saveParentSummary: (studentId: string, note: SavePersonalityParentSummary) =>
+    call<unknown>(apiClient.put(`/personality-evaluations/student/${studentId}/parent-summary`, note)),
   getForParent: (childId: string) =>
     call<ParentPersonalityBundle>(apiClient.get('/parent-workspace/personality', { params: { childId } })),
 };

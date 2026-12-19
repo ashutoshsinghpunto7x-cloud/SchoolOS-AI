@@ -69,23 +69,6 @@ const TEACHER: CompanionConfig = {
   bottomOffset: above(80, 768), // mobile capsule dock below md
 };
 
-const PARENT: CompanionConfig = {
-  homePath: '/parent',
-  routes: [
-    { path: '/parent', label: 'Home', hint: "Your child's day at a glance." },
-    { path: '/parent/academics/report-card', label: 'Report Card', hint: 'Marks and grades for the term.' },
-    { path: '/parent/academics', label: 'Academics', hint: 'Marks, report cards and subject progress.' },
-    { path: '/parent/attendance', label: 'Attendance', hint: "Your child's attendance, day by day." },
-    { path: '/parent/fees', label: 'Fees', hint: "Fees paid and what's still due." },
-    { path: '/parent/school', label: 'School Life', hint: 'Homework, school news and activities.' },
-    { path: '/parent/tests', label: 'Practice Tests', hint: 'Practice tests sent by the school.' },
-    { path: '/parent/transport', label: 'Transport', hint: 'Bus route and pickup details.' },
-    { path: '/parent/more', label: 'More', hint: 'Profile, settings and school contacts.' },
-  ],
-  hello: "Tap me any time to ask about your child — attendance, marks or events.",
-  bottomOffset: above(88, 1024), // bottom nav below lg
-};
-
 const ACCOUNTS_ROUTES: CompanionRoute[] = [
   { path: '/accountant', label: 'Accounts Home', hint: "Today's collections and what needs attention." },
   { path: '/accountant/collect-fee', label: 'Collect Fee', hint: 'Take a fee payment and print the receipt.' },
@@ -203,8 +186,6 @@ export function companionConfigFor(role: UserRole | undefined | null): Companion
       return PRINCIPAL;
     case 'teacher':
       return TEACHER;
-    case 'parent':
-      return PARENT;
     case 'accountant':
       return ACCOUNTANT;
     case 'operations_manager':

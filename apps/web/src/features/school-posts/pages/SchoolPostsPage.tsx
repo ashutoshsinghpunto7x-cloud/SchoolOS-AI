@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ImagePlus, Loader2, Newspaper, X } from 'lucide-react';
+import { CheckCircle2, ImagePlus, Newspaper, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { TranslationDialog } from '@/features/translations/TranslationDialog';
 import { schoolPostsApi } from '../api/school-posts.api';
 import { shrinkPhoto } from '../lib/shrinkPhoto';
 import { KIND_STYLE, PostCard } from '../components/PostCard';
@@ -11,6 +12,7 @@ import {
   ACTIVITY_CATEGORY_LABELS,
   MAX_POST_PHOTOS,
   type ActivityCategory,
+  type NewSchoolPost,
   type PostClass,
   type PostTargets,
   type SchoolPost,
@@ -47,6 +49,8 @@ function PostForm({ targets }: { targets: PostTargets }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [formError, setFormError] = useState('');
   const [posted, setPosted] = useState(false);
+  // Filled in and valid, waiting for its translation to be checked.
+  const [checking, setChecking] = useState<NewSchoolPost | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photosRef = useRef(photos);
   photosRef.current = photos;
@@ -65,6 +69,7 @@ function PostForm({ targets }: { targets: PostTargets }) {
       setPhotos([]);
       setTitle('');
       setDescription('');
+      setChecking(null);
       setPosted(true);
     },
   });
@@ -108,7 +113,8 @@ function PostForm({ targets }: { targets: PostTargets }) {
     if (kind !== 'homework' && !wholeSchool && classes.length === 0) return setFormError('Choose at least one class.');
     if (kind === 'activity' && !activityDate) return setFormError('Choose the activity date.');
 
-    create.mutate({
+    create.reset();
+    setChecking({
       kind,
       title: title.trim(),
       description: description.trim(),
@@ -121,9 +127,20 @@ function PostForm({ targets }: { targets: PostTargets }) {
     });
   };
 
-  const error = formError || (create.error as Error | null)?.message;
-
   return (
+    <>
+    {checking && (
+      <TranslationDialog
+        text={{ title: checking.title, description: checking.description || undefined }}
+        confirmLabel="Post to parents"
+        skipLabel="Post without a translation"
+        isSaving={create.isPending}
+        error={(create.error as Error | null)?.message}
+        onConfirm={(tr) => create.mutate({ ...checking, translatedTitle: tr.title, translatedDescription: tr.description })}
+        onSkip={() => create.mutate(checking)}
+        onClose={() => setChecking(null)}
+      />
+    )}
     <form onSubmit={submit} noValidate className="bg-white rounded-2xl border border-[#E8E2D6] shadow-xs p-4 sm:p-6 space-y-4">
       <div role="tablist" aria-label="Type of post" className="flex gap-2">
         {targets.kinds.map((k) => {
@@ -274,7 +291,7 @@ function PostForm({ targets }: { targets: PostTargets }) {
         <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => void addPhotos(e.target.files)} />
       </div>
 
-      {error && <p role="alert" className="text-sm font-medium text-red-600 m-0">{error}</p>}
+      {formError && <p role="alert" className="text-sm font-medium text-red-600 m-0">{formError}</p>}
       {posted && (
         <p role="status" className="flex items-center gap-2 text-sm font-semibold text-emerald-700 m-0">
           <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Posted. Parents can see it now.
@@ -283,13 +300,12 @@ function PostForm({ targets }: { targets: PostTargets }) {
 
       <button
         type="submit"
-        disabled={create.isPending}
         className="w-full sm:w-auto h-11 px-6 rounded-xl bg-[#1B2A4E] hover:bg-[#254A9A] text-white text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
       >
-        {create.isPending && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-        {create.isPending ? 'Posting…' : 'Post to parents'}
+        Next: check the translation
       </button>
     </form>
+    </>
   );
 }
 
@@ -297,6 +313,7 @@ function PostForm({ targets }: { targets: PostTargets }) {
 export function SchoolPostsPage() {
   const queryClient = useQueryClient();
   const [toDelete, setToDelete] = useState<SchoolPost | null>(null);
+  const [toTranslate, setToTranslate] = useState<SchoolPost | null>(null);
   const targets = useQuery({ queryKey: ['school-posts', 'targets'], queryFn: schoolPostsApi.getTargets });
   const posts = useQuery({ queryKey: ['school-posts', 'list'], queryFn: () => schoolPostsApi.list() });
 
@@ -305,6 +322,14 @@ export function SchoolPostsPage() {
     onSuccess: () => {
       setToDelete(null);
       void queryClient.invalidateQueries({ queryKey: ['school-posts'] });
+    },
+  });
+
+  const saveTranslation = useMutation({
+    mutationFn: (tr: { title: string; description?: string }) => schoolPostsApi.saveTranslation(toTranslate!._id, tr),
+    onSuccess: () => {
+      setToTranslate(null);
+      void queryClient.invalidateQueries({ queryKey: ['school-posts', 'list'] });
     },
   });
 
@@ -318,7 +343,7 @@ export function SchoolPostsPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-[#1B2A4E] tracking-tight m-0">
             {canPostHomework ? 'Homework & Activities' : 'School News & Activities'}
           </h1>
-          <p className="text-sm sm:text-base text-[#55607A] mt-1 mb-0">What you post here appears on the parent dashboard right away.</p>
+          <p className="text-sm sm:text-base text-[#55607A] mt-1 mb-0">Write in Hindi or English. You check the other language before it goes to parents.</p>
         </div>
 
         {targets.isLoading && <div className="h-72 rounded-2xl bg-[#F1ECE2] animate-pulse" aria-busy="true" />}
@@ -331,10 +356,21 @@ export function SchoolPostsPage() {
           {posts.isLoading && <div className="h-28 rounded-2xl bg-[#F1ECE2] animate-pulse" aria-busy="true" />}
           {posts.error && <p role="alert" className="text-sm font-medium text-red-600">{(posts.error as Error).message}</p>}
           {posts.data?.length === 0 && <p className="text-sm text-[#55607A]">Nothing posted yet.</p>}
-          {posts.data?.map((p) => <PostCard key={p._id} post={p} showAudience onDelete={() => setToDelete(p)} />)}
+          {posts.data?.map((p) => <PostCard key={p._id} post={p} showAudience onDelete={() => setToDelete(p)} onCheckTranslation={() => { saveTranslation.reset(); setToTranslate(p); }} />)}
         </section>
       </div>
 
+      {toTranslate && (
+        <TranslationDialog
+          text={{ title: toTranslate.title, description: toTranslate.description }}
+          initial={toTranslate.translation}
+          confirmLabel="Save"
+          isSaving={saveTranslation.isPending}
+          error={(saveTranslation.error as Error | null)?.message}
+          onConfirm={(tr) => saveTranslation.mutate(tr)}
+          onClose={() => setToTranslate(null)}
+        />
+      )}
       {toDelete && (
         <ConfirmDialog
           title="Delete this post?"

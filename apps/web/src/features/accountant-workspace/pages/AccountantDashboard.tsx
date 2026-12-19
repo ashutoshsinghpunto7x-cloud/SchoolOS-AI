@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -7,7 +7,8 @@ import { useAccountantDashboard } from '../hooks/useAccountantWorkspace';
 import { useCreateDeskEntry } from '../hooks/useReceiptsCenter';
 import { DESK_PAYMENT_MODE_OPTIONS, type DeskEntry, type DeskPaymentMode } from '../api/receipts-center.api';
 import { DeskEntryList, deliverEntryPdf } from '../components/DeskEntryList';
-import { AccountantDesktopBento } from '../components/AccountantDesktopBento';
+import { AccountantHome } from '../components/home/AccountantHome';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -65,12 +66,15 @@ const OTHER_PAYMENT_CATEGORIES = [
 export function AccountantDashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data, isLoading, isError, refetch } = useAccountantDashboard();
+  const isDesktop = useIsDesktop();
   const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
 
   const paramTab = searchParams.get('tab');
   const activeTab: DeskTab =
     paramTab === 'invoice' || paramTab === 'other-payment' ? paramTab : 'overview';
+  // Laptops get the one-screen home; phones (and both forms) keep the layout below.
+  const showLaptopHome = isDesktop && activeTab === 'overview';
+  const { data, isLoading, isError, refetch } = useAccountantDashboard(!showLaptopHome);
 
   const setTab = (tab: DeskTab) => {
     resetSave();
@@ -84,6 +88,9 @@ export function AccountantDashboard() {
   // Create Invoice (daily cash/voucher payments) state
   const [invParty, setInvParty] = useState('');
   const [invPurpose, setInvPurpose] = useState('');
+  // The "Refunds" shortcut opens this form with the purpose already written.
+  const purposeParam = searchParams.get('purpose');
+  useEffect(() => { if (purposeParam) setInvPurpose(purposeParam); }, [purposeParam]);
   const [invAmount, setInvAmount] = useState('');
   const [invMode, setInvMode] = useState<DeskPaymentMode>('cash');
   const [invRef, setInvRef] = useState('');
@@ -155,22 +162,11 @@ export function AccountantDashboard() {
     (data?.todayPaidOut?.online ?? 0) +
     (data?.todayPaidOut?.bankTransfer ?? 0);
 
+  if (showLaptopHome) return <AccountantHome firstName={user?.firstName ?? ''} />;
+
   return (
     <div className="flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      {/* Laptop / desktop: full-width bento dashboard on the Overview tab. Phones (and the
-          Create Invoice / Other Payment tabs) keep the layout below unchanged. */}
-      {activeTab === 'overview' && (
-        <AccountantDesktopBento
-          firstName={user?.firstName ?? ''}
-          greetingText={hello}
-          railItems={ACCOUNTANT_QUICK_LINKS}
-          data={data}
-          isLoading={isLoading}
-          onNavigate={navigate}
-          onOpenTab={setTab}
-        />
-      )}
-      <div className={`w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6 ${activeTab === 'overview' ? 'lg:hidden' : ''}`}>
+      <div className="w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6">
         {!bannerShown && (
           <div className="text-center">
             <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">

@@ -24,6 +24,8 @@ export const schoolPostsApi = {
     form.append('title', post.title);
     form.append('description', post.description);
     form.append('classes', JSON.stringify(post.classes));
+    if (post.translatedTitle) form.append('translatedTitle', post.translatedTitle);
+    if (post.translatedDescription) form.append('translatedDescription', post.translatedDescription);
     if (post.subject) form.append('subject', post.subject);
     if (post.dueDate) form.append('dueDate', post.dueDate);
     if (post.category) form.append('category', post.category);
@@ -33,6 +35,9 @@ export const schoolPostsApi = {
       apiClient.post(BASE, form, { headers: { 'Content-Type': 'multipart/form-data' } })
     );
   },
+
+  saveTranslation: (id: string, translation: { title: string; description?: string }) =>
+    unwrap<SchoolPost>(apiClient.put(`${BASE}/${id}/translation`, translation)),
 
   remove: (id: string) => unwrap<null>(apiClient.delete(`${BASE}/${id}`)),
 

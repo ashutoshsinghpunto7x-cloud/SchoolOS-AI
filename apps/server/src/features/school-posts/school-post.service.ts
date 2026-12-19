@@ -10,12 +10,17 @@ import { saveImage, readImage, deleteImage, SCHOOL_POST_BUCKET } from '../../lib
 import { classNameKey } from '../../lib/class-name';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
+import {
+  checkedTranslationSchema, languageOf, otherLanguage, translationService, TextTranslation,
+} from '../translations/translation.service';
 
 export interface SchoolPostView {
   _id: string;
   kind: SchoolPostKind;
   title: string;
   description?: string;
+  /** Missing until someone posts or reads it with translation available. */
+  translation?: TextTranslation;
   classes: PostClass[];
   subject?: string;
   dueDate?: string;
@@ -59,6 +64,7 @@ export function toPostView(post: ISchoolPost, ctx: AuthContext): SchoolPostView 
     kind: post.kind,
     title: post.title,
     description: post.description,
+    translation: post.translation,
     classes: post.classes.map((c) => ({ class: c.class, section: c.section })),
     subject: post.subject,
     dueDate: post.dueDate,
@@ -171,6 +177,15 @@ export const schoolPostService = {
         kind: data.kind,
         title: data.title,
         description: data.description,
+        translation: data.translatedTitle
+          ? {
+              language: otherLanguage(languageOf(data.title)),
+              title: data.translatedTitle,
+              description: data.translatedDescription,
+              checked: true,
+              checkedByName: ctx.displayName,
+            }
+          : undefined,
         classes: data.classes,
         subject: data.kind === 'homework' ? data.subject : undefined,
         dueDate: data.kind === 'homework' ? data.dueDate : undefined,
@@ -197,6 +212,32 @@ export const schoolPostService = {
       await Promise.all(photoIds.map((id) => deleteImage(id, SCHOOL_POST_BUCKET)));
       throw err;
     }
+  },
+
+  /** A staff member confirms or corrects what parents read in the other language. */
+  async saveTranslation(id: string, rawInput: unknown, ctx: AuthContext): Promise<SchoolPostView> {
+    const data = checkedTranslationSchema.parse(rawInput);
+    const post = await SchoolPost.findOne({ _id: id, schoolId: ctx.schoolId, isDeleted: false });
+    if (!post) throw new NotFoundError('Post');
+    if (!isManager(ctx.role) && post.createdBy !== ctx.userId) {
+      throw new ForbiddenError('You can only change your own posts');
+    }
+    post.translation = {
+      language: otherLanguage(languageOf(post.title)),
+      title: data.title,
+      description: data.description,
+      checked: true,
+      checkedByName: ctx.displayName,
+    };
+    await post.save();
+    return toPostView(post.toObject() as ISchoolPost, ctx);
+  },
+
+  /** Gives posts about to be read by a parent their missing translation. */
+  async ensureTranslated(posts: ISchoolPost[]): Promise<void> {
+    await translationService.ensureTranslated(posts, (id, translation) =>
+      // Never overwrite one a staff member saved meanwhile.
+      SchoolPost.updateOne({ _id: id, translation: { $exists: false } }, { $set: { translation } }));
   },
 
   async remove(id: string, ctx: AuthContext): Promise<void> {

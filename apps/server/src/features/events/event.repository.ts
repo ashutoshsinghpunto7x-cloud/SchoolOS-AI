@@ -1,3 +1,4 @@
+import type { TextTranslation } from '../translations/translation.service';
 import { SchoolEvent, ISchoolEvent, EventType, EventStatus, EventAudience } from './event.model';
 
 export interface CreateEventData {
@@ -18,6 +19,7 @@ export interface CreateEventData {
   tags: string[];
   createdBy: string;
   metadata?: Record<string, unknown>;
+  translation?: TextTranslation;
 }
 
 export interface FindEventsOptions {
@@ -106,12 +108,15 @@ export const eventRepository = {
   async findUpcoming(schoolId: string, limit: number, days: number): Promise<ISchoolEvent[]> {
     const now = new Date();
     const to  = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    // Event days are stored as UTC midnight, so compare with today's date in India:
+    // an event must stay listed through its own last day.
+    const today = new Date(now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
     return SchoolEvent.find({
       schoolId,
       isDeleted: false,
       status: { $in: ['scheduled', 'published'] },
       startDate: { $lte: to },
-      endDate:   { $gte: now },
+      endDate:   { $gte: today },
     })
       .sort({ startDate: 1 })
       .limit(limit)

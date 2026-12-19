@@ -1,113 +1,59 @@
-import { motion } from 'framer-motion';
-import { Bus, Clock, MapPinOff } from 'lucide-react';
-import { useParentWorkspace } from '../hooks/useParentWorkspace';
-import { ParentScreenHeader } from '../components/ParentScreenHeader';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Bus } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useParentLiveLocation } from '@/features/transport/hooks/useTransport';
 import { LiveMap } from '@/features/transport/components/LiveMap';
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0 },
-};
+import { CARD, ChildPills, LoadError, Loading, NoChildren, Notice, Page, ScreenHeader } from '../components/ui';
+import { useParentWorkspace } from '../hooks/useParentWorkspace';
+import { clock, dayMonth, todayIso } from '../lib/parentDates';
+import { useParentLang } from '../lib/ParentLangContext';
 
 export function ParentTransportPage() {
-  const { data: workspace, activeChild, isLoading: workspaceLoading, setActiveChildId } = useParentWorkspace();
-  const { data: live, isLoading: liveLoading } = useParentLiveLocation(activeChild?._id);
-
-  if (workspaceLoading || (liveLoading && !live)) {
-    return (
-      <div className="min-h-screen bg-[#FBF8F3]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5" aria-busy="true">
-          <div className="h-24 bg-gray-100 rounded-2xl animate-pulse" />
-          <div className="h-80 bg-gray-100 rounded-2xl animate-pulse" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!activeChild) {
-    return (
-      <div className="min-h-screen bg-[#FBF8F3]">
-        <EmptyState
-          icon={Bus}
-          title="No children linked yet"
-          description="Ask the school office to link your child's profile to this account."
-        />
-      </div>
-    );
-  }
-
-  const isActive = live?.available && live.routeStatus === 'active';
+  const { data: workspace, activeChild } = useParentWorkspace();
+  const { lang, t } = useParentLang();
+  const { data: live, isLoading, isError, refetch } = useParentLiveLocation(activeChild?._id);
+  const seenDay = live?.updatedAt && todayIso(new Date(live.updatedAt));
+  const isToday = seenDay === todayIso();
+  // A route nobody closed keeps its last place for days; that is not a moving bus.
+  const running = live?.available && live.routeStatus === 'active' && isToday;
+  const seenTime = live?.updatedAt && clock(new Date(live.updatedAt).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }), lang);
+  const seenAt = seenDay && (isToday ? seenTime : `${dayMonth(seenDay, lang)}, ${seenTime}`);
 
   return (
-    <div className="min-h-screen bg-[#FBF8F3]">
-      <ParentScreenHeader
-        title="Live Bus Tracking"
-        subtitle={`${activeChild.name}'s van`}
-        children={workspace?.children}
-        activeChild={activeChild}
-        onSelectChild={setActiveChildId}
-      />
-
-      <motion.main
-        initial="hidden"
-        animate="show"
-        transition={{ staggerChildren: 0.05 }}
-        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5"
-      >
-        {!live?.available ? (
-          <motion.div variants={fadeUp} transition={{ duration: 0.25 }}>
-            <EmptyState
-              icon={MapPinOff}
-              title="Vehicle tracking is currently unavailable."
-              description="Your child isn't assigned to a vehicle yet, or the driver hasn't started today's route."
-            />
-          </motion.div>
-        ) : (
+    <>
+      <ScreenHeader title={t('बस कहाँ है', 'Where is the bus')} />
+      <Page>
+        {workspace && !activeChild && <NoChildren />}
+        <ChildPills />
+        {isLoading && <Loading />}
+        {isError && !live && <LoadError onRetry={() => void refetch()} />}
+        {live && !live.available && (
+          <div className={CARD}>
+            <Notice text={t(
+              'बस अभी नहीं दिख रही। या तो ड्राइवर ने आज का रूट शुरू नहीं किया है, या बच्चे की बस तय नहीं है।',
+              'The bus is not showing. Either the driver has not started the route today, or your child has no bus yet.',
+            )} />
+          </div>
+        )}
+        {live?.available && (
           <>
-            <motion.section
-              variants={fadeUp}
-              transition={{ duration: 0.25 }}
-              className="bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-5 sm:px-6 sm:py-6"
-            >
-              <div className="flex items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-[#EEF1F8] flex items-center justify-center shrink-0">
-                    <Bus className="w-5 h-5 text-[#1B2A4E]" />
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold text-gray-900">{live.vehicleNumber}</p>
-                    <p className="text-sm text-gray-500">{live.routeName} · Driver {live.driverName ?? '—'}</p>
-                  </div>
-                </div>
-                <span
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${
-                    isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
-                  {isActive ? 'Route Active' : 'Route Completed'}
-                </span>
+            <section className={cn(CARD, 'p-4 flex items-center gap-3')}>
+              <span className="w-12 h-12 rounded-full bg-[#EEF1F8] text-[#1F4AA0] flex items-center justify-center shrink-0"><Bus className="w-6 h-6" aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-semibold m-0">{live.vehicleNumber}</p>
+                <p className="text-[15px] text-[#55607A] m-0">{[live.routeName, live.driverName && t(`ड्राइवर ${live.driverName}`, `driver ${live.driverName}`)].filter(Boolean).join(', ')}</p>
+                {seenAt && <p className="text-[15px] text-[#55607A] m-0">{t(`${seenAt} की जगह`, `Seen at ${seenAt}`)}</p>}
               </div>
-
-              {live.updatedAt && (
-                <div className="flex items-center gap-2 text-xs text-gray-500">
-                  <Clock className="w-3.5 h-3.5" />
-                  Last updated {new Date(live.updatedAt).toLocaleTimeString()}
-                </div>
-              )}
-            </motion.section>
-
+              <span className={cn('px-3 py-1 rounded-full text-sm font-semibold shrink-0', running ? 'bg-[#D2EFDB] text-[#14502C]' : 'bg-[#E3E8F2] text-[#38435C]')}>
+                {running ? t('चल रही है', 'On the way') : t('अभी नहीं चल रही', 'Not running now')}
+              </span>
+            </section>
             {live.latitude != null && live.longitude != null && (
-              <motion.section variants={fadeUp} transition={{ duration: 0.25 }}>
-                <LiveMap latitude={live.latitude} longitude={live.longitude} popupLabel={live.vehicleNumber} height={360} />
-              </motion.section>
+              <LiveMap latitude={live.latitude} longitude={live.longitude} popupLabel={live.vehicleNumber} height={380} />
             )}
           </>
         )}
-      </motion.main>
-    </div>
+      </Page>
+    </>
   );
 }
 

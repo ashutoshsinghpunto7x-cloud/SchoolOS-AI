@@ -21,6 +21,7 @@ import {
   usePersonalityLang,
   type PersonalityLang,
 } from '@/features/personality-evaluation/personality.shared';
+import { ParentNoteEditor } from '@/features/personality-evaluation/ParentNoteEditor';
 import { PersonalityReport } from '@/features/personality-evaluation/PersonalityReport';
 
 const keys = {
@@ -203,7 +204,10 @@ function SurveyForm({
   );
 }
 
-function ReportTab({ studentId, lang }: { studentId: string; lang: PersonalityLang }) {
+/** The staff report, or the note parents read. Both need a submitted survey. */
+function ReportTab({ studentId, lang, view, onNoteSaved }: {
+  studentId: string; lang: PersonalityLang; view: 'report' | 'parents'; onNoteSaved: () => void;
+}) {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: keys.profile(studentId),
     queryFn: () => personalityApi.getProfile(studentId),
@@ -215,7 +219,9 @@ function ReportTab({ studentId, lang }: { studentId: string; lang: PersonalityLa
       {lang === 'hi' ? 'रिपोर्ट बनाने के लिए पहले सर्वे जमा करें।' : 'Submit the survey first to see the report.'}
     </p>;
   }
-  return <PersonalityReport profile={data} lang={lang} />;
+  return view === 'parents'
+    ? <ParentNoteEditor key={data.submittedAt} profile={data} lang={lang} onSaved={onNoteSaved} />
+    : <PersonalityReport profile={data} lang={lang} />;
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -225,7 +231,7 @@ export function TeacherPersonalityPage() {
   const navigate = useNavigate();
   const [lang, setLang] = usePersonalityLang();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'survey' | 'report'>('survey');
+  const [tab, setTab] = useState<'survey' | 'parents' | 'report'>('survey');
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: keys.cls(cls, section),
@@ -296,11 +302,12 @@ export function TeacherPersonalityPage() {
               <p className="text-xs text-gray-500">Class {cls}-{section}{selected.rollNumber ? ` · Roll ${selected.rollNumber}` : ''} · {data.cycleLabel}</p>
             </div>
             <div className="flex gap-6 border-b border-gray-200 mb-4">
-              {(['survey', 'report'] as const).map((t) => (
+              {(['survey', 'parents', 'report'] as const).map((t) => (
                 <button key={t} onClick={() => setTab(t)}
                   className={cn('pb-2.5 text-sm font-semibold border-b-2 transition-colors',
                     tab === t ? 'border-[#1B2A4E] text-[#1B2A4E]' : 'border-transparent text-gray-500')}>
-                  {t === 'survey' ? (lang === 'hi' ? 'सर्वे' : 'Survey') : (lang === 'hi' ? 'रिपोर्ट' : 'Report')}
+                  {t === 'survey' ? (lang === 'hi' ? 'सर्वे' : 'Survey')
+                    : t === 'parents' ? (lang === 'hi' ? 'अभिभावक क्या पढ़ेंगे' : 'For parents') : (lang === 'hi' ? 'रिपोर्ट' : 'Report')}
                 </button>
               ))}
             </div>
@@ -308,10 +315,10 @@ export function TeacherPersonalityPage() {
               <SurveyForm
                 key={selected.studentId + (selected.evaluation?.updatedAt ?? '')}
                 entry={selected} cycleKey={data.cycleKey} band={data.band} cls={cls} section={section} lang={lang}
-                onSubmitted={() => goNext(selected.studentId)}
+                onSubmitted={() => { setSelectedId(selected.studentId); setTab('parents'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               />
             ) : (
-              <ReportTab studentId={selected.studentId} lang={lang} />
+              <ReportTab key={selected.studentId + tab} studentId={selected.studentId} lang={lang} view={tab} onNoteSaved={() => goNext(selected.studentId)} />
             )}
           </>
         )}

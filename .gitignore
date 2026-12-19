@@ -78,3 +78,9 @@ coverage/
 # Demo credentials - never commit
 docs/Pitch_Demo_Logins.md
 docs/SchoolOS_Demo_Logins.pdf
+
+# Scratch copies and video render intermediates
+apps/_tmp_acc_web/
+docs/launch-video/**/frames/
+docs/launch-video/**/check/
+docs/launch-video/**/check2/

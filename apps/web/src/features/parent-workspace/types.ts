@@ -1,107 +1,107 @@
-import type { SchoolPost } from '@/features/school-posts/types';
-// Parent Workspace — shared types.
-//
-// This feature is UI-first and currently backed by a mock data service
-// (see api/parent-workspace.mock.ts). Shapes here are intentionally close
-// to what a real `/parent-workspace/*` API would return so the hook layer
-// can be repointed at real endpoints later without touching components.
+// Mirrors the response shapes in apps/server/src/features/parent-workspace. A field
+// ending in `Hi` is the Hindi of the field beside it.
 
 import type { TermReportCard, ReportCardTemplate, SchoolSettings } from '@schoolos/types';
+import type { SchoolPost, TextTranslation } from '@/features/school-posts/types';
 import type { ReportCardStudentHeader } from '../term-report-cards/components/TermReportCardDocument';
 
-export interface ParentProfile {
-  _id: string;
-  name: string;
+export type { TextTranslation };
+
+export interface Both {
+  hi: string;
+  en: string;
 }
 
-export interface ChildSummary {
+export interface ChildRef {
   _id: string;
   name: string;
+  nameHi: string;
   grade: string;
   section: string;
+}
+
+export interface ChildSummary extends ChildRef {
+  rollNumber?: string;
+  gender?: 'male' | 'female' | 'other';
   photoUrl?: string;
-  status: 'present' | 'absent' | 'late' | 'holiday';
-  checkedInAt?: string; // e.g. "8:04 AM"
-  attendancePercent: number; // this term
-  academicAverage: number; // out of 10
-  feeStatus: 'paid' | 'due' | 'overdue';
-  feeDueAmount?: number;
-  nextEvent?: {
-    date: string; // "18 Aug"
-    label: string; // "Parent-teacher meeting"
-  };
+  status: 'present' | 'late' | 'absent' | 'leave' | 'not_marked';
+  /** When the teacher marked the child, e.g. "8:17 AM". Not the time at the gate. */
+  markedAt?: string;
+  attendancePercent: number;
+  homeworkLeft: number;
 }
 
 export interface ScheduleEntry {
   _id: string;
-  time: string; // "09:00"
+  startTime: string;
+  endTime: string;
   subject: string;
-  detail: string; // "Algebra · Room 204"
+  subjectHi: string;
+  room?: string;
   teacher?: string;
-  isCurrent?: boolean;
-  isDone?: boolean;
+  teacherHi?: string;
+  isCurrent: boolean;
+  isDone: boolean;
 }
 
-export interface SubjectSnapshot {
-  _id: string;
-  subject: string;
-  note: string; // "Strong progress this month"
-  percent: number;
-  trend: 'up' | 'steady' | 'down';
+export interface FeesDue {
+  total: number;
+  childIds: string[];
+  dueDate?: string;
+  overdue: boolean;
 }
 
-export interface AttentionItem {
+export interface FeedEvent {
   _id: string;
+  eventType: string;
   title: string;
-  detail: string;
-  actionLabel: string;
-  actionHref?: string;
-  kind: 'fee' | 'event' | 'academic' | 'document';
-}
-
-export interface SchoolUpdate {
-  _id: string;
-  title: string;
-  when: string;
+  description?: string;
   location?: string;
+  translation?: TextTranslation;
+  startDate: string;
+  endDate: string;
+  startTime?: string;
 }
 
-export interface AIInsight {
-  headline: string;
-  recommendation: string;
-}
-
-export interface NotificationItem {
-  _id: string;
-  category: 'important' | 'school' | 'academic' | 'fees' | 'events';
-  title: string;
-  detail: string;
-  when: string;
-  read: boolean;
-}
+export type NotificationItem = { _id: string; read: boolean } & (
+  | { kind: 'post'; postKind: SchoolPost['kind']; title: string; translation?: TextTranslation; subject?: string; subjectHi?: string; date: string }
+  | { kind: 'event'; event: FeedEvent }
+  | { kind: 'fee'; amount: number }
+  | { kind: 'attendance'; percent: number }
+  | { kind: 'marks'; subject: string; subjectHi: string; percent: number }
+);
 
 export interface ParentWorkspaceBundle {
-  parent: ParentProfile;
+  parent: { _id: string; name: string; nameHi: string };
+  school: { name: string; logoUrl?: string };
   children: ChildSummary[];
+  fees: FeesDue;
+  nextEvent: FeedEvent | null;
   schedule: ScheduleEntry[];
-  subjects: SubjectSnapshot[];
-  attention: AttentionItem[];
-  updates: SchoolUpdate[];
-  insight: AIInsight;
   notifications: NotificationItem[];
 }
 
-export interface AIChatMessage {
-  _id: string;
-  role: 'user' | 'assistant';
-  text: string;
+export type ParentPost = SchoolPost & { subjectHi?: string; createdByNameHi: string };
+export type HomeworkPost = ParentPost & { open: boolean; done: boolean };
+
+export interface SchoolFeedBundle {
+  child: ChildRef;
+  homework: HomeworkPost[];
+  news: ParentPost[];
+  activities: ParentPost[];
+  events: FeedEvent[];
 }
 
-// ── Academics ────────────────────────────────────────────────────────────────
+export interface ContactsBundle {
+  classTeacher: { name: string; nameHi: string; phone?: string } | null;
+  school: { name: string; phone?: string; opens: string; closes: string };
+}
 
 export interface ExamSubjectResult {
   subject: string;
+  subjectHi: string;
   total?: number;
+  outOf?: number;
   percentage?: number;
   grade?: string;
   result: 'pass' | 'fail' | 'na';
@@ -111,75 +111,67 @@ export interface ExamSubjectResult {
 export interface ExamResult {
   examId: string;
   examName: string;
+  examNameHi: string;
   examType: string;
-  termLabel?: string;
+  year: number;
   subjects: ExamSubjectResult[];
   overallPercentage?: number;
+  lastYearPercentage?: number;
 }
 
 export interface AcademicsBundle {
-  child: { _id: string; name: string; grade: string; section: string };
+  child: ChildRef;
+  currentYear: number;
   exams: ExamResult[];
-  subjectTrend: SubjectSnapshot[];
+  hasReportCard: boolean;
 }
-
-// ── Attendance ───────────────────────────────────────────────────────────────
 
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'half_day' | 'leave_approved';
 
-export interface AttendanceRecordView {
-  date: string;
-  status: AttendanceStatus;
-  note?: string;
-}
-
-export interface AttendanceSummaryView {
-  total: number;
-  present: number;
-  absent: number;
-  late: number;
-  attendanceRate: number;
-}
-
 export interface AttendanceBundle {
-  child: { _id: string; name: string; grade: string; section: string };
+  child: ChildRef;
   month: string;
-  records: AttendanceRecordView[];
-  monthSummary: AttendanceSummaryView;
-  yearSummary: AttendanceSummaryView;
+  records: { date: string; status: AttendanceStatus; note?: string }[];
+  monthSummary: { total: number; present: number; absent: number; late: number; attendanceRate: number };
+  yearSummary: { total: number; present: number; absent: number; late: number; attendanceRate: number };
 }
 
-// ── Fees ─────────────────────────────────────────────────────────────────────
-
-export type FeeHead = 'tuition' | 'admission' | 'examination' | 'transport' | 'hostel' | 'miscellaneous';
-export type FeeStatus = 'pending' | 'partially_paid' | 'paid' | 'overdue' | 'waived';
-
-export interface FeeRecordView {
+export interface UnpaidFee {
   _id: string;
-  feeHead: FeeHead;
-  customHead?: string;
-  description?: string;
-  academicYear: string;
-  month?: string;
-  totalAmount: number;
-  discountAmount: number;
-  waivedAmount: number;
-  fineAmount: number;
-  paidAmount: number;
+  childId: string;
+  label: Both;
   balance: number;
-  status: FeeStatus;
   dueDate: string;
+  dueNow: boolean;
+  overdue: boolean;
+}
+
+export interface FeePayment {
+  _id: string;
+  childId: string;
+  label: Both;
+  amount: number;
+  date: string;
+  mode: string;
+  receiptNumber?: string;
 }
 
 export interface FeesBundle {
-  child: { _id: string; name: string; grade: string; section: string };
-  totalCharged: number;
-  totalPaid: number;
-  totalOutstanding: number;
-  records: FeeRecordView[];
+  unpaid: UnpaidFee[];
+  payments: FeePayment[];
+  onlinePayment: boolean;
 }
 
-// ── Term Report Card ─────────────────────────────────────────────────────────
+export interface PaymentOrder {
+  orderId: string;
+  keyId: string;
+  amount: number;
+}
+
+export interface PaymentResult {
+  amount: number;
+  paymentIds: string[];
+}
 
 export interface ReportCardBundle {
   available: boolean;
@@ -188,22 +180,4 @@ export interface ReportCardBundle {
   student?: ReportCardStudentHeader;
   schoolSettings?: SchoolSettings;
   qrDataUri?: string;
-}
-
-// ── School feed (homework, news, activities) ────────────────────────────────
-
-export interface FeedEvent {
-  _id: string;
-  title: string;
-  description?: string;
-  when: string;
-  location?: string;
-}
-
-export interface SchoolFeedBundle {
-  child: { _id: string; name: string; grade: string; section: string };
-  homework: SchoolPost[];
-  news: SchoolPost[];
-  activities: SchoolPost[];
-  events: FeedEvent[];
 }

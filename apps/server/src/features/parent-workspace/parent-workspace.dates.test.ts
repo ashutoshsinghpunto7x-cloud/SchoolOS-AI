@@ -8,6 +8,9 @@ import { timetableRepository } from '../timetable/timetable.repository';
 import { periodSlotRepository } from '../timetable/timetable.period.repository';
 import { eventRepository } from '../events/event.repository';
 import { schoolPostService } from '../school-posts/school-post.service';
+import { schoolSettingsService } from '../school-settings/school-settings.service';
+import { translationService } from '../translations/translation.service';
+import { HomeworkDone } from './homework-done.model';
 import { Attendance } from '../attendance/attendance.model';
 import { getAttendanceAnalytics } from '../reports/reports.repository';
 import { AuthContext } from '../../lib/auth-context';
@@ -35,6 +38,10 @@ const stubWorkspace = () => {
   }));
   vi.spyOn(periodSlotRepository, 'findAll').mockResolvedValue(never([{ _id: 'p2', startTime: '09:00', endTime: '09:45' }]));
   vi.spyOn(schoolPostService, 'listForClass').mockResolvedValue(never([]));
+  vi.spyOn(schoolSettingsService, 'getSettings').mockResolvedValue(never({ schoolName: 'Test School' }));
+  vi.spyOn(translationService, 'hindiNames').mockResolvedValue((n) => n);
+  vi.spyOn(translationService, 'hindiLabels').mockResolvedValue((l) => l);
+  vi.spyOn(HomeworkDone, 'find').mockReturnValue(never({ select: () => ({ lean: async () => [] }) }));
   return { summary, onDate };
 };
 
@@ -50,7 +57,7 @@ describe('India dates and times for parents and the attendance report', () => {
     const { summary, onDate } = stubWorkspace();
     await parentWorkspaceService.getWorkspace(ctx);
     expect(onDate).toHaveBeenCalledWith('SCHOOL', 'child-1', '2027-01-01');
-    expect(summary.mock.calls[0][1]).toMatchObject({ dateFrom: '2027-01-01', dateTo: '2027-01-01' });
+    expect(summary.mock.calls[0][1]).toMatchObject({ dateFrom: '2026-04-01', dateTo: '2027-01-01' });
   });
 
   it('marks the period running now in India, and shows check-in time in IST', async () => {
@@ -58,7 +65,26 @@ describe('India dates and times for parents and the attendance report', () => {
     stubWorkspace();
     const bundle = await parentWorkspaceService.getWorkspace(ctx);
     expect(bundle.schedule).toEqual([expect.objectContaining({ subject: 'Maths', isCurrent: true, isDone: false })]);
-    expect(bundle.children[0].checkedInAt).toMatch(/^8:17\sAM$/);
+    expect(bundle.children[0].markedAt).toMatch(/^8:17\sAM$/);
+  });
+
+  it('says "not marked" instead of absent before the teacher takes attendance', async () => {
+    vi.setSystemTime(new Date('2026-12-07T02:00:00Z'));
+    const { onDate } = stubWorkspace();
+    onDate.mockResolvedValue(null);
+    const bundle = await parentWorkspaceService.getWorkspace(ctx);
+    expect(bundle.children[0].status).toBe('not_marked');
+  });
+
+  it('asks only for fees due by the end of this month', async () => {
+    vi.setSystemTime(new Date('2026-12-07T03:45:00Z'));
+    stubWorkspace();
+    const fee = (balance: number, dueDate: string, status = 'pending') => ({ studentId: 'child-1', balance, dueDate: new Date(dueDate), status });
+    vi.spyOn(feeRepository, 'findByStudent').mockResolvedValue(never([
+      fee(4000, '2026-11-10', 'overdue'), fee(4000, '2026-12-24'), fee(4000, '2027-01-10'), fee(500, '2026-10-10', 'waived'),
+    ]));
+    const { fees } = await parentWorkspaceService.getWorkspace(ctx);
+    expect(fees).toEqual({ total: 8000, childIds: ['child-1'], dueDate: '2026-11-10', overdue: true });
   });
 
   it('opens the attendance screen on the India month', async () => {

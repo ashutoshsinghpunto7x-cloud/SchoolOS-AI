@@ -1,136 +1,57 @@
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ClipboardList, PlayCircle, Trophy } from 'lucide-react';
-import { useParentWorkspace } from '../hooks/useParentWorkspace';
-import { ParentScreenHeader } from '../components/ParentScreenHeader';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { hindiSchoolLabel, type ParentMockTestSummary } from '@schoolos/types';
+import { cn } from '@/lib/utils';
 import { useParentMockTests } from '@/features/mock-tests/hooks/useMockTests';
-import type { ParentMockTestSummary } from '@schoolos/types';
+import { Button, CARD, ChildPills, LoadError, Loading, NoChildren, Notice, Page, ScreenHeader } from '../components/ui';
+import { useParentWorkspace } from '../hooks/useParentWorkspace';
+import { clock, todayIso, weekdayDate } from '../lib/parentDates';
+import { useParentLang } from '../lib/ParentLangContext';
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0 },
-};
-
-const STATUS_LABEL: Record<ParentMockTestSummary['status'], string> = {
-  draft: 'Draft',
-  pending_approval: 'Pending',
-  approved: 'Upcoming',
-  rejected: 'Rejected',
-  live: 'Live now',
-  closed: 'Closed',
-};
-
-const STATUS_STYLE: Record<ParentMockTestSummary['status'], string> = {
-  draft: 'bg-gray-100 text-gray-500',
-  pending_approval: 'bg-gray-100 text-gray-500',
-  approved: 'bg-blue-50 text-blue-700',
-  rejected: 'bg-gray-100 text-gray-500',
-  live: 'bg-emerald-50 text-emerald-700',
-  closed: 'bg-gray-100 text-gray-500',
-};
-
-function isWithinTakingWindow(test: ParentMockTestSummary): boolean {
-  const start = new Date(test.scheduledStart).getTime();
-  const takingWindowEnd = Math.min(start + test.durationMinutes * 60_000, new Date(test.scheduledEnd).getTime());
-  const now = Date.now();
-  return now <= takingWindowEnd;
+function canTake(test: ParentMockTestSummary): boolean {
+  const lastStart = Math.min(new Date(test.scheduledStart).getTime() + test.durationMinutes * 60_000, new Date(test.scheduledEnd).getTime());
+  return test.status === 'live' && !test.alreadyAttempted && Date.now() <= lastStart;
 }
 
-function TestCard({ test, onStart }: { test: ParentMockTestSummary; onStart: () => void }) {
-  const canStart = test.status === 'live' && isWithinTakingWindow(test) && !test.alreadyAttempted;
-
+function TestCard({ test }: { test: ParentMockTestSummary }) {
+  const navigate = useNavigate();
+  const { lang, t } = useParentLang();
+  const start = new Date(test.scheduledStart);
+  const time = clock(start.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }), lang);
+  const status = test.alreadyAttempted ? { text: t('दे दिया', 'Taken'), tone: 'bg-[#D2EFDB] text-[#14502C]' }
+    : test.status === 'live' ? { text: t('चल रहा है', 'Live now'), tone: 'bg-[#FCE6B8] text-[#6B4300]' }
+    : test.status === 'approved' ? { text: t('आने वाला', 'Coming up'), tone: 'bg-[#DCE6F8] text-[#1F4AA0]' }
+    : { text: t('पूरा हुआ', 'Over'), tone: 'bg-[#E3E8F2] text-[#38435C]' };
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-5 sm:px-6 sm:py-6">
+    <article className={cn(CARD, 'p-4')}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-lg font-bold text-gray-900 truncate">{test.title}</p>
-          <p className="text-sm text-gray-500 mt-0.5">{test.subject} · {test.questionCount} questions · {test.totalMarks} marks</p>
-        </div>
-        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${STATUS_STYLE[test.status]}`}>
-          {STATUS_LABEL[test.status]}
-        </span>
+        <h2 className="text-lg leading-snug font-semibold m-0">{test.title}</h2>
+        <span className={cn('px-3 py-1 rounded-full text-sm font-semibold shrink-0', status.tone)}>{status.text}</span>
       </div>
-
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <p className="text-sm text-gray-400">
-          {test.status === 'live' ? `Started ${new Date(test.scheduledStart).toLocaleString()}` : new Date(test.scheduledStart).toLocaleString()}
-          {' · '}{test.durationMinutes} min
-        </p>
-        {test.mode === 'ranked' && test.alreadyAttempted && (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1B2A4E]">
-            <Trophy className="w-3.5 h-3.5" /> Submitted
-          </span>
-        )}
-      </div>
-
-      {canStart && (
-        <button
-          type="button"
-          onClick={onStart}
-          className="mt-4 w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
-        >
-          <PlayCircle className="w-4 h-4" /> Start Test
-        </button>
-      )}
-    </div>
+      <p className="text-[15px] text-[#55607A] mt-1 mb-0">
+        {[t(hindiSchoolLabel(test.subject) ?? test.subject, test.subject), t(`${test.questionCount} सवाल`, `${test.questionCount} questions`), t(`${test.totalMarks} नंबर`, `${test.totalMarks} marks`), t(`${test.durationMinutes} मिनट`, `${test.durationMinutes} minutes`)].join(', ')}
+      </p>
+      <p className="text-[15px] text-[#55607A] m-0">{weekdayDate(todayIso(start), lang)}, {time}</p>
+      {canTake(test) && <Button className="mt-3" onClick={() => navigate(`/parent/tests/${test._id}/take`)}>{t('टेस्ट शुरू करें', 'Start test')}</Button>}
+    </article>
   );
 }
 
 export function TestsPage() {
-  const navigate = useNavigate();
-  const { data: workspace, activeChild, isLoading: workspaceLoading, setActiveChildId } = useParentWorkspace();
-
-  const { data: tests, isLoading } = useParentMockTests(activeChild?._id);
-
-  if (workspaceLoading || (isLoading && !tests)) {
-    return (
-      <div className="min-h-screen bg-[#FBF8F3]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5" aria-busy="true">
-          <div className="h-24 bg-gray-100 rounded-2xl animate-pulse" />
-          <div className="h-40 bg-gray-100 rounded-2xl animate-pulse" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!activeChild) {
-    return (
-      <div className="min-h-screen bg-[#FBF8F3]">
-        <EmptyState icon={ClipboardList} title="No children linked yet" description="Ask the school office to link your child's profile to this account." />
-      </div>
-    );
-  }
-
+  const { data: workspace, activeChild, isLoading: loadingFamily } = useParentWorkspace();
+  const { t } = useParentLang();
+  const { data: tests, isLoading, isError, refetch } = useParentMockTests(activeChild?._id);
   return (
-    <div className="min-h-screen bg-[#FBF8F3]">
-      <ParentScreenHeader
-        title="Mock Tests"
-        subtitle={`Live and upcoming tests for ${activeChild.name}'s class`}
-        children={workspace?.children}
-        activeChild={activeChild}
-        onSelectChild={setActiveChildId}
-      />
-
-      <motion.main
-        initial="hidden"
-        animate="show"
-        transition={{ staggerChildren: 0.05 }}
-        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4"
-      >
-        {!tests?.length ? (
-          <motion.div variants={fadeUp} transition={{ duration: 0.25 }}>
-            <EmptyState icon={ClipboardList} title="No mock tests yet" description="Mock tests scheduled for your child's class will appear here." />
-          </motion.div>
-        ) : (
-          tests.map((t) => (
-            <motion.div key={t._id} variants={fadeUp} transition={{ duration: 0.25 }}>
-              <TestCard test={t} onStart={() => navigate(`/parent/tests/${t._id}/take`)} />
-            </motion.div>
-          ))
-        )}
-      </motion.main>
-    </div>
+    <>
+      <ScreenHeader title={t('अभ्यास टेस्ट', 'Practice tests')} />
+      <Page>
+        {workspace && !activeChild && <NoChildren />}
+        <ChildPills />
+        {(loadingFamily || isLoading) && <Loading />}
+        {isError && <LoadError onRetry={() => void refetch()} />}
+        {tests?.length === 0 && <div className={CARD}><Notice text={t('इस कक्षा का अभी कोई टेस्ट नहीं है।', 'No tests for this class yet.')} /></div>}
+        {tests?.map((x) => <TestCard key={x._id} test={x} />)}
+      </Page>
+    </>
   );
 }
 

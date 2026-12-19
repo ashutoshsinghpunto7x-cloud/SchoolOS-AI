@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { checkedTranslationSchema } from '../translations/translation.service';
 
 const EVENT_TYPES = [
   'holiday', 'ptm', 'examination', 'school_event',
@@ -30,6 +31,7 @@ const createEventBaseSchema = z.object({
   notes:       z.string().max(5000).optional(),
   tags:        z.array(z.string().trim().max(50)).default([]),
   metadata:    z.record(z.unknown()).optional(),
+  translation: checkedTranslationSchema.optional(),
 });
 
 export const createEventSchema = createEventBaseSchema.refine(

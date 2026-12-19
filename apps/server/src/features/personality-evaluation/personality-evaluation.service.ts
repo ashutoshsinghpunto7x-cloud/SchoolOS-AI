@@ -10,9 +10,11 @@ import {
   type PersonalityQuestion,
   type PersonalityTrait,
   type ParentPersonalityBundle,
+  type SavePersonalityParentSummary,
 } from '@schoolos/types';
 import { PersonalityEvaluation, IPersonalityEvaluation } from './personality-evaluation.model';
 import { composePersonalitySummary } from './personality-summary';
+import { draftParentSummary } from './parent-summary.draft';
 import { studentRepository } from '../students/student.repository';
 import { classTeacherRepository } from '../classes/class-teacher.repository';
 import { attendanceRepository } from '../attendance/attendance.repository';
@@ -28,6 +30,13 @@ const saveSchema = z.object({
   note: z.string().max(1000).optional(),
   submit: z.boolean(),
 });
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const parentSummarySchema = z.object({ hi: text(800), en: text(800), tryHi: text(400), tryEn: text(400), fromAi: z.boolean().optional() });
+
+/** Same answers, whatever order they were tapped in. */
+const answersKey = (answers: { questionId: string; values: string[] }[]) =>
+  answers.map((a) => `${a.questionId}:${[...a.values].sort().join(',')}`).sort().join('|');
 
 /** A submitted survey needs at least this share of its questions answered —
  *  a teacher may not know every child's food habits yet, and that is fine. */
@@ -181,6 +190,10 @@ async function buildProfile(
     academics,
     summary,
     habits,
+    evaluatedByName: latest.evaluatedByName,
+    ...(latest.parentSummary ? {
+      parentSummary: { ...latest.parentSummary, checkedAt: new Date(latest.parentSummary.checkedAt).toISOString() },
+    } : {}),
     ...(includeNote && latest.note ? { note: latest.note } : {}),
   };
 }
@@ -245,6 +258,9 @@ export const personalityEvaluationService = {
       throw new ValidationError(`Please answer at least ${Math.ceil(questions.length * MIN_ANSWERED_RATIO)} of the ${questions.length} questions before submitting`);
     }
 
+    const before = await PersonalityEvaluation.findOne({ schoolId: ctx.schoolId, studentId, cycleKey }).lean<IPersonalityEvaluation>();
+    const changed = answersKey(before?.answers ?? []) !== answersKey(answers);
+
     const doc = await PersonalityEvaluation.findOneAndUpdate(
       { schoolId: ctx.schoolId, studentId, cycleKey },
       {
@@ -259,6 +275,8 @@ export const personalityEvaluationService = {
           isDeleted: false,
           ...(data.submit ? { submittedAt: new Date() } : {}),
         },
+        // The note parents read was written from the old answers.
+        ...(changed ? { $unset: { parentSummary: 1 } } : {}),
       },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     ).lean<IPersonalityEvaluation>();
@@ -279,6 +297,30 @@ export const personalityEvaluationService = {
     if (!student) throw new NotFoundError('Student');
     await assertCanEvaluate(ctx, student.class, student.section);
     return buildProfile(ctx.schoolId, student, true);
+  },
+
+  /** Draft of the note parents read, for the teacher to check. Nothing is saved. */
+  async draftParentSummary(studentId: string, ctx: AuthContext): Promise<SavePersonalityParentSummary> {
+    const student = await studentRepository.findById(studentId, ctx.schoolId);
+    if (!student) throw new NotFoundError('Student');
+    await assertCanEvaluate(ctx, student.class, student.section);
+    const profile = await buildProfile(ctx.schoolId, student, false);
+    if (!profile) throw new ValidationError('Submit the survey first');
+    return draftParentSummary(profile, student.gender);
+  },
+
+  async saveParentSummary(studentId: string, rawInput: unknown, ctx: AuthContext): Promise<void> {
+    const data = parentSummarySchema.parse(rawInput);
+    const student = await studentRepository.findById(studentId, ctx.schoolId);
+    if (!student) throw new NotFoundError('Student');
+    await assertCanEvaluate(ctx, student.class, student.section);
+    // The survey parents see is the newest submitted one.
+    const saved = await PersonalityEvaluation.findOneAndUpdate(
+      { schoolId: ctx.schoolId, studentId, status: 'submitted', isDeleted: false, 'answers.0': { $exists: true } },
+      { $set: { parentSummary: { ...data, checkedByName: ctx.displayName, checkedAt: new Date() } } },
+      { sort: { cycleKey: -1 } },
+    );
+    if (!saved) throw new ValidationError('Submit the survey first');
   },
 
   /** Parent view: latest submitted survey as a report, teacher's private note stripped.
