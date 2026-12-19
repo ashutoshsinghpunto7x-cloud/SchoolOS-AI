@@ -14,7 +14,7 @@ import { StaffPresenceCard } from '../components/StaffPresenceCard';
 import { useNeedsSubstitute } from '@/features/timetable/hooks/useTimetable';
 import { SubstitutionPlan, localDateString } from '@/features/timetable/components/SubstitutionPlan';
 import { getPrincipalPagePath } from '@/components/topbar/AppLauncherModal';
-import { PrincipalDesktopBento } from '../components/PrincipalDesktopBento';
+import { PrincipalDesktopBento, PrincipalTodo } from '../components/PrincipalDesktopBento';
 import { useDragReorder } from '@/hooks/useDragReorder';
 
 // Principal home — every number on this page comes from the live API
@@ -321,6 +321,19 @@ export const PrincipalWorkspace = () => {
           </div>
         </div>
 
+
+        {/* To do today — same list as the laptop, synced through the server */}
+        <PrincipalTodo
+          uncovered={uncovered ?? []}
+          leaves={leaves}
+          pendingTests={pendingTests}
+          pendingDiscounts={pendingDiscounts}
+          pendingEdits={pendingEdits}
+          followUps={followUps}
+          alerts={alerts}
+          approvalsLoading={!leaves || !tests || !discounts || !changeRequests}
+          onNavigate={navigate}
+        />
 
         {/* Teachers & staff — always shown, refreshed live in the background */}
         <StaffPresenceCard className={card} />

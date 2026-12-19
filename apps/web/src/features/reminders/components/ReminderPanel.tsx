@@ -1,13 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, Plus, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { loadReminders, saveReminders, type Reminder } from '../reminders.storage';
+import { localDateString } from '@/lib/date';
+import { loadReminders, saveReminders, formatTime12, REMINDERS_CHANGED, type Reminder } from '../reminders.storage';
+import { updateTask } from '../tasks.storage';
 
 export function ReminderPanel({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [reminders, setReminders] = useState<Reminder[]>(() => loadReminders());
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('');
+
+  // Tasks and the assistant add reminders too; keep the list current.
+  useEffect(() => {
+    const sync = () => setReminders(loadReminders());
+    window.addEventListener(REMINDERS_CHANGED, sync);
+    return () => window.removeEventListener(REMINDERS_CHANGED, sync);
+  }, []);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -32,7 +41,7 @@ export function ReminderPanel({ onClose }: { onClose: () => void }) {
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       Notification.requestPermission();
     }
-    const next = [...reminders, { id: crypto.randomUUID(), title: title.trim(), time }];
+    const next = [...reminders, { id: crypto.randomUUID(), title: title.trim(), time, date: localDateString() }];
     setReminders(next);
     saveReminders(next);
     setTitle('');
@@ -40,12 +49,19 @@ export function ReminderPanel({ onClose }: { onClose: () => void }) {
   }
 
   function removeReminder(id: string) {
-    const next = reminders.filter((r) => r.id !== id);
+    const r = reminders.find((x) => x.id === id);
+    // A task's reminder: drop the task's time instead, so the two never disagree.
+    if (r?.taskId) { updateTask(r.taskId, { time: undefined }); return; }
+    const next = reminders.filter((x) => x.id !== id);
     setReminders(next);
     saveReminders(next);
   }
 
-  const sorted = [...reminders].sort((a, b) => a.time.localeCompare(b.time));
+  const today = localDateString();
+  // Today's and later ones; old dismissed ones aren't worth showing.
+  const sorted = reminders
+    .filter((r) => (r.date ?? today) >= today || !r.acknowledged)
+    .sort((a, b) => (a.date ?? today).localeCompare(b.date ?? today) || a.time.localeCompare(b.time));
 
   return (
     <div
@@ -73,7 +89,10 @@ export function ReminderPanel({ onClose }: { onClose: () => void }) {
                 r.firedAt ? 'bg-gray-50 opacity-50' : 'bg-[#EEF1F8]/60',
               )}
             >
-              <span className="text-xs font-bold text-gray-700 font-mono shrink-0">{r.time}</span>
+              <span className="text-xs font-bold text-gray-700 shrink-0">
+                {(r.date ?? today) > today ? `${new Date(`${r.date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ` : ''}
+                {formatTime12(r.time)}
+              </span>
               <span className="flex-1 min-w-0 text-xs text-gray-700 truncate">{r.title}</span>
               <button
                 type="button"

@@ -25,9 +25,22 @@ export function joinClasses(labels: string[]): string {
  * message in their 1:1 chat with the principal (which also pops up on their
  * screen until acknowledged), linking straight to that class's register.
  */
-export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date()): Promise<RemindUnmarkedResult> {
+export interface RemindTarget {
+  /** Only this class-section (the principal tapped one tile). */
+  class?: string;
+  section?: string;
+  /** The principal's own words; replaces the standard text. */
+  message?: string;
+}
+
+export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(), target: RemindTarget = {}): Promise<RemindUnmarkedResult> {
   const date = attendanceRepository.todayString();
-  const { unmarked, teacherByClass, key } = await findUnmarkedClasses(ctx.schoolId, date);
+  const found0 = await findUnmarkedClasses(ctx.schoolId, date);
+  const { teacherByClass, key } = found0;
+  const unmarked = target.class && target.section
+    ? found0.unmarked.filter((c) => key(c.class, c.section) === key(target.class!, target.section!))
+    : found0.unmarked;
+  const custom = target.message?.trim().slice(0, 500);
 
   const perTeacher = new Map<string, { class: string; section: string }[]>();
   const noTeacher: string[] = [];
@@ -48,6 +61,7 @@ export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(
 
   for (const teacher of teachers) {
     const classes = perTeacher.get(String(teacher._id)) ?? [];
+    if (!classes.length) continue; // not one of the classes being reminded
     const user = teacher.email ? userByEmail.get(teacher.email.toLowerCase()) : undefined;
     if (!user || user.schoolId !== ctx.schoolId || user.role !== 'teacher' || user.status !== 'active') {
       noTeacher.push(...classes.map(label));
@@ -61,7 +75,7 @@ export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(
     if (recent) { recentlyReminded.push(teacher.fullName); continue; }
 
     const labels = classes.map(label);
-    const body = `Attendance for ${joinClasses(labels)} hasn't been marked yet today. Please mark it now.`;
+    const body = custom || `Attendance for ${joinClasses(labels)} hasn't been marked yet today. Please mark it now.`;
     const actionPath = classes.length === 1
       ? `/teacher/attendance/${encodeURIComponent(classes[0].class)}/${encodeURIComponent(classes[0].section)}`
       : '/teacher/classes';
@@ -79,7 +93,7 @@ export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(
   auditService.log({
     userId: ctx.userId, userDisplayName: ctx.displayName,
     action: 'attendance.reminder_sent', resource: 'attendance', resourceId: date,
-    details: { unmarked: unmarked.length, reminded: reminded.length, noTeacher: noTeacher.length },
+    details: { target: target.class ? `${target.class}-${target.section}` : 'all', unmarked: unmarked.length, reminded: reminded.length, noTeacher: noTeacher.length },
     ip: ctx.ip, schoolId: ctx.schoolId,
   });
 

@@ -38,7 +38,11 @@ const FEE_WORDS = /\bfees?\b|defaulter|dues?\b|pending amount|collection|collect
 const TIMETABLE_WORDS = /timetable|time table|schedule|period|substitut|टाइमटेबल|पीरियड/i;
 const STUDENT_WORDS = /\bstudent\b|marks|admission|roll\s?(?:no|number)|guardian|parent|छात्र/i;
 
+/** The principal's own to-do list / reminders: never badge it as fees or attendance. */
+const TASK_WORDS = /\b(my tasks?|to ?do|my list|reminders?|remind me|what'?s next)\b/i;
+
 export function detectKind(reply: string, query?: string): ReplyKind {
+  if (query && TASK_WORDS.test(query)) return 'general';
   // The question is the strongest signal; the answer text is the fallback.
   for (const source of [query ?? '', reply]) {
     if (!source) continue;

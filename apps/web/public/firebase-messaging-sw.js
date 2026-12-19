@@ -23,6 +23,8 @@ messaging.onBackgroundMessage((payload) => {
     body,
     icon: '/favicon.ico',
     data: payload.data,
+    // Same tag as the open app's own alert, so the OS shows it once.
+    ...(payload.data && payload.data.tag ? { tag: payload.data.tag, renotify: true } : {}),
   });
 });
 

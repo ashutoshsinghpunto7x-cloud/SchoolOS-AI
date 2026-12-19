@@ -9,6 +9,7 @@ import { startFollowUpAutoScheduler } from './features/follow-ups/follow-up-auto
 import { startPlanAlertScheduler } from './features/academic-plan/plan-alert.job';
 import { startWeeklyTaskReminderScheduler } from './features/academic-plan/weekly-task-reminder.job';
 import { startAttendanceReminderScheduler } from './features/attendance/attendance-reminder.job';
+import { startPersonalTaskReminderScheduler } from './features/personal-tasks/personal-task-reminder.job';
 import { resumeStuckBulkJobs } from './features/communication/queue/bulk-processor';
 import { ensureDefaultFeatures } from './features/feature-flags/feature-flag.defaults';
 
@@ -22,6 +23,7 @@ const start = async (): Promise<void> => {
   startPlanAlertScheduler();
   startWeeklyTaskReminderScheduler();
   startAttendanceReminderScheduler();
+  startPersonalTaskReminderScheduler();
   // Picks back up any bulk send left mid-run by a crash/restart on this or
   // another instance — see bulk-processor.ts#resumeStuckBulkJobs.
   resumeStuckBulkJobs().catch((err) => logger.error('[BulkProcessor] Startup resume scan failed', { err }));

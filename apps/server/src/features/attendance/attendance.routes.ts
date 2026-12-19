@@ -23,7 +23,10 @@ const canWriteAttendance = authorize('admin', 'principal', 'teacher');
 router.post('/bulk',                             canWriteAttendance, attendanceController.bulkMark);
 // Principal's "Remind all": high-priority chat to the class teachers of every unmarked class.
 router.post('/remind-unmarked', authorize('admin', 'principal', 'incharge'), (req, res, next) => {
-  remindUnmarkedAttendance(buildAuthContext(req.user!, req.ip ?? undefined))
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+  const target = { class: str(body.class, 40), section: str(body.section, 20), message: str(body.message, 500) };
+  remindUnmarkedAttendance(buildAuthContext(req.user!, req.ip ?? undefined), new Date(), target)
     .then((result) => sendSuccess(res, result))
     .catch(next);
 });

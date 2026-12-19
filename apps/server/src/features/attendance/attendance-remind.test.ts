@@ -78,6 +78,21 @@ describe('remindUnmarkedAttendance', () => {
     expect(res.noTeacher).toEqual(['9-A']);
   });
 
+  it('can target one class (tapped tile) with the principal\'s own words', async () => {
+    const res = await remindUnmarkedAttendance(ctx, new Date(), { class: '6', section: 'a', message: 'Please mark 6-A now, inspection today.' });
+    const send = vi.mocked(staffChatService.sendUrgentDirect);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('U2', 'Please mark 6-A now, inspection today.', ctx, { actionPath: '/teacher/attendance/6/A' });
+    expect(res.reminded).toEqual([{ teacherName: 'Farah Khan', classes: ['6-A'] }]);
+    expect(res.unmarked).toEqual(['6-A']);
+  });
+
+  it('reports nothing unmarked when the targeted class is already marked', async () => {
+    const res = await remindUnmarkedAttendance(ctx, new Date(), { class: '5', section: 'A' });
+    expect(staffChatService.sendUrgentDirect).not.toHaveBeenCalled();
+    expect(res.unmarked).toEqual([]);
+  });
+
   it('does not ping a teacher again within the cooldown', async () => {
     vi.mocked(ChatMessage.exists).mockImplementation(((q: { roomKey: string }) =>
       Promise.resolve(q.roomKey.includes('U1') ? { _id: 'x' } : null)) as never);

@@ -10,6 +10,8 @@ interface SendPushInput {
   /** Carried through to the client so a tap can deep-link straight to the right screen. */
   data?: Record<string, string>;
   priority?: NotificationPriority;
+  /** Same tag = the OS replaces the earlier notification instead of stacking a second one. */
+  tag?: string;
 }
 
 // Best-effort — a push failure never blocks the in-app Notification record
@@ -29,9 +31,9 @@ export async function sendPushToUsers(input: SendPushInput): Promise<{ sent: num
       data: input.data,
       android: {
         priority: input.priority === 'high' ? 'high' : 'normal',
-        notification: { channelId: input.priority === 'high' ? 'schoolos_high_priority' : 'schoolos_default' },
+        notification: { channelId: input.priority === 'high' ? 'schoolos_high_priority' : 'schoolos_default', ...(input.tag ? { tag: input.tag } : {}) },
       },
-      webpush: { fcmOptions: { link: '/' } },
+      webpush: { fcmOptions: { link: '/' }, ...(input.tag ? { notification: { tag: input.tag } } : {}) },
     });
 
     const deadTokens = result.responses

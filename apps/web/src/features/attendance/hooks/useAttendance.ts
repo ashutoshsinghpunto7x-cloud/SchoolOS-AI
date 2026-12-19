@@ -87,7 +87,7 @@ export const useClassAttendanceOverviewLive = () =>
 export const useRemindUnmarked = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => attendanceApi.remindUnmarked(),
+    mutationFn: (target?: { class: string; section: string; message?: string }) => attendanceApi.remindUnmarked(target),
     onSuccess: () => qc.invalidateQueries({ queryKey: attendanceKeys.classOverview() }),
   });
 };

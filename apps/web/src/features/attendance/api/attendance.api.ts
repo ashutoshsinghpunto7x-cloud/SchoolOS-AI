@@ -106,9 +106,9 @@ export const attendanceApi = {
   },
 
   /** Principal's "Remind all": high-priority chat to the class teacher of every unmarked class. */
-  remindUnmarked: async (): Promise<RemindUnmarkedResult> => {
+  remindUnmarked: async (target?: { class: string; section: string; message?: string }): Promise<RemindUnmarkedResult> => {
     try {
-      const res = await apiClient.post<{ data: RemindUnmarkedResult }>(`${BASE}/remind-unmarked`);
+      const res = await apiClient.post<{ data: RemindUnmarkedResult }>(`${BASE}/remind-unmarked`, target ?? {});
       return res.data.data;
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },

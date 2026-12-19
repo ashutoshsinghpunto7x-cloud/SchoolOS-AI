@@ -39,6 +39,7 @@ import collectionScheduleRouter from '../features/fees/collection-schedule.route
 import internalMessageRouter from '../features/internal-messages/internal-message.routes';
 import staffChatRouter from '../features/staff-chat/staff-chat.routes';
 import deviceTokenRouter from '../features/device-tokens/device-token.routes';
+import personalTaskRouter from '../features/personal-tasks/personal-task.routes';
 import auditRouter from '../features/audit/audit.routes';
 import employeeRouter from '../features/employees/employee.routes';
 import staffAttendanceRouter from '../features/staff-attendance/staff-attendance.routes';
@@ -147,6 +148,7 @@ router.use('/collection-schedule', collectionScheduleRouter);
 router.use('/internal-messages', internalMessageRouter);
 router.use('/staff-chat', staffChatRouter);
 router.use('/users/me/device-tokens', deviceTokenRouter);
+router.use('/personal-tasks', personalTaskRouter);
 router.use('/audit', auditRouter);
 router.use('/employees', employeeRouter);
 router.use('/attendance-qr', staffAttendanceRouter);

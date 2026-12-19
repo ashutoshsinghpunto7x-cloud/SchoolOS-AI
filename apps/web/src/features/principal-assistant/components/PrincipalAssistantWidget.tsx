@@ -17,6 +17,7 @@ const SUGGESTIONS = [
   'Absent students today',
   'Fee collection summary',
   'School timetable',
+  'What are my tasks?',
 ];
 
 const SUGGESTIONS_HI = [
@@ -26,6 +27,7 @@ const SUGGESTIONS_HI = [
   'आज कितने छात्र अनुपस्थित हैं?',
   'फीस का सारांश',
   'टाइमटेबल दिखाओ',
+  'मेरे आज के काम',
 ];
 
 const STORAGE_SPEAK = 'principalAssistant.speakReplies';

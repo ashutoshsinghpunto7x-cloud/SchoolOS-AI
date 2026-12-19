@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { principalAssistantApi, ActionPreview, type PreviewField, type ChatHistoryTurn } from '../api/principal-assistant.api';
 import { ACTION_SCREEN, buildStartDemo, playAssistantDemo } from '../lib/assistantStage';
 import { usePlanAssistant, spokenPlanReply, type PlanReply } from '@/features/academic-plan/assistant/usePlanAssistant';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { handleTaskCommand, resetTaskConversation } from '@/features/reminders/taskCommands';
 
 export type ActionPreviewStatus = 'pending' | 'editing' | 'executing' | 'error';
 
@@ -27,6 +29,9 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const onAssistantText = options?.onAssistantText;
+  const { user } = useAuth();
+  const salutation = user?.role === 'principal' ? "Ma'am" : undefined;
+  const [localBusy, setLocalBusy] = useState(false);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -77,6 +82,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const newChat = useCallback(() => {
     stop();
     resetPlan();
+    resetTaskConversation();
     setMessages([]);
     setResetError(null);
     editSeq.current = {};
@@ -87,7 +93,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
   const sendMessage = useCallback(
     async (text: string, opts?: { replaceId?: string }) => {
       const trimmed = text.trim();
-      if (!trimmed || mutation.isPending || planBusy) return;
+      if (!trimmed || mutation.isPending || planBusy || localBusy) return;
 
       // Regenerating: drop the old answer, keep the user's question, and ask again.
       let priorTurns = messages;
@@ -99,6 +105,21 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
       } else {
         const userMessage: AssistantMessage = { id: crypto.randomUUID(), role: 'user', type: 'text', content: trimmed, ts: Date.now() };
         setMessages((prev) => [...prev, userMessage]);
+      }
+
+      // The principal's own to-do list and reminders live on this device, so
+      // those requests are answered here, instantly ("remind me at 3 pm to…").
+      if (!opts?.replaceId) {
+        setLocalBusy(true);
+        let local: Awaited<ReturnType<typeof handleTaskCommand>> = null;
+        try { local = await handleTaskCommand(trimmed, { salutation }); } catch { local = null; } finally { setLocalBusy(false); }
+        if (local) {
+          mutation.reset(); // an earlier server error shouldn't stay under a fresh answer
+          const reply = local.reply;
+          setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: reply, quickReplies: local!.quickReplies, ts: Date.now() }]);
+          onAssistantText?.(reply.replace(/\*\*/g, ''));
+          return;
+        }
       }
 
       // On the Academic Plan screens, planner requests are handled first; anything
@@ -169,7 +190,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
         },
       });
     },
-    [messages, mutation, navigate, onAssistantText, planActive, planBusy, handlePlan, addPlanReply, openScreenAndPoint]
+    [messages, mutation, navigate, onAssistantText, planActive, planBusy, localBusy, salutation, handlePlan, addPlanReply, openScreenAndPoint]
   );
 
   /** Updates one field locally, then re-previews server-side to refresh conflict warnings. Never mutates. */
@@ -269,7 +290,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
     onEditField,
     onApprove,
     onCancel,
-    isLoading: mutation.isPending || planBusy,
+    isLoading: mutation.isPending || planBusy || localBusy,
     stop,
     newChat,
     isExecuting: messages.some((m) => m.type === 'action_preview' && m.status === 'executing'),

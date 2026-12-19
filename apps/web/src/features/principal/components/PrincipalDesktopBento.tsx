@@ -6,6 +6,8 @@ import { useStaffPresence } from '@/features/employees/hooks/useStaffAttendance'
 import { useClassAttendanceOverviewLive, useRemindUnmarked } from '@/features/attendance/hooks/useAttendance';
 import { useUpcomingEvents } from '@/features/events/hooks/useEvents';
 import { localDateString } from '@/lib/date';
+import { PrincipalTodoCard } from './PrincipalTodoCard';
+import { ClassAttendancePopup, type ClassTileRow } from './ClassAttendancePopup';
 import {
   BentoCard,
   BentoShell,
@@ -13,7 +15,6 @@ import {
   DesktopCalendarCard,
   DesktopLeftIconRail,
   DesktopMessageParentsCard,
-  DesktopTodoCard,
   PresenceFace,
   PresenceLegendPill,
   longDate,
@@ -135,22 +136,23 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
         </label>
       </div>
 
-      {presence && <div className="mt-5"><PresenceLegendPill counts={counts} /></div>}
-
-      <div className="flex items-center gap-2 mt-4 mb-3">
+      <div className="flex flex-wrap items-center gap-3 mt-5 mb-4">
+        {presence && <PresenceLegendPill counts={counts} />}
+        <div className="flex items-center gap-2" role="group" aria-label="Whose attendance to show">
         {(['teachers', 'all'] as const).map((g) => (
           <button
             key={g}
             type="button"
             onClick={() => { setGroup(g); setSelected(null); }}
             aria-pressed={group === g}
-            className={`h-8 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors ${
+            className={`h-10 px-4 rounded-full text-[14px] font-semibold cursor-pointer transition-colors ${
               group === g ? 'bg-[#1B2A4E] text-white' : 'bg-white/70 text-[#1B2A4E] hover:bg-white'
             }`}
           >
             {g === 'teachers' ? 'Teachers' : 'All staff'}
           </button>
         ))}
+        </div>
         <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-[#55607A]" aria-live="polite">
           <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
           {isError ? "Couldn't refresh — showing last update" : presence ? `Live · ${presence.now}` : ''}
@@ -223,6 +225,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
 function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { data, isLoading, isError } = useClassAttendanceOverviewLive();
   const remind = useRemindUnmarked();
+  const [open, setOpen] = useState<ClassTileRow | null>(null);
 
   // `marked` comes from the server; older servers don't send it, so fall back to "anyone present".
   const rows = useMemo(() => (data?.classes ?? []).map((r) => ({ ...r, marked: r.marked ?? r.present > 0 })), [data]);
@@ -241,7 +244,7 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
 
   const onRemind = async () => {
     try {
-      const res = await remind.mutateAsync();
+      const res = await remind.mutateAsync(undefined);
       const parts: string[] = [];
       if (res.reminded.length) parts.push(`Sent to ${res.reminded.length} teacher${res.reminded.length === 1 ? '' : 's'}: it pops up on their screen.`);
       if (res.recentlyReminded.length) parts.push(`${joinList(res.recentlyReminded.map(firstName))} reminded a few minutes ago.`);
@@ -285,7 +288,8 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
               <button
                 key={`${r.class}-${r.section}`}
                 type="button"
-                onClick={() => onNavigate(`/attendance/class/${encodeURIComponent(r.class)}/${encodeURIComponent(r.section)}`)}
+                onClick={() => setOpen(r)}
+                aria-haspopup="dialog"
                 title={r.marked
                   ? `${r.class}-${r.section}: ${r.present}/${r.totalStudents} present${r.classTeacherName ? ` · ${r.classTeacherName}` : ''}`
                   : `${r.class}-${r.section}: not marked yet${r.classTeacherName ? ` · ${r.classTeacherName}` : ' · no class teacher'}`}
@@ -301,8 +305,18 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
           <p className="mt-auto pt-4 text-[13px] text-[#3B4660]">
             {marked} of {rows.length} marked
             {rate !== null && <> · <b>{rate}%</b> present</>}
+            <span className="text-[#55607A]"> · tap a class for details</span>
           </p>
         </>
+      )}
+      {open && (
+        <ClassAttendancePopup
+          // Re-read the live row so the popup updates if the teacher marks it meanwhile.
+          row={rows.find((r) => r.class === open.class && r.section === open.section) ?? open}
+          label={label(open)}
+          onClose={() => setOpen(null)}
+          onOpenRegister={() => { setOpen(null); onNavigate(`/attendance/class/${encodeURIComponent(open.class)}/${encodeURIComponent(open.section)}`); }}
+        />
       )}
     </BentoCard>
   );
@@ -310,9 +324,15 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
 
 // ── To do today ──────────────────────────────────────────────────────────────
 
-function PrincipalTodo({
+export type PrincipalTodoProps = Pick<
+  PrincipalDesktopBentoProps,
+  'uncovered' | 'leaves' | 'pendingTests' | 'pendingDiscounts' | 'pendingEdits' | 'followUps' | 'alerts' | 'approvalsLoading' | 'onNavigate'
+>;
+
+/** Live to-dos + her own tasks. Also used on the phone home. */
+export function PrincipalTodo({
   uncovered, leaves, pendingTests, pendingDiscounts, pendingEdits, followUps, alerts, approvalsLoading, onNavigate,
-}: PrincipalDesktopBentoProps) {
+}: PrincipalTodoProps) {
   const today = localDateString();
   const { data: events = [] } = useUpcomingEvents({ limit: 20 });
 
@@ -338,5 +358,5 @@ function PrincipalTodo({
     return list;
   }, [uncovered, leaves, pendingTests, pendingDiscounts, pendingEdits, followUps, alerts, events, today, onNavigate]);
 
-  return <DesktopTodoCard items={items} storageKey="schoolos:principal:todo" loading={approvalsLoading && items.length === 0} />;
+  return <PrincipalTodoCard items={items} storageKey="schoolos:principal:todo" loading={approvalsLoading && items.length === 0} />;
 }
