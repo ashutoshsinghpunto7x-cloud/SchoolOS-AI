@@ -17,15 +17,21 @@ const QUICK_REASONS = ['Medical / Unwell', 'Family Emergency', 'Parent Early Pic
 
 export function EmergencyHalfDayLeaveCard({
   scopedClasses,
+  initialStudent,
+  onApproved,
 }: {
   /** Optional class-section filter (e.g. a teacher's assigned classes). */
   scopedClasses?: { class: string; section: string }[];
+  /** Start with this student already chosen. */
+  initialStudent?: Student;
+  /** Runs after a leave is saved, e.g. so the front desk can print the gate pass. */
+  onApproved?: (leave: { student: Student; reason: string; timeOut: string }) => void;
 }) {
   const queryClient = useQueryClient();
   const today = todayLocalISO();
 
   const [search, setSearch] = useState('');
-  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(initialStudent ?? null);
   const [reason, setReason] = useState('');
   const [timeOut, setTimeOut] = useState(() => {
     const now = new Date();
@@ -90,6 +96,7 @@ export function EmergencyHalfDayLeaveCard({
       });
     },
     onSuccess: () => {
+      if (selectedStudent) onApproved?.({ student: selectedStudent, reason: reason.trim(), timeOut });
       setFeedback({
         type: 'ok',
         text: `Half-day leave approved for ${selectedStudent?.fullName ?? 'student'}.`,

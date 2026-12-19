@@ -23,7 +23,8 @@ import { useFollowUps } from '@/features/enquiries/hooks/useFollowUps';
 import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
 import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEventsWidget';
 import { ProactiveAgentInsightsCard } from '@/features/communication/components/ProactiveAgentInsightsCard';
-import { ReceptionDesktopBento } from '../components/ReceptionDesktopBento';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
+import { ReceptionDesktopHome } from '../components/home/ReceptionDesktopHome';
 import { localDateString } from '@/lib/date';
 
 // ── Static data ──────────────────────────────────────────────────────────────
@@ -392,15 +393,7 @@ function ReceptionHome({ onNavigate }: { onNavigate: (to: string) => void }) {
 
   return (
     <div className="flex-1 w-full overflow-x-hidden bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      {/* Laptop / Desktop Bento Dashboard (mobile UI stays untouched below) */}
-      <ReceptionDesktopBento
-        firstName={firstName}
-        greetingText={greeting()}
-        railItems={RECEPTION_QUICK_LINKS}
-        onNavigate={onNavigate}
-      />
-
-      <div className="lg:hidden w-full max-w-[1200px] mx-auto px-2 sm:px-4 pt-4 pb-24 md:py-6 space-y-4">
+      <div className="w-full max-w-[1200px] mx-auto px-2 sm:px-4 pt-4 pb-24 md:py-6 space-y-4">
         <div className="text-center">
           <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
             {greeting()}
@@ -534,6 +527,7 @@ export const ReceptionWorkspace = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const isReception = user?.role === 'reception';
+  const isDesktop = useIsDesktop();
 
   // Today's attendance, as submitted by teachers across every class — admin
   // needs visibility into this without having to open the separate
@@ -552,7 +546,9 @@ export const ReceptionWorkspace = () => {
   // no icons or decoration (2026-10-03 feedback: match the clean Vought 7
   // admin dashboard style).
   if (isReception) {
-    return <ReceptionHome onNavigate={navigate} />;
+    return isDesktop
+      ? <ReceptionDesktopHome firstName={user?.firstName ?? ''} onNavigate={navigate} />
+      : <ReceptionHome onNavigate={navigate} />;
   }
 
   return (

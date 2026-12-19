@@ -17,6 +17,8 @@ import { ModuleRestrictedNotice } from '@/components/ModuleRestrictedNotice';
 import { FeedbackWidget } from '@/features/feedback/FeedbackWidget';
 import { WhatsNewPopup } from '@/features/feedback/WhatsNewPopup';
 import { GeoAutoCheckIn } from '@/features/employees/components/GeoAutoCheckIn';
+import { ReceptionRail } from '@/features/reception/components/shell/ReceptionRail';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { MobileDock } from './MobileDock';
 import { SnowCanvas } from '@/features/teacher-workspace/winter/SnowCanvas';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
@@ -35,6 +37,8 @@ function AppLayoutInner() {
   // Driver Dashboard is a single full-bleed mobile page (big Start/End Route
   // button) — same "no sidebar/topbar chrome" treatment as teacher/parent/accountant.
   const isDriver = user?.role === 'driver';
+  const isReception = user?.role === 'reception';
+  const isDesktop = useIsDesktop();
   const mainRef = useRef<HTMLElement>(null);
 
   // Read the shared theme — safe because this component is always wrapped in
@@ -46,7 +50,8 @@ function AppLayoutInner() {
 
   // Seasonal winter look for every non-teacher dashboard (teacher has its own).
   const ambient = useAmbientWinter(user?.role);
-  const winterOn = ambient.active && !isDark;
+  // The reception laptop dashboard has its own full-colour design, so no snow there.
+  const winterOn = ambient.active && !isDark && !(isReception && isDesktop);
 
   // Ops Center > Module Access — if the current page's module is currently
   // restricted, swap only the page content for a notice; sidebar/topbar and
@@ -107,6 +112,7 @@ function AppLayoutInner() {
 
       {/* Left sidebar removed — all workspace roles use the Chrome-like Topbar 9-dot launcher
           on desktop and the sticky bottom capsule dock on mobile. */}
+      {isReception && <ReceptionRail />}
       <div className="flex flex-1 flex-col min-h-0 min-w-0">
         {!isParentWorkspace && !isDriver && (
           <Topbar onMenuToggle={() => setSidebarOpen(prev => !prev)} />

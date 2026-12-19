@@ -6096,4 +6096,76 @@ export interface AdminOverviewData {
   alerts: PrincipalAlert[];
 }
 
+// ── Front office (receptionist dashboard) ────────────────────────────────────
+
+export type FrontOfficeContactGroup = 'vendor' | 'emergency' | 'other';
+
+/** One row of the reception phone book. Only `source: 'school'` rows can be
+ *  edited here: 'national' rows are India's fixed helplines and 'vendor' rows
+ *  come from the accountant's vendor list. */
+export interface FrontOfficeContact {
+  _id: string;
+  name: string;
+  /** What they do: "Electrician", "Police"… */
+  work?: string;
+  phone: string;
+  group: FrontOfficeContactGroup;
+  source: 'school' | 'national' | 'vendor';
+}
+
+export interface SaveFrontOfficeContactPayload {
+  name: string;
+  work?: string;
+  phone: string;
+  group: FrontOfficeContactGroup;
+}
+
+export type DeskRegisterKind = 'call' | 'parcel' | 'lost_found' | 'certificate';
+
+/** One line in a front-desk register (calls, parcels, lost and found, certificates). */
+export interface DeskRegisterEntry extends BaseEntity {
+  kind: DeskRegisterKind;
+  /** The caller, sender, finder or student, depending on the register. */
+  personName: string;
+  phone?: string;
+  /** What it is about: the call topic, the parcel, the item or the certificate. */
+  subject: string;
+  note?: string;
+  status: 'open' | 'done';
+  doneAt?: string;
+  /** Who it was handed to, when that matters. */
+  doneNote?: string;
+  recordedByName: string;
+}
+
+export interface CreateDeskRegisterEntryPayload {
+  personName: string;
+  phone?: string;
+  subject: string;
+  note?: string;
+}
+
+/** Exam results and bus for the student card on the reception dashboard.
+ *  Only published results, i.e. exactly what the parent can already see. */
+export interface FrontOfficeStudentSummary {
+  busRoute?: string;
+  /** Newest first. */
+  exams: {
+    examId: string;
+    examName: string;
+    termLabel?: string;
+    overallPercentage?: number;
+    subjects: { subject: string; total?: number; percentage?: number; grade?: string }[];
+  }[];
+}
+
+export interface FrontOfficeBusRoute {
+  _id: string;
+  routeName: string;
+  vehicleNumber: string;
+  driverName?: string;
+  active: boolean;
+  students: { _id: string; fullName: string; class: string; section: string; parentPhone?: string }[];
+}
+
 export * from './personality';

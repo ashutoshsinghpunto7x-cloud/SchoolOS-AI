@@ -1,5 +1,5 @@
 import { useState, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, UserPlus, LogOut, Loader2, Phone, Clock, CalendarPlus,
   CheckCircle2, XCircle, DoorOpen, Printer,
@@ -79,7 +79,10 @@ const NEXT_ACTIONS: Record<VisitorStatus, { status: VisitorStatus; label: string
 
 export function VisitorLogPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'log' | 'appointments'>('log');
+  // In the address so "Meetings" in the side rail can open this tab directly.
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'appointments' ? 'appointments' : 'log';
+  const setTab = (next: 'log' | 'appointments') => setParams(next === 'log' ? {} : { tab: next }, { replace: true });
   const [date, setDate] = useState(todayStr());
   const [onlyOnSite, setOnlyOnSite] = useState(false);
   const [statusFilter, setStatusFilter] = useState<VisitorStatus | ''>('');

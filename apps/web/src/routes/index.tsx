@@ -102,6 +102,26 @@ const ReceptionTasksPage = lazyPage(
   () => import('@/features/reception/pages/ReceptionTasksPage'),
   'ReceptionTasksPage',
 );
+const ContactsPage = lazyPage(
+  () => import('@/features/reception/pages/ContactsPage'),
+  'ContactsPage',
+);
+const DeskRegisterPage = lazyPage(
+  () => import('@/features/reception/pages/DeskRegisterPage'),
+  'DeskRegisterPage',
+);
+const GatePassPage = lazyPage(
+  () => import('@/features/reception/pages/GatePassPage'),
+  'GatePassPage',
+);
+const StudentIdCardsPage = lazyPage(
+  () => import('@/features/reception/pages/StudentIdCardsPage'),
+  'StudentIdCardsPage',
+);
+const BusRoutesPage = lazyPage(
+  () => import('@/features/reception/pages/BusRoutesPage'),
+  'BusRoutesPage',
+);
 const PrintInboxPage = lazyPage(
   () => import('@/features/reception/pages/PrintInboxPage'),
   'PrintInboxPage',
@@ -1294,6 +1314,16 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
               { path: 'reception/visitors', element: <VisitorLogPage /> },
               { path: 'reception/attendance', element: <ReceptionAttendancePage /> },
               { path: 'reception/tasks', element: <ReceptionTasksPage /> },
+              {
+                element: <ProtectedRoute allowedRoles={['admin', 'principal', 'incharge', 'reception']} />,
+                children: [
+                  { path: 'reception/contacts', element: <ContactsPage /> },
+                  { path: 'reception/register/:register', element: <DeskRegisterPage /> },
+                  { path: 'reception/gate-pass', element: <GatePassPage /> },
+                  { path: 'reception/id-cards', element: <StudentIdCardsPage /> },
+                  { path: 'reception/bus-routes', element: <BusRoutesPage /> },
+                ],
+              },
               { path: 'reception/print-inbox', element: <PrintInboxPage /> },
               { path: 'reception/print-inbox/:id', element: <PrintRequestViewPage /> },
               { path: 'reception/follow-ups', element: <FollowUpDashboardPage /> },
