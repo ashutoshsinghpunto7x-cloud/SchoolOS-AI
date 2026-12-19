@@ -1,0 +1,62 @@
+{
+ "chaos": {
+  "file": "vo_chaos.wav",
+  "dur": 9.417,
+  "text": "Every morning, it starts again. Registers, fee diaries, twelve WhatsApp groups. Too many things to chase."
+ },
+ "converge": {
+  "file": "vo_converge.wav",
+  "dur": 2.501,
+  "text": "But what if... all of it came together?"
+ },
+ "reveal": {
+  "file": "vo_reveal.wav",
+  "dur": 3.365,
+  "text": "Introducing... SchoolOS AI."
+ },
+ "tagline": {
+  "file": "vo_tagline.wav",
+  "dur": 4.642,
+  "text": "One system, to run your whole school. Every single day."
+ },
+ "dash": {
+  "file": "vo_dash.wav",
+  "dur": 7.101,
+  "text": "The moment you log in, your entire school is right there. Attendance, leave, admissions, alerts."
+ },
+ "attend": {
+  "file": "vo_attend.wav",
+  "dur": 4.286,
+  "text": "Teachers mark attendance in seconds, and you see it, instantly."
+ },
+ "paper": {
+  "file": "vo_paper.wav",
+  "dur": 4.986,
+  "text": "Question papers that used to steal a whole evening? Now ready in minutes."
+ },
+ "plan": {
+  "file": "vo_plan.wav",
+  "dur": 4.763,
+  "text": "Timetables and syllabus stay on track, and you know early when a class falls behind."
+ },
+ "admit": {
+  "file": "vo_admit.wav",
+  "dur": 4.58,
+  "text": "Every admission enquiry, followed up. Nothing slips through."
+ },
+ "ai": {
+  "file": "vo_ai.wav",
+  "dur": 6.063,
+  "text": "And when you have a question? Just ask. In Hindi, or in English."
+ },
+ "roles": {
+  "file": "vo_roles.wav",
+  "dur": 7.004,
+  "text": "Principal, teachers, parents, accounts, reception. Everyone, on one system."
+ },
+ "outro": {
+  "file": "vo_outro.wav",
+  "dur": 6.985,
+  "text": "SchoolOS AI. Less chasing, more teaching. Book your demo today."
+ }
+}

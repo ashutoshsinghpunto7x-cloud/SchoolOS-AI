@@ -1,0 +1,362 @@
+{
+ "hook": {
+  "file": "vo_hook.wav",
+  "dur": 4.452,
+  "text": "You built a school. But do you really know what's happening in it... today?",
+  "words": [
+   [
+    0.0,
+    "You"
+   ],
+   [
+    0.153,
+    "built"
+   ],
+   [
+    0.46,
+    "a"
+   ],
+   [
+    0.531,
+    "school"
+   ],
+   [
+    1.837,
+    "But"
+   ],
+   [
+    2.002,
+    "do"
+   ],
+   [
+    2.179,
+    "you"
+   ],
+   [
+    2.285,
+    "really"
+   ],
+   [
+    2.686,
+    "know"
+   ],
+   [
+    2.91,
+    "what's"
+   ],
+   [
+    3.17,
+    "happening"
+   ],
+   [
+    3.57,
+    "in"
+   ],
+   [
+    3.677,
+    "it"
+   ],
+   [
+    4.101,
+    "today"
+   ]
+  ]
+ },
+ "blind": {
+  "file": "vo_blind.wav",
+  "dur": 6.759,
+  "text": "Pending fees. Forgotten enquiries. Late staff. And you hear about it last.",
+  "words": [
+   [
+    0.0,
+    "Pending"
+   ],
+   [
+    0.382,
+    "fees"
+   ],
+   [
+    1.652,
+    "Forgotten"
+   ],
+   [
+    2.126,
+    "enquiries"
+   ],
+   [
+    3.735,
+    "Late"
+   ],
+   [
+    4.071,
+    "staff"
+   ],
+   [
+    5.367,
+    "And"
+   ],
+   [
+    5.564,
+    "you"
+   ],
+   [
+    5.691,
+    "hear"
+   ],
+   [
+    5.98,
+    "about"
+   ],
+   [
+    6.304,
+    "it"
+   ],
+   [
+    6.432,
+    "last"
+   ]
+  ]
+ },
+ "reveal": {
+  "file": "vo_reveal.wav",
+  "dur": 2.921,
+  "text": "SchoolOS AI puts your whole school in your pocket.",
+  "words": [
+   [
+    0.0,
+    "SchoolOS"
+   ],
+   [
+    0.76,
+    "AI"
+   ],
+   [
+    1.14,
+    "puts"
+   ],
+   [
+    1.446,
+    "your"
+   ],
+   [
+    1.581,
+    "whole"
+   ],
+   [
+    1.851,
+    "school"
+   ],
+   [
+    2.206,
+    "in"
+   ],
+   [
+    2.341,
+    "your"
+   ],
+   [
+    2.549,
+    "pocket"
+   ]
+  ]
+ },
+ "fees": {
+  "file": "vo_fees.wav",
+  "dur": 3.003,
+  "text": "See every rupee collected, and every rupee pending.",
+  "words": [
+   [
+    0.0,
+    "See"
+   ],
+   [
+    0.342,
+    "every"
+   ],
+   [
+    0.672,
+    "rupee"
+   ],
+   [
+    0.967,
+    "collected"
+   ],
+   [
+    1.734,
+    "and"
+   ],
+   [
+    1.946,
+    "every"
+   ],
+   [
+    2.264,
+    "rupee"
+   ],
+   [
+    2.559,
+    "pending"
+   ]
+  ]
+ },
+ "admit": {
+  "file": "vo_admit.wav",
+  "dur": 3.308,
+  "text": "Every enquiry followed up, so no admission slips away.",
+  "words": [
+   [
+    0.0,
+    "Every"
+   ],
+   [
+    0.366,
+    "enquiry"
+   ],
+   [
+    0.896,
+    "followed"
+   ],
+   [
+    1.321,
+    "up"
+   ],
+   [
+    1.793,
+    "so"
+   ],
+   [
+    1.981,
+    "no"
+   ],
+   [
+    2.17,
+    "admission"
+   ],
+   [
+    2.665,
+    "slips"
+   ],
+   [
+    3.007,
+    "away"
+   ]
+  ]
+ },
+ "staff": {
+  "file": "vo_staff.wav",
+  "dur": 3.776,
+  "text": "Staff attendance, salaries and expenses, in one place.",
+  "words": [
+   [
+    0.0,
+    "Staff"
+   ],
+   [
+    0.436,
+    "attendance"
+   ],
+   [
+    1.262,
+    "salaries"
+   ],
+   [
+    1.875,
+    "and"
+   ],
+   [
+    2.005,
+    "expenses"
+   ],
+   [
+    2.948,
+    "in"
+   ],
+   [
+    3.161,
+    "one"
+   ],
+   [
+    3.42,
+    "place"
+   ]
+  ]
+ },
+ "ask": {
+  "file": "vo_ask.wav",
+  "dur": 2.684,
+  "text": "Just ask: how much did we collect this week?",
+  "words": [
+   [
+    0.0,
+    "Just"
+   ],
+   [
+    0.373,
+    "ask"
+   ],
+   [
+    1.046,
+    "how"
+   ],
+   [
+    1.286,
+    "much"
+   ],
+   [
+    1.599,
+    "did"
+   ],
+   [
+    1.779,
+    "we"
+   ],
+   [
+    1.911,
+    "collect"
+   ],
+   [
+    2.26,
+    "this"
+   ],
+   [
+    2.488,
+    "week"
+   ]
+  ]
+ },
+ "outro": {
+  "file": "vo_outro.wav",
+  "dur": 4.584,
+  "text": "SchoolOS AI. Run your school, from anywhere.",
+  "words": [
+   [
+    0.0,
+    "SchoolOS"
+   ],
+   [
+    0.846,
+    "AI"
+   ],
+   [
+    2.45,
+    "Run"
+   ],
+   [
+    2.776,
+    "your"
+   ],
+   [
+    2.971,
+    "school"
+   ],
+   [
+    3.713,
+    "from"
+   ],
+   [
+    4.013,
+    "anywhere"
+   ]
+  ]
+ }
+}

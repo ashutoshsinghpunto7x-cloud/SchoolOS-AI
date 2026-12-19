@@ -1,0 +1,690 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>SchoolOS AI pricing video</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700;800&family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="tl.js"></script>
+<style>
+:root{--ink:#14213d;--ink2:#0e1730;--blue:#2f5bea;--blue2:#1f44c4;--saf:#e07a1f;--saf2:#a3460b;--mut:#4b5672;--grn:#1f9d63}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--ink2);font-family:Inter,'Noto Sans Devanagari',sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink)}
+.F{font-family:Fraunces,Georgia,serif;letter-spacing:-.025em;font-weight:700}
+.scene{position:absolute;inset:0;opacity:0;overflow:hidden}
+.cam{position:absolute;inset:0;transform-origin:50% 50%}
+.abs{position:absolute}
+svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* animation primitive: --d is the absolute start time, wired from the voice timeline */
+.a{animation-duration:.8s;animation-delay:var(--d,0s),var(--d2,0s);animation-fill-mode:both;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+.up{animation-name:up}.fade{animation-name:fade}.popr{animation-name:popr}.right{animation-name:right}.left{animation-name:left}
+.out{animation-name:out}.stamp{animation-name:stamp;animation-duration:.55s}.drop{animation-name:drop;animation-duration:1s;animation-timing-function:linear}
+.rise{animation-name:rise;animation-duration:1.1s;animation-timing-function:cubic-bezier(.3,.9,.3,1)}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation-name:draw;animation-duration:1.2s;animation-timing-function:cubic-bezier(.6,0,.2,1)}
+.type{clip-path:inset(0 100% 0 0);animation-name:type;animation-duration:.9s;animation-timing-function:steps(18)}
+@keyframes up{from{opacity:0;transform:translateY(46px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes out{from{opacity:1}to{opacity:0;transform:translateY(-30px)}}
+@keyframes popr{0%{opacity:0;transform:rotate(var(--rot,0deg)) scale(.3)}60%{opacity:1;transform:rotate(var(--rot,0deg)) scale(1.08)}100%{opacity:1;transform:rotate(var(--rot,0deg)) scale(1)}}
+@keyframes right{from{opacity:0;transform:translateX(160px) rotate(var(--rot,0deg))}to{opacity:1;transform:rotate(var(--rot,0deg))}}
+@keyframes left{from{opacity:0;transform:translateX(-160px)}to{opacity:1;transform:none}}
+@keyframes flyin{from{opacity:0;transform:translate(-260px,-520px) rotate(-55deg) scale(.6)}to{opacity:1;transform:rotate(var(--rot))}}
+@keyframes stamp{0%{opacity:0;transform:rotate(var(--rot,0deg)) scale(2.8)}55%{opacity:1;transform:rotate(var(--rot,0deg)) scale(.93)}100%{opacity:1;transform:rotate(var(--rot,0deg)) scale(1)}}
+@keyframes drop{0%{transform:translateY(-1100px)}62%{transform:translateY(0)}74%{transform:translateY(-16px)}86%{transform:translateY(0)}93%{transform:translateY(-4px)}100%{transform:none}}
+@keyframes rise{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes type{to{clip-path:inset(0 0 0 0)}}
+@keyframes shake{0%,100%{transform:none}12%{transform:translate(-14px,6px) rotate(-.8deg)}25%{transform:translate(12px,-8px) rotate(.8deg)}38%{transform:translate(-10px,-4px)}52%{transform:translate(9px,7px)}66%{transform:translate(-6px,2px)}80%{transform:translate(4px,-3px)}}
+@keyframes dim{to{opacity:.16;filter:blur(7px)}}
+@keyframes suck{from{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1)}to{opacity:0;transform:translate(0,0) rotate(0) scale(.06)}}
+@keyframes lit{from{background:rgba(255,255,255,.14)}to{background:#ffd98a;box-shadow:0 0 18px rgba(255,196,90,.75)}}
+@keyframes puff{0%{opacity:0;transform:translate(0,0) scale(.3)}2%{opacity:.85;transform:translate(0,0) scale(.3)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1.7)}}
+@keyframes fall{from{transform:translate(0,-160px) rotate(0)}to{transform:translate(var(--x),1300px) rotate(var(--r))}}
+@keyframes wave{from{transform:skewY(-5deg) scaleX(.96)}to{transform:skewY(5deg) scaleX(1)}}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(140px)}}
+@keyframes tw{from{opacity:.2}to{opacity:1}}
+@keyframes jit{0%{transform:translate(0,0)}50%{transform:translate(2px,-2px)}100%{transform:translate(-2px,1px)}}
+@keyframes bob{from{transform:translateY(-8px)}to{transform:translateY(8px)}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:none}}
+@keyframes growx{from{transform:scaleX(0)}to{transform:none}}
+@keyframes blobd{from{transform:translate(0,0) scale(1)}to{transform:translate(80px,-60px) scale(1.15)}}
+@keyframes ring{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}3%{opacity:.9;transform:translate(-50%,-50%) scale(.45)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}
+@keyframes flashk{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+@keyframes boing{0%{opacity:0;transform:translateY(-160px) scale(.6)}45%{opacity:1;transform:translateY(0) scale(1.12,.86)}65%{transform:translateY(-34px) scale(.96,1.05)}82%{transform:translateY(0) scale(1.04,.96)}100%{opacity:1;transform:none}}
+
+/* hook */
+.dark{position:absolute;inset:0;background:radial-gradient(1200px 800px at 50% 45%,#1d2d58 0%,#0e1730 60%,#080d1c 100%)}
+.blob{position:absolute;border-radius:50%;filter:blur(110px);opacity:.45;animation:blobd 6s ease-in-out infinite alternate}
+.reg{position:absolute;width:400px;height:520px;border-radius:10px 18px 18px 10px;background:linear-gradient(135deg,#8c352b,#64221b);box-shadow:0 40px 90px rgba(0,0,0,.55);transform:rotate(var(--rot));animation-name:flyin}
+.reg .sp{position:absolute;left:0;top:0;bottom:0;width:48px;background:#4b1813;border-radius:10px 0 0 10px}
+.reg .pl{position:absolute;left:92px;right:44px;top:130px;padding:26px 18px;background:#f2e6c8;border-radius:6px;text-align:center;color:#3b1d12;box-shadow:inset 0 0 0 3px #c9b37f}
+.reg .pl b{display:block;font-size:36px;line-height:1.08}
+.reg .pl span{display:block;margin-top:12px;font:600 20px Inter}
+.reg .pg{position:absolute;right:-12px;top:14px;bottom:14px;width:14px;background:repeating-linear-gradient(180deg,#f5f0e1 0 3px,#d6ccb0 3px 5px);border-radius:0 4px 4px 0}
+.sheet{position:absolute;width:620px;height:430px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.55);transform:rotate(var(--rot))}
+.sbar{height:54px;background:#1d6f42;color:#fff;display:flex;align-items:center;gap:12px;padding:0 18px;font:600 20px Inter}
+.sbar i{width:28px;height:28px;border-radius:6px;background:#fff;opacity:.92}
+.xl{display:grid;grid-template-columns:46px repeat(6,1fr);font:500 17px Inter;color:#444}
+.xl div{height:37.6px;border-right:1px solid #e3e3e3;border-bottom:1px solid #e3e3e3;display:flex;align-items:center;justify-content:flex-end;padding:0 9px;white-space:nowrap}
+.xl .h{background:#f1f3f4;justify-content:center;color:#777;font-weight:600}
+.xl .er{color:#d93025;font-weight:800}.xl .hl{background:#fff1b8}
+.note{position:absolute;width:310px;padding:30px 26px 34px;background:#ffe27a;color:#3a2a00;font:700 46px/1.02 Caveat,cursive;box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.app{position:absolute;width:150px;height:150px;border-radius:38px;display:grid;place-items:center;box-shadow:0 26px 50px rgba(0,0,0,.45);color:#fff}
+.app svg{width:76px;height:76px}
+.app b{position:absolute;right:-14px;top:-14px;min-width:56px;height:56px;border-radius:28px;background:#ef3b3b;color:#fff;font:800 27px/56px Inter;text-align:center;padding:0 12px;box-shadow:0 0 0 6px #0e1730;animation:jit .22s steps(2) infinite}
+.hookline{position:absolute;left:0;right:0;top:330px;text-align:center;color:#fff;font-size:132px;line-height:1.02}
+.hookline .ul{position:absolute;left:50%;margin-left:-430px;top:265px;width:860px;height:60px}
+.hookline .ul path{fill:none;stroke:var(--saf);stroke-width:14;stroke-linecap:round}
+
+/* turn */
+.bgb{position:absolute;inset:0;background:radial-gradient(1300px 900px at 50% 40%,#4170f2 0%,#2f5bea 45%,#2347c9 100%)}
+.thead{position:absolute;left:0;right:0;top:70px;text-align:center;color:#fff;font-size:86px;line-height:1.05}
+.laptop{position:absolute;left:560px;top:215px;width:800px}
+.scr{height:450px;border-radius:22px 22px 0 0;background:#0b1226;padding:14px;box-shadow:0 50px 120px rgba(8,16,48,.6)}
+.scr .in{height:100%;border-radius:12px;background:#f4f6fb;overflow:hidden}
+.base{height:28px;margin:0 -40px;border-radius:0 0 26px 26px;background:linear-gradient(180deg,#dfe4ef,#b9c1d3)}
+.dtop{height:58px;background:#fff;border-bottom:1px solid #e3e6ee;display:flex;align-items:center;gap:12px;padding:0 20px}
+.dtop svg{width:32px;height:32px}.dtop b{font:800 21px Inter}.dtop span{margin-left:auto;font:600 16px Inter;color:#5b6479}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:18px 20px 8px}
+.tiles div{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 6px 16px rgba(20,33,61,.08)}
+.tiles small{display:block;font:600 14px Inter;color:#5b6479}.tiles b{font:800 32px Inter;color:var(--ink)}
+.chart{display:flex;align-items:flex-end;gap:14px;height:168px;margin:10px 20px 0;padding:16px 18px 0;background:#fff;border-radius:14px}
+.chart i{flex:1;border-radius:6px 6px 0 0;background:var(--blue);transform-origin:bottom;animation-name:grow;animation-duration:.7s}
+.chart i:nth-child(3n){background:var(--saf)}
+.sk{position:absolute;left:960px;top:440px;margin:-60px 0 0 -60px;width:120px;height:120px;border-radius:26px;animation-name:suck;animation-duration:.75s;animation-timing-function:cubic-bezier(.6,0,.9,.5)}
+.kids{position:absolute;left:0;right:0;top:770px;display:flex;justify-content:center;gap:18px}
+.kid{width:78px;height:78px;border-radius:50%;display:grid;place-items:end center;overflow:hidden}
+.kid svg{width:62px;height:62px}
+.kcap{position:absolute;left:0;right:0;top:868px;text-align:center;color:#fff;font:800 40px Inter}
+.kcap b{color:#ffd0a1}
+
+/* free */
+.paper{position:absolute;inset:0;background:#f6f7fb}
+.ftitle{position:absolute;left:110px;top:92px;font-size:88px;color:var(--ink)}
+.fcard{position:absolute;top:270px;width:520px;height:540px;background:#fff;border-radius:30px;box-shadow:0 26px 60px rgba(20,33,61,.12);padding:34px 36px;overflow:hidden}
+.fcard .ill{height:250px;display:grid;place-items:center}
+.fcard small{display:block;font:700 30px Inter;color:#5b6479;margin-top:18px}
+.fcard .v{font-size:150px;line-height:1;color:var(--blue)}
+.av{display:grid;gap:12px}
+.av span{width:70px;height:70px;border-radius:50%;display:grid;place-items:end center;overflow:hidden}
+.av span svg{width:56px;height:56px}
+.mphone{width:150px;height:250px;border-radius:26px;background:var(--ink);padding:10px}
+.mphone div{height:100%;border-radius:18px;background:#f4f6fb;padding:46px 14px 0;display:flex;flex-direction:column;gap:12px}
+.mphone i{height:26px;border-radius:7px;background:#dfe4ef}.mphone i:last-child{background:var(--blue)}
+.stampbox{position:absolute;left:960px;top:420px;margin:-95px 0 0 -560px;width:1120px;padding:24px 0;text-align:center;border:10px double var(--saf);border-radius:22px;color:var(--saf2);font-size:116px;line-height:1;background:rgba(255,248,240,.94);--rot:-7deg;box-shadow:0 30px 80px rgba(160,70,10,.25)}
+
+/* stage */
+#stage{position:absolute;inset:0;opacity:0;overflow:hidden}
+.sky{position:absolute;inset:0;background:linear-gradient(180deg,#c9dbff 0%,#e3ecff 55%,#f5f8ff 100%)}
+.cloud{position:absolute;height:70px;border-radius:40px;background:#fff;opacity:.92;animation:drift 9s ease-in-out infinite alternate}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud::before{width:110px;height:110px;left:40px;top:-50px}.cloud::after{width:80px;height:80px;left:120px;top:-32px}
+.bp{position:absolute;inset:0;background-color:#1f44c4;background-image:linear-gradient(rgba(255,255,255,.12) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.12) 2px,transparent 2px),linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:120px 120px,120px 120px,24px 24px,24px 24px}
+.dusk{position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,#070c1d 0%,#14213d 70%,#1d2b52 100%);opacity:0}
+.star{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;animation:tw 1.4s ease-in-out infinite alternate}
+.beam{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;background:linear-gradient(180deg,rgba(255,236,190,.0),rgba(255,236,190,.28));clip-path:polygon(1225px 0,1315px 0,1590px 640px,960px 640px)}
+.glow{position:absolute;left:1270px;top:440px;width:760px;height:380px;margin:-190px 0 0 -380px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,228,170,.55),rgba(255,228,170,0));opacity:0}
+#world{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.ground{position:absolute;left:-2000px;right:-2000px;top:880px;height:1400px;background:linear-gradient(180deg,#e2e6f0,#cbd2e1)}
+.grass{position:absolute;left:-2000px;right:-2000px;top:868px;height:18px;background:#7fc28d;border-radius:8px}
+.tree{position:absolute;width:150px;height:250px}
+.tree i{position:absolute;left:66px;bottom:0;width:18px;height:90px;background:#7a5536;border-radius:4px}
+.tree b{position:absolute;left:0;top:0;width:150px;height:170px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#79c98b,#3f9a5c)}
+.fl{position:absolute;left:1000px;width:560px;color:#fff;overflow:hidden;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.fl .lb{position:absolute;left:18px;bottom:10px;font:700 19px Inter;letter-spacing:.01em;z-index:2}
+.fl .ws{position:absolute;left:24px;right:24px;display:grid;gap:14px}
+.fl .ws i{height:40px;border-radius:4px;background:rgba(255,255,255,.14);animation-name:lit;animation-duration:.4s}
+.f1{top:660px;height:220px;background:linear-gradient(180deg,#1b2a4f,#14213d)}
+.f2{top:490px;height:170px;background:linear-gradient(180deg,#3a66f0,#2f5bea)}
+.f3{top:395px;height:95px;background:linear-gradient(180deg,#ec8a32,#e07a1f)}
+.f4{top:300px;height:95px;background:linear-gradient(180deg,#b5541a,#a3460b)}
+.door{position:absolute;left:225px;bottom:0;width:110px;height:98px;background:#0a1124;border-radius:6px 6px 0 0;box-shadow:inset 0 0 0 6px #e07a1f}
+.door::after{content:"";position:absolute;left:54px;top:6px;bottom:0;width:2px;background:#e07a1f}
+.webwin{position:absolute;left:300px;top:12px;width:224px;height:60px;border-radius:5px;background:#fff;overflow:hidden;box-shadow:0 0 22px rgba(255,220,170,.6)}
+.webwin i{display:block;height:14px;background:var(--blue)}.webwin b{display:block;margin:8px 12px 0;height:7px;width:70%;background:#cfd6e6;border-radius:3px}.webwin u{display:block;margin:6px 12px 0;height:7px;width:45%;background:#e3c2a4;border-radius:3px}
+.roof{position:absolute;left:988px;top:286px;width:584px;height:16px;background:#14213d;border-radius:4px}
+.pole{position:absolute;left:1530px;top:170px;width:6px;height:118px;background:#14213d}
+.flag{position:absolute;left:1536px;top:172px;width:78px;height:48px;background:var(--saf);transform-origin:left center;animation:wave .7s ease-in-out infinite alternate;border-radius:0 6px 6px 0}
+.puff{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#e8ebf3;animation-name:puff;animation-duration:.9s;animation-timing-function:ease-out}
+.ghost{position:absolute;left:1000px;width:560px;border:4px dashed rgba(20,33,61,.28);border-bottom:0;border-radius:4px}
+.conf{position:absolute;top:0;width:16px;height:26px;border-radius:3px;animation-name:fall;animation-timing-function:linear}
+.bpsvg{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:visible}
+.bpsvg .s{fill:none;stroke:#fff;stroke-width:4}
+.bpsvg .t{fill:#fff;font:700 46px Caveat,cursive}
+
+/* overlays on the stage */
+.ovl{position:absolute;left:110px;top:150px;width:760px}
+.pill{display:inline-block;padding:11px 24px;border-radius:99px;background:var(--ink);color:#fff;font:700 25px Inter}
+.rib{display:inline-block;margin-left:12px;padding:11px 24px;border-radius:99px;background:#fff;color:var(--saf2);font:800 25px Inter;box-shadow:0 8px 24px rgba(160,70,10,.2)}
+.pname{font-size:92px;line-height:1;margin-top:22px;color:var(--ink)}
+.price{display:flex;align-items:flex-start;color:var(--ink);margin-top:4px}
+.price .cur{font-size:120px;line-height:1.3}
+.price .num{font-size:220px;line-height:1;font-variant-numeric:lining-nums tabular-nums}
+.price .per{font:700 30px/1.3 Inter;color:var(--mut);align-self:flex-end;margin:0 0 40px 22px}
+.plus{font:700 26px Inter;color:var(--mut);margin-top:6px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px;width:780px}
+.chip{display:flex;align-items:center;gap:14px;padding:13px 18px;background:#fff;border-radius:18px;box-shadow:0 14px 34px rgba(20,33,61,.14);font:700 26px Inter;color:var(--ink)}
+.chip i{flex:none;width:50px;height:50px;border-radius:13px;display:grid;place-items:center;background:#e8eeff;color:var(--blue)}
+.chip i svg{width:30px;height:30px}
+.chip.o i{background:#fde9d6;color:var(--saf2)}
+.ovw{color:#fff}
+.ovw .t1{font-size:110px;line-height:1.02}
+.card{position:absolute;left:1545px;width:330px;background:#fff;border-radius:22px;padding:20px 22px;box-shadow:0 26px 60px rgba(8,16,48,.3)}
+.card h5{display:flex;align-items:center;gap:10px;font:800 20px Inter;color:var(--mut);margin-bottom:12px}
+.card h5 i{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#fde9d6;color:var(--saf2)}
+.card h5 i svg{width:22px;height:22px}
+.bub{padding:12px 16px;border-radius:18px;font:600 22px/1.35 Inter;margin-top:10px;width:fit-content;max-width:100%}
+.bub.me{margin-left:auto;background:var(--blue);color:#fff;border-bottom-right-radius:6px;font-family:'Noto Sans Devanagari',Inter,sans-serif}
+.bub.ai{background:#f1f3f8;color:var(--ink);border-bottom-left-radius:6px}
+.alr{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #e9ecf3;font:700 22px Inter}
+.alr b{font:800 26px Inter;color:#d64545}
+.shot{position:relative;height:118px;border-radius:12px;background:#fbf7ec;padding:12px 16px;font:700 30px/1.15 Caveat,cursive;color:#2b3a67;overflow:hidden}
+.shot::before,.shot::after{content:"";position:absolute;width:30px;height:30px;border:4px solid var(--saf)}
+.shot::before{left:6px;top:6px;border-right:0;border-bottom:0}.shot::after{right:6px;bottom:6px;border-left:0;border-top:0}
+.ok{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 14px;border-radius:12px;background:#e6f6ee;color:#13734a;font:800 21px Inter}
+.ok svg{width:24px;height:24px}
+
+/* web */
+.lite{position:absolute;inset:0;background:#f6f7fb}
+.brw{position:absolute;left:100px;top:150px;width:1150px;height:700px;border-radius:22px;background:#fff;overflow:hidden;box-shadow:0 40px 100px rgba(20,33,61,.22)}
+.brw .bar{height:58px;background:#eef1f7;display:flex;align-items:center;gap:10px;padding:0 20px}
+.brw .bar i{width:15px;height:15px;border-radius:50%;background:#c7cdda}
+.brw .bar span{margin-left:16px;flex:1;height:36px;border-radius:10px;background:#fff;font:600 19px/36px Inter;color:#5b6479;padding:0 16px}
+.brw nav{display:flex;align-items:center;gap:30px;padding:18px 34px;font:700 20px Inter;color:var(--ink)}
+.brw nav .lg{display:flex;align-items:center;gap:10px;margin-right:auto;font:800 23px Fraunces,serif}
+.brw nav .lg i{width:40px;height:40px;border-radius:50%;background:var(--saf);display:grid;place-items:center;color:#fff;font:800 20px Inter}
+.hero{margin:0 34px;height:250px;border-radius:18px;background:linear-gradient(120deg,#2f5bea,#2347c9);color:#fff;padding:40px 44px;position:relative;overflow:hidden;transform-origin:left;animation-name:growx;animation-duration:.8s}
+.hero h3{font-size:54px;line-height:1.05;max-width:620px}
+.hero .btn{display:inline-block;margin-top:22px;padding:14px 26px;border-radius:12px;background:var(--saf);font:800 22px Inter}
+.hero .sunb{position:absolute;right:60px;top:40px;width:260px;height:170px}
+.gal{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:22px 34px 0}
+.gal div{height:150px;border-radius:14px;position:relative;overflow:hidden}
+.gal div::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-40px;height:90px;border-radius:50%;background:rgba(255,255,255,.35)}
+.news{display:flex;align-items:center;gap:26px;margin:22px 34px 0;padding:16px 20px;border-radius:14px;background:#f4f6fb;font:700 19px Inter;color:#5b6479}
+.upd{padding:8px 16px;border-radius:99px;background:#e6f6ee;color:#13734a;font:800 18px Inter}
+.wcol{position:absolute;left:1320px;top:150px;width:500px}
+.wcol h4{font-size:48px;line-height:1.05;color:var(--ink)}
+.toast{display:flex;align-items:center;gap:14px;margin-top:16px;padding:16px 20px;background:#fff;border-radius:18px;box-shadow:0 14px 34px rgba(20,33,61,.12)}
+.toast i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#e6f6ee;color:#13734a}
+.toast i svg{width:26px;height:26px}
+.toast b{display:block;font:800 22px Inter;color:var(--ink)}.toast small{font:600 17px Inter;color:#5b6479}
+.inc{display:flex;gap:12px;margin-top:28px}
+.inc span{display:flex;align-items:center;gap:8px;padding:12px 18px;border-radius:99px;background:var(--ink);color:#fff;font:800 22px Inter}
+.inc svg{width:22px;height:22px;color:#7ee2a8}
+.stamp2{position:absolute;left:1400px;top:660px;padding:16px 30px;border:8px double var(--saf);border-radius:18px;color:var(--saf2);font-size:60px;background:rgba(255,248,240,.95);--rot:-6deg}
+
+/* custom */
+.warm{position:absolute;inset:0;background:#fdf1e4}
+.ctitle{position:absolute;left:110px;top:80px;font-size:84px;color:var(--ink)}
+.pan{position:absolute;top:196px;width:520px;height:600px}
+.pan .cap{position:absolute;left:0;right:0;bottom:-58px;text-align:center;font:800 27px Inter;color:var(--ink)}
+.rc{position:absolute;inset:0;border-radius:20px;background:#fff;box-shadow:0 26px 60px rgba(120,60,10,.16);overflow:hidden;padding:26px}
+.rc .hd{height:96px;border-radius:12px;background:#e9ebf1;display:flex;align-items:center;gap:16px;padding:0 20px}
+.rc .hd i{width:62px;height:62px;border-radius:50%;background:#cfd4e0;flex:none}
+.rc .hd b{height:16px;width:220px;border-radius:6px;background:#cfd4e0;display:block}
+.rc table{width:100%;border-collapse:collapse;margin-top:22px;font:600 20px Inter;color:#8a91a3}
+.rc td{border-bottom:1px solid #eceef3;padding:11px 8px}
+.rc td:last-child{text-align:right}
+.rc.new .hd{background:var(--ink);color:#fff}
+.rc.new .hd i{background:var(--saf);display:grid;place-items:center;font:800 26px Fraunces,serif;color:#fff}
+.rc.new .hd b{background:none;width:auto;height:auto;font:800 26px Fraunces,serif}
+.rc.new .hd small{display:block;font:600 15px Inter;color:#c9d3ee;margin-top:4px}
+.rc.new td{color:var(--ink)}
+.rc.new tr:nth-child(odd) td{background:#fdf6ee}
+.rc.new td:last-child{color:var(--blue);font-weight:800}
+.frm{position:absolute;inset:0;border-radius:20px;background:#fff;box-shadow:0 26px 60px rgba(120,60,10,.16);padding:30px}
+.frm h6{font:800 26px Inter;color:var(--ink);margin-bottom:16px}
+.fld{margin-top:14px}
+.fld small{display:block;font:700 17px Inter;color:#5b6479;margin-bottom:6px}
+.fld div{height:50px;border-radius:12px;border:2px solid #e3e6ee;font:600 21px/46px Inter;padding:0 16px;color:var(--ink);white-space:nowrap;overflow:hidden}
+.fld.nw div{border-color:var(--saf);background:#fffaf4}
+.fld.nw small{color:var(--saf2)}
+.phn{position:absolute;left:90px;top:0;width:340px;height:600px;border-radius:52px;background:var(--ink);padding:14px;box-shadow:0 30px 70px rgba(120,60,10,.22)}
+.phn .sc{height:100%;border-radius:40px;background:linear-gradient(180deg,#ffe0bf,#f7b98a);padding:70px 26px 0;display:grid;grid-template-columns:repeat(4,1fr);align-content:start;gap:22px 14px}
+.phn .sc i{aspect-ratio:1;border-radius:16px;background:rgba(255,255,255,.55)}
+.myapp{position:absolute;left:174px;top:230px;width:172px;text-align:center;animation-name:boing;animation-duration:1s;animation-timing-function:linear}
+.myapp div{width:120px;height:120px;margin:0 auto;border-radius:30px;background:linear-gradient(135deg,#2f5bea,#14213d);display:grid;place-items:center;color:#fff;font:800 52px Fraunces,serif;box-shadow:0 20px 40px rgba(20,33,61,.4)}
+.myapp b{display:block;margin-top:10px;font:800 22px Inter;color:var(--ink)}
+.rng{position:absolute;left:260px;top:290px;width:170px;height:170px;border-radius:50%;border:6px solid var(--saf);animation-name:ring;animation-duration:1.1s;animation-timing-function:ease-out}
+
+/* value */
+.vtitle{position:absolute;left:0;right:0;top:80px;text-align:center;color:#fff;font-size:78px}
+.cal{position:absolute;left:115px;top:250px;display:grid;grid-template-columns:repeat(12,120px);gap:18px}
+.mo{height:150px;border-radius:20px;border:3px solid rgba(255,255,255,.35);position:relative;overflow:hidden;color:#fff}
+.mo span{position:absolute;left:0;right:0;top:20px;text-align:center;font:800 28px Inter;z-index:2}
+.mo em{position:absolute;left:0;right:0;bottom:20px;text-align:center;font:800 19px Inter;font-style:normal;z-index:2}
+.mo .fill{position:absolute;inset:0;background:#fff;animation-name:popr;animation-duration:.5s}
+.mo.pd span,.mo.pd em{color:var(--blue2)}
+.mo .fill.fr{background:var(--saf)}
+.mo .lab{opacity:0;animation-name:fade;animation-duration:.3s}
+.big{position:absolute;left:150px;top:420px;display:grid;grid-template-columns:auto auto;align-items:end;color:#fff}
+.big .c{font-size:200px;line-height:1.1}
+.big .n{font-size:330px;line-height:.9;font-variant-numeric:lining-nums tabular-nums}
+.big .p{grid-column:1/3;font:800 54px/1.15 Inter;margin-top:18px}
+.big .p small{display:block;font:600 28px Inter;color:#cfdcff;margin-top:10px}
+.cmpb{position:absolute;left:1250px;top:470px;width:560px}
+.cmpb .r{margin-top:22px;color:#fff}
+.cmpb .r div{display:flex;justify-content:space-between;font:700 26px Inter}
+.cmpb .r i{display:block;height:22px;margin-top:8px;border-radius:7px;transform-origin:left;animation-name:growx;animation-duration:.8s}
+
+/* outro */
+.endbg{position:absolute;inset:0;background:radial-gradient(1200px 900px at 30% 20%,#22346a 0%,#14213d 55%,#0b1226 100%)}
+.ol{position:absolute;left:150px;top:220px}
+.oli{display:flex;align-items:center;gap:30px;margin-bottom:46px;color:#fff;font-size:76px}
+.oli i{flex:none;width:110px;height:110px;border-radius:30px;display:grid;place-items:center;background:var(--blue);color:#fff}
+.oli i svg{width:62px;height:62px}
+.oli.s i{background:var(--saf)}
+.endc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center}
+.lockup{display:flex;align-items:center;gap:26px;font-size:128px}
+.lockup svg{width:140px;height:140px}
+.endc .sub{font:600 38px Inter;color:#cfdcff;margin-top:18px}
+.prs{display:flex;gap:20px;margin-top:46px}
+.prs span{padding:16px 30px;border-radius:99px;border:2px solid rgba(255,255,255,.3);font:700 32px Inter}
+.prs span b{font:800 40px Fraunces,serif;margin-left:10px}
+.prs span.o{background:var(--saf);border-color:var(--saf)}
+.call{margin-top:50px;font-size:76px}
+.call small{display:block;font:600 30px Inter;color:#cfdcff;margin-bottom:6px}
+
+/* chrome */
+#subs{position:absolute;left:0;right:0;bottom:46px;text-align:center;z-index:3000;pointer-events:none}
+#subs div{display:inline-block;max-width:1500px;padding:12px 30px 14px;border-radius:18px;background:rgba(10,17,40,.8);color:#fff;font:700 40px/1.3 Inter}
+#subs div:empty{display:none}
+#brand{position:absolute;right:44px;top:34px;z-index:3001;display:flex;align-items:center;gap:12px;padding:10px 20px 10px 12px;border-radius:99px;background:rgba(255,255,255,.92);font:800 24px Inter;color:var(--ink);box-shadow:0 8px 24px rgba(8,16,48,.18)}
+#brand svg{width:36px;height:36px}
+#prog{position:absolute;left:0;bottom:0;height:7px;width:0;background:var(--saf);z-index:3002}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:2900;pointer-events:none}
+#wipe{position:absolute;top:-100px;left:0;width:2700px;height:1280px;z-index:2950;transform:translateX(-3000px) skewX(-14deg)}
+</style></head><body>
+
+<!-- 1 HOOK -->
+<section class="scene" data-id="hook"><div class="cam">
+  <div class="dark"></div>
+  <div class="blob" style="left:-220px;top:-200px;width:760px;height:760px;background:#2f5bea"></div>
+  <div class="blob" style="right:-260px;bottom:-300px;width:860px;height:860px;background:#e07a1f;opacity:.22"></div>
+  <div class="a" style="position:absolute;inset:0;animation-name:dim;animation-duration:1s" data-w="nobody" data-wo="-.15">
+   <div class="a" style="position:absolute;inset:0;animation-name:shake;animation-duration:.75s;animation-timing-function:linear" data-w="still">
+    <div class="reg a" data-w="Registers" data-wo="-.15" style="left:150px;top:190px;--rot:-9deg"><div class="sp"></div><div class="pl"><b class="F">Attendance Register</b><span>Class VII-B · 2026</span></div><div class="pg"></div></div>
+    <div class="sheet a right" data-w="Excel" data-wo="-.1" style="left:640px;top:140px;--rot:5deg"><div class="sbar"><i></i>fees_final_v7 (2).xlsx</div><div class="xl" id="xl"></div></div>
+    <div class="note a popr" data-w="sheets" data-wo=".3" style="left:1010px;top:560px;--rot:6deg">Who is absent today?</div>
+    <div class="note a popr" data-w="different" style="left:330px;top:700px;--rot:-7deg">Call parents about fees!</div>
+    <div class="app a popr" data-w="apps" data-wo="-.3" style="left:1360px;top:150px;--rot:-8deg;background:#0f9d8a"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.5-4A8 8 0 1 1 8 19z"/></svg><b>12</b></div>
+    <div class="app a popr" data-w="apps" data-wo="-.18" style="left:1600px;top:290px;--rot:7deg;background:#ef5350"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b>3</b></div>
+    <div class="app a popr" data-w="apps" data-wo="-.06" style="left:1390px;top:400px;--rot:4deg;background:#f4a300"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10M7 8h10M10 4c4 0 5 2 5 4s-1 4-5 4H7l8 8"/></svg><b>47</b></div>
+    <div class="app a popr" data-w="apps" data-wo=".06" style="left:1640px;top:560px;--rot:-6deg;background:#3b82f6"><svg class="i" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/></svg><b>9</b></div>
+    <div class="app a popr" data-w="apps" data-wo=".18" style="left:1430px;top:760px;--rot:9deg;background:#7c8aa5"><svg class="i" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><b>21</b></div>
+   </div>
+  </div>
+  <div class="hookline F a up" data-w="nobody">Nobody sees the<br>whole school.<svg class="ul" viewBox="0 0 860 60"><path class="a draw" data-w="whole" pathLength="1" d="M10 40 C 220 12, 600 14, 850 30"/></svg></div>
+</div></section>
+
+<!-- 2 TURN -->
+<section class="scene" data-id="turn"><div class="cam">
+  <div class="bgb"></div>
+  <div class="sk a" data-w="one" data-wo="-.25" style="--x:-760px;--y:-260px;--r:-40deg;background:#7b2d26"></div>
+  <div class="sk a" data-w="one" data-wo="-.18" style="--x:-300px;--y:-330px;--r:25deg;background:#fff"></div>
+  <div class="sk a" data-w="one" data-wo="-.12" style="--x:560px;--y:-300px;--r:-20deg;background:#0f9d8a"></div>
+  <div class="sk a" data-w="one" data-wo="-.06" style="--x:760px;--y:-80px;--r:30deg;background:#ef5350"></div>
+  <div class="sk a" data-w="one" data-wo="0" style="--x:620px;--y:300px;--r:-25deg;background:#f4a300"></div>
+  <div class="sk a" data-w="one" data-wo=".06" style="--x:-620px;--y:280px;--r:18deg;background:#ffe27a"></div>
+  <div class="sk a" data-w="one" data-wo=".1" style="--x:-160px;--y:360px;--r:-15deg;background:#3b82f6"></div>
+  <h2 class="thead F a up" data-w="one">One system. The whole school.</h2>
+  <div class="laptop a popr" data-w="system" data-wo=".1">
+    <div class="scr"><div class="in">
+      <div class="dtop"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2f5bea"/><path d="M16 7l10 5-10 5-10-5 10-5z" fill="#fff"/><path d="M10 15.5v4.2c0 1.6 2.7 3.3 6 3.3s6-1.7 6-3.3v-4.2l-6 3-6-3z" fill="#fff" opacity=".85"/></svg><b>SchoolOS AI</b><span>Principal dashboard</span></div>
+      <div class="tiles"><div><small>Students</small><b>812</b></div><div><small>Present today</small><b>96%</b></div><div><small>Fees this month</small><b>₹4.2L</b></div><div><small>New enquiries</small><b>14</b></div></div>
+      <div class="chart" id="chart"></div>
+    </div></div>
+    <div class="base"></div>
+  </div>
+  <div class="kids" id="kids"></div>
+  <div class="kcap a up" data-w="actually">You pay <b>per student</b>. Nothing else.</div>
+</div></section>
+
+<!-- 3 FREE -->
+<section class="scene" data-id="free"><div class="cam">
+  <div class="paper"></div>
+  <h2 class="ftitle F a up" data-at=".05">Logins cost nothing.</h2>
+  <div class="a" style="position:absolute;inset:0;animation-name:shake;animation-duration:.5s;animation-timing-function:linear" data-w="free" data-wo=".2">
+   <div class="fcard a popr" data-w="teacher" style="left:110px"><div class="ill"><div class="av" id="avT" style="grid-template-columns:repeat(3,70px)"></div></div><small>Per teacher</small><div class="v F">₹0</div></div>
+   <div class="fcard a popr" data-w="login" style="left:700px"><div class="ill"><div class="mphone"><div><i></i><i></i><i></i></div></div></div><small>Per login</small><div class="v F">₹0</div></div>
+   <div class="fcard a popr" data-w="parent" style="left:1290px"><div class="ill"><div class="av" id="avP" style="grid-template-columns:repeat(5,56px);gap:10px"></div></div><small>Every parent</small><div class="v F">Free</div></div>
+  </div>
+  <div class="stampbox F a stamp" data-w="free" data-wo="-.12">Free &amp; unlimited</div>
+</div></section>
+
+<!-- STAGE: one continuous set for build, ess, smart, tease, prem -->
+<div id="stage">
+  <div class="sky"></div>
+  <div class="cloud" style="left:180px;top:150px;width:220px"></div>
+  <div class="cloud" style="left:860px;top:90px;width:180px;animation-duration:11s"></div>
+  <div class="cloud" style="left:1480px;top:170px;width:240px;animation-duration:8s"></div>
+  <div class="dusk" id="dusk"><div id="stars"></div></div>
+  <div class="beam" id="beam"></div><div class="glow" id="glow"></div>
+  <div class="bp" id="bp"></div>
+  <div id="world">
+        <div class="tree" style="left:1660px;top:650px;transform:scale(.85)"><i></i><b></b></div>
+    <div class="ground"></div><div class="grass"></div>
+    <div class="ghost a fade" data-sc="ess" data-w="Twenty" style="top:490px;height:170px"></div>
+    <div class="ghost a fade" data-sc="ess" data-w="Twenty" style="top:300px;height:190px"></div>
+    <div class="fl f1 a rise" data-sc="ess" data-w="ground" data-wo="-.1"><div class="ws" id="w1" style="top:24px;grid-template-columns:repeat(8,1fr)"></div><div class="door"></div><span class="lb">Essentials</span></div>
+    <div class="fl f2 a drop" data-sc="smart" data-w="floor" data-wo="-.25"><div class="ws" id="w2" style="top:22px;grid-template-columns:repeat(8,1fr)"></div><span class="lb">Smart School</span></div>
+    <div class="fl f3 a drop" data-sc="prem" data-w="Premium" data-wo="-.55"><div class="ws" id="w3" style="top:14px;grid-template-columns:repeat(8,1fr)"></div><span class="lb">AI and automation</span></div>
+    <div class="fl f4 a drop" data-sc="prem" data-w="Premium" data-wo="-.35"><div class="ws" id="w4" style="top:14px;grid-template-columns:repeat(8,1fr)"></div><div class="webwin"><i></i><b></b><u></u></div><span class="lb">Website and customisation</span></div>
+    <div class="roof a drop" data-sc="prem" data-w="Premium" data-wo="-.35"></div>
+    <div class="pole a drop" data-sc="prem" data-w="Premium" data-wo="-.35"></div>
+    <div class="a fade" data-sc="prem" data-w="Premium" data-wo=".35" style="position:absolute;inset:0"><div class="flag"></div></div>
+    <div id="puffs"></div>
+    <svg class="bpsvg" id="bpsvg" viewBox="0 0 1920 1080">
+      <g class="s">
+        <path class="a draw" data-sc="build" data-w="Think" pathLength="1" d="M900 880V180"/>
+        <path class="a draw" data-sc="build" data-w="Think" data-wo=".2" pathLength="1" d="M760 200H1500M900 180L1060 200M900 180L780 200"/>
+        <path class="a draw" data-sc="build" data-w="Think" data-wo=".5" pathLength="1" d="M1420 200V262M1404 262h32v18"/>
+        <path class="a draw" data-sc="build" data-w="building" pathLength="1" d="M1000 880V300H1560V880Z"/>
+        <path class="a draw" data-sc="build" data-w="floors" pathLength="1" d="M1000 660H1560"/>
+        <path class="a draw" data-sc="build" data-w="floors" data-wo=".2" pathLength="1" d="M1000 490H1560"/>
+        <path class="a draw" data-sc="build" data-w="floors" data-wo=".4" pathLength="1" d="M1000 395H1560"/>
+        <path class="a draw" data-sc="build" data-w="building" data-wo=".3" pathLength="1" d="M1225 880V748H1335V880"/>
+      </g>
+      <text class="t a fade" data-sc="build" data-w="grows" x="1590" y="790">Essentials</text>
+      <text class="t a fade" data-sc="build" data-w="grows" data-wo=".2" x="1590" y="590">Smart School</text>
+      <text class="t a fade" data-sc="build" data-w="grows" data-wo=".4" x="1590" y="370">Premium</text>
+    </svg>
+  </div>
+  <div id="conf"></div>
+</div>
+
+<!-- 4 BUILD (overlay) -->
+<section class="scene" data-id="build" data-flat><div class="cam">
+  <div class="ovl ovw" style="top:330px">
+    <div class="pill a up" data-at=".1" style="background:#fff;color:var(--blue2)">How the pricing works</div>
+    <h2 class="t1 F a up" data-w="building" style="margin-top:26px">Like a building.</h2>
+    <h2 class="t1 F a up" data-w="add" style="color:#ffd0a1">Add floors<br>as you grow.</h2>
+  </div>
+</div></section>
+
+<!-- 5 ESSENTIALS (overlay) -->
+<section class="scene" data-id="ess" data-flat><div class="cam">
+  <div class="ovl">
+    <div class="pill a up" data-w="ground">Ground floor</div>
+    <h2 class="pname F a up" data-w="Essentials">Essentials</h2>
+    <div class="price a up" data-w="Twenty" data-wo="-.2"><span class="cur F">₹</span><span class="num F" data-count data-from="0" data-to="20" data-w="Twenty">0</span><span class="per">per student<br>a month</span></div>
+    <div class="chips">
+      <div class="chip a popr" data-w="Students"><i data-ic="student"></i>Students</div>
+      <div class="chip a popr" data-w="attendance"><i data-ic="cal"></i>Attendance</div>
+      <div class="chip a popr" data-w="fees"><i data-ic="rupee"></i>Fees and receipts</div>
+      <div class="chip a popr" data-w="exams"><i data-ic="exam"></i>Exams</div>
+      <div class="chip a popr" data-w="report"><i data-ic="award"></i>Report cards</div>
+      <div class="chip a popr" data-w="parent"><i data-ic="phone"></i>Parent app</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 6 SMART (overlay) -->
+<section class="scene" data-id="smart" data-flat><div class="cam">
+  <div class="ovl">
+    <div class="pill a up" data-at=".05" style="background:var(--blue)">Second floor</div>
+    <h2 class="pname F a up" data-w="Smart">Smart School</h2>
+    <div class="price"><span class="cur F">₹</span><span class="num F" data-count data-from="20" data-to="35" data-w="thirty-five">20</span><span class="per">per student<br>a month</span></div>
+    <div class="plus a up" data-w="Front" data-wo="-.3">Everything in Essentials, plus:</div>
+    <div class="chips">
+      <div class="chip a popr" data-w="Front"><i data-ic="desk"></i>Front office</div>
+      <div class="chip a popr" data-w="admissions"><i data-ic="userplus"></i>Admissions</div>
+      <div class="chip a popr" data-w="accounts"><i data-ic="wallet"></i>Accounts and payroll</div>
+      <div class="chip a popr" data-w="academic"><i data-ic="book"></i>Academic planning</div>
+      <div class="chip a popr" data-w="WhatsApp"><i data-ic="chat"></i>WhatsApp alerts</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 7 TEASE (overlay) -->
+<section class="scene" data-id="tease" data-flat><div class="cam">
+  <div class="ovl ovw" style="top:360px">
+    <h2 class="t1 F a up" data-w="And">And then…</h2>
+    <h2 class="t1 F a up" data-w="top" style="color:#ffd0a1">the top floor.</h2>
+  </div>
+</div></section>
+
+<!-- 8 PREMIUM (overlay) -->
+<section class="scene" data-id="prem" data-flat><div class="cam">
+  <div class="ovl">
+    <div class="pill a up" data-w="Premium" style="background:var(--saf)">Top floors</div><div class="rib a popr" data-w="Premium" data-wo=".25">Recommended</div>
+    <h2 class="pname F a up" data-w="Premium">Premium</h2>
+    <div class="price"><span class="cur F">₹</span><span class="num F" data-count data-from="35" data-to="45" data-w="Forty-five" style="color:var(--saf2)">35</span><span class="per">per student<br>a month</span></div>
+    <div class="plus a up" data-w="An" data-wo="-.3">Everything in Smart School, plus:</div>
+    <div class="chips">
+      <div class="chip o a popr" data-w="assistant"><i data-ic="spark"></i>AI assistant</div>
+      <div class="chip o a popr" data-w="Hindi"><i data-ic="chat"></i>Hindi or English</div>
+      <div class="chip o a popr" data-w="Daily"><i data-ic="bell"></i>Daily alerts</div>
+      <div class="chip o a popr" data-w="marks"><i data-ic="camera"></i>Marks from a photo</div>
+    </div>
+  </div>
+  <div class="card a right" data-w="simply" data-wo="-.15" style="top:150px">
+    <h5><i data-ic="spark"></i>AI assistant</h5>
+    <div class="bub me a popr" data-w="talk">आज कितनी फीस जमा हुई?</div>
+    <div class="bub ai a popr" data-w="English">₹48,200 today, from 63 students.</div>
+  </div>
+  <div class="card a right" data-w="Daily" style="top:432px">
+    <h5><i data-ic="bell"></i>Morning alert</h5>
+    <div class="alr a up" data-w="unpaid">Fees overdue <b>12</b></div>
+    <div class="alr a up" data-w="absent">Absent today <b>7</b></div>
+  </div>
+  <div class="card a right" data-w="marks" style="top:652px">
+    <h5><i data-ic="camera"></i>Marks from a photo</h5>
+    <div class="shot">Roll 14 — 38/40<br>Roll 15 — 35/40</div>
+    <div class="ok a popr" data-w="photo" data-wo=".2"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>32 of 32 marks filled</div>
+  </div>
+  <div class="a" style="position:absolute;left:1545px;top:652px;width:330px;height:200px;border-radius:22px;background:#fff;animation-name:flashk;animation-duration:.45s" data-w="photo"></div>
+</div></section>
+
+<!-- 9 WEBSITE -->
+<section class="scene" data-id="web"><div class="cam">
+  <div class="lite"></div>
+  <div class="brw a up" data-at=".05">
+    <div class="bar"><i></i><i></i><i></i><span class="a type" data-w="website" style="display:block">www.yourschool.in</span></div>
+    <nav><div class="lg a left" data-w="build"><i>Y</i>Your School</div>
+      <span class="a up" data-w="build" data-wo=".1">About</span><span class="a up" data-w="build" data-wo=".18">Admissions</span><span class="a up" data-w="build" data-wo=".26">Academics</span><span class="a up" data-w="build" data-wo=".34">Gallery</span><span class="a up" data-w="build" data-wo=".42">Contact</span></nav>
+    <div class="hero a" data-w="school's">
+      <h3 class="F a up" data-w="website">Admissions open for the new session</h3>
+      <div class="btn a popr" data-w="website" data-wo=".35">Enquire now</div>
+      <svg class="sunb a fade" data-w="website" viewBox="0 0 260 170"><circle cx="190" cy="56" r="38" fill="#ffd27a"/><path d="M0 170 Q70 90 140 150 T260 120 V170Z" fill="rgba(255,255,255,.28)"/><rect x="40" y="96" width="90" height="74" fill="#fff" opacity=".9"/><path d="M30 100 L85 62 L140 100Z" fill="#e07a1f"/><rect x="74" y="128" width="22" height="42" fill="#2f5bea"/></svg>
+    </div>
+    <div class="gal">
+      <div class="a popr" data-w="and" style="background:linear-gradient(135deg,#7fc28d,#3f9a5c)"></div>
+      <div class="a popr" data-w="and" data-wo=".08" style="background:linear-gradient(135deg,#ffcf8a,#e07a1f)"></div>
+      <div class="a popr" data-w="and" data-wo=".16" style="background:linear-gradient(135deg,#9db7ff,#2f5bea)"></div>
+      <div class="a popr" data-w="and" data-wo=".24" style="background:linear-gradient(135deg,#f3a7a7,#d64545)"></div>
+    </div>
+    <div class="news"><span class="upd a popr" data-w="updated">Updated today</span><span class="a fade" data-w="updated" data-wo=".2">PTM on Saturday</span><span class="a fade" data-w="every">Class X results</span><span class="a fade" data-w="month">Annual day photos</span></div>
+  </div>
+  <div class="wcol">
+    <h4 class="F a up" data-w="keep">Updated every month</h4>
+    <div class="toast a right" data-w="updated"><i data-ic="check"></i><div><b>Notice: PTM on Saturday</b><small>Posted · April</small></div></div>
+    <div class="toast a right" data-w="every"><i data-ic="check"></i><div><b>Class X results published</b><small>Posted · May</small></div></div>
+    <div class="toast a right" data-w="month"><i data-ic="check"></i><div><b>Annual day photos added</b><small>Posted · June</small></div></div>
+    <div class="inc"><span class="a popr" data-w="Hosting"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Hosting</span><span class="a popr" data-w="domain"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Domain</span><span class="a popr" data-w="design"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Design</span></div>
+  </div>
+  <div class="stamp2 F a stamp" data-w="included" data-wo="-.1">All included</div>
+</div></section>
+
+<!-- 10 CUSTOM -->
+<section class="scene" data-id="custom"><div class="cam">
+  <div class="warm"></div>
+  <h2 class="ctitle F a up" data-w="adapts">Made to fit your school.</h2>
+  <div class="pan a up" data-w="adapts" data-wo=".15" style="left:110px">
+    <div class="rc"><div class="hd"><i></i><div><b></b></div></div><table><tr><td>Subject</td><td>Marks</td></tr><tr><td>Subject</td><td>Marks</td></tr><tr><td>Subject</td><td>Marks</td></tr><tr><td>Subject</td><td>Marks</td></tr><tr><td>Subject</td><td>Marks</td></tr><tr><td>Subject</td><td>Marks</td></tr></table></div>
+    <div class="rc new a" style="animation-name:wipein;animation-duration:.9s" data-w="format"><div class="hd"><i>Y</i><div><b>Your School</b><small>Term 1 report card · Class VI-A</small></div></div><table><tr><td>English</td><td>A1</td></tr><tr><td>Hindi</td><td>A2</td></tr><tr><td>Mathematics</td><td>A1</td></tr><tr><td>Science</td><td>B1</td></tr><tr><td>Social Science</td><td>A2</td></tr><tr><td>Art and craft</td><td>A1</td></tr></table></div>
+    <div class="cap a up" data-w="format">Your report card format</div>
+  </div>
+  <div class="pan a up" data-w="adapts" data-wo=".3" style="left:700px">
+    <div class="frm"><h6>New admission</h6>
+      <div class="fld"><small>Student name</small><div>Aarav Sharma</div></div>
+      <div class="fld"><small>Class</small><div>VI-A</div></div>
+      <div class="fld nw a left" data-w="forms"><small>House</small><div><span class="a type" data-w="forms" data-wo=".3" style="display:inline-block">Tagore</span></div></div>
+      <div class="fld nw a left" data-w="forms" data-wo=".25"><small>Bus route</small><div><span class="a type" data-w="forms" data-wo=".55" style="display:inline-block">Route 4, Civil Lines</span></div></div>
+      <div class="fld nw a left" data-w="forms" data-wo=".5"><small>Sibling in school</small><div><span class="a type" data-w="forms" data-wo=".8" style="display:inline-block">Yes, Class IX-B</span></div></div>
+    </div>
+    <div class="cap a up" data-w="forms">Your own forms and fields</div>
+  </div>
+  <div class="pan a up" data-w="adapts" data-wo=".45" style="left:1290px">
+    <div class="phn"><div class="sc" id="apps"></div></div>
+    <div class="rng a" data-w="name"></div>
+    <div class="myapp a" data-w="app"><div>Y</div><b>Your School</b></div>
+    <div class="cap a up" data-w="name">An app in your school's name</div>
+  </div>
+</div></section>
+
+<!-- 11 VALUE -->
+<section class="scene" data-id="value"><div class="cam">
+  <div class="bgb"></div>
+  <h2 class="vtitle F a up" data-w="Pay">Pay for 10 months. Use all 12.</h2>
+  <div class="a" style="position:absolute;inset:0;animation-name:out;animation-duration:.6s" data-w="That's" data-wo="-.2">
+    <div class="cal" id="cal"></div>
+  </div>
+  <div class="big">
+    <span class="c F a up" data-w="one" data-wo="-.4">₹</span><span class="n F a up" data-w="one" data-wo="-.4" data-count data-from="0" data-to="1.23" data-dec="2" data-cw="one" data-cwo="-.2">0.00</span>
+    <span class="p a up" data-w="per">per child, per day<small>Premium, on yearly billing</small></span>
+  </div>
+  <div class="cmpb">
+    <div class="r a up" data-w="child"><div><span>Essentials</span><span>₹0.55</span></div><i class="a" data-w="child" data-wo=".1" style="width:44.7%;background:#9db7ff"></i></div>
+    <div class="r a up" data-w="child" data-wo=".15"><div><span>Smart School</span><span>₹0.96</span></div><i class="a" data-w="child" data-wo=".25" style="width:78%;background:#fff"></i></div>
+    <div class="r a up" data-w="child" data-wo=".3"><div><span>Premium</span><span>₹1.23</span></div><i class="a" data-w="child" data-wo=".4" style="width:100%;background:var(--saf)"></i></div>
+  </div>
+</div></section>
+
+<!-- 12 OUTRO -->
+<section class="scene" data-id="outro"><div class="cam">
+  <div class="endbg"></div>
+  <div class="a" style="position:absolute;inset:0;animation-name:out;animation-duration:.5s" data-w="SchoolOS" data-wo="-.45">
+    <div class="ol">
+      <div class="oli F a left" data-w="data"><i data-ic="download"></i>Your data stays yours.</div>
+      <div class="oli F a left" data-w="Upgrade"><i data-ic="up"></i>Upgrade any time.</div>
+      <div class="oli s F a left" data-w="pilot" data-wo="-.6"><i data-ic="gift"></i>Free 10-day pilot.</div>
+    </div>
+  </div>
+  <div class="endc">
+    <div class="lockup F a popr" data-w="SchoolOS" data-wo="-.15"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2f5bea"/><path d="M16 7l10 5-10 5-10-5 10-5z" fill="#fff"/><path d="M10 15.5v4.2c0 1.6 2.7 3.3 6 3.3s6-1.7 6-3.3v-4.2l-6 3-6-3z" fill="#fff" opacity=".85"/></svg>SchoolOS AI</div>
+    <div class="sub a up" data-w="AI" data-wo=".1">One price per student. The whole school on one screen.</div>
+    <div class="prs">
+      <span class="a popr" data-w="AI" data-wo=".4">Essentials<b>₹20</b></span>
+      <span class="a popr" data-w="AI" data-wo=".55">Smart School<b>₹35</b></span>
+      <span class="o a popr" data-w="AI" data-wo=".7">Premium<b>₹45</b></span>
+    </div>
+  </div>
+</div></section>
+
+<div id="flash"></div>
+<div id="wipe"></div>
+<div id="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2f5bea"/><path d="M16 7l10 5-10 5-10-5 10-5z" fill="#fff"/><path d="M10 15.5v4.2c0 1.6 2.7 3.3 6 3.3s6-1.7 6-3.3v-4.2l-6 3-6-3z" fill="#fff" opacity=".85"/></svg>SchoolOS AI</div>
+<div id="subs"><div></div></div>
+<div id="prog"></div>
+<style>@keyframes wipein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}</style>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+// seeded random so every render is identical
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const ICON={up:'<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11l4-4 4 4"/>',student:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',rupee:'<path d="M7 4h10M7 8h10M10 4c4 0 5 2 5 4s-1 4-5 4H7l8 8"/>',exam:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',award:'<circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 21l5-3 5 3-1.5-7.5"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',desk:'<path d="M4 18h16M6 18v-2a6 6 0 0 1 12 0v2M12 8v2M10 8h4"/>',userplus:'<circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 3.5-7 8-7M18 13v6M15 16h6"/>',wallet:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/>',chat:'<path d="M4 20l1.5-4A8 8 0 1 1 8 19z"/>',spark:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',camera:'<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',gift:'<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12M12 9c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1"/>'};
+document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=`<svg class="i" viewBox="0 0 24 24">${ICON[e.dataset.ic]}</svg>`);
+const person=(bg,fg)=>`<span style="background:${bg}"><svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="8" fill="${fg}"/><path d="M4 40c0-9 7-15 16-15s16 6 16 15z" fill="${fg}"/></svg></span>`;
+const PAL=[['#dfe7ff','#2f5bea'],['#fde9d6','#e07a1f'],['#e3e6ee','#14213d'],['#e6f6ee','#1f9d63']];
+// spreadsheet
+{let h='<div class="h"></div>'+'ABCDEF'.split('').map(c=>`<div class="h">${c}</div>`).join('');
+ const vals=['12,400','8,950','#REF!','15,000','7,200','—','9,800','11,250','#VALUE!','6,400','13,100','4,750'];
+ for(let r=1;r<=9;r++){h+=`<div class="h">${r}</div>`;for(let c=0;c<6;c++){const v=vals[(r*7+c*5)%vals.length];const cl=v.startsWith('#')?'er':((r+c)%7===0?'hl':'');h+=`<div class="${cl}">${r===1?['Name','Class','Fee','Paid','Due','Note'][c]:v}</div>`}}
+ $('xl').innerHTML=h;}
+// dashboard chart
+$('chart').innerHTML=[52,64,48,72,80,66,88,74,92,85,96,90].map((v,i)=>`<i class="a" data-sc="turn" data-w="system" data-wo="${(.45+i*.05).toFixed(2)}" style="height:${v}%"></i>`).join('');
+// kids row
+$('kids').innerHTML=[...Array(14)].map((_,i)=>{const p=PAL[i%4];return `<div class="kid a popr" data-sc="turn" data-w="students" data-wo="${(i*.045-.1).toFixed(3)}" style="background:${i%2?'#fff':'#ffd0a1'}"><svg viewBox="0 0 40 40"><circle cx="20" cy="16" r="8" fill="${p[1]}"/><path d="M5 40c0-8 7-13 15-13s15 5 15 13z" fill="${p[1]}"/></svg></div>`}).join('');
+// avatars on login cards
+$('avT').innerHTML=[...Array(6)].map((_,i)=>person(...PAL[i%4])).join('');
+$('avP').innerHTML=[...Array(15)].map((_,i)=>person(...PAL[(i+1)%4]).replace('<span ',`<span class="a popr" data-sc="free" data-w="parent" data-wo="${(i*.035).toFixed(3)}" `)).join('');
+// building windows: lit one by one after each floor lands
+const win=(id,n,sc,w,wo,h)=>{$(id).innerHTML=[...Array(n)].map(()=>`<i class="a" data-sc="${sc}" data-w="${w}" data-wo="${(wo+rnd()*1.1).toFixed(2)}" style="${h?'height:'+h+'px':''}"></i>`).join('')};
+win('w1',16,'ess','ground',1.0);win('w2',16,'smart','floor',.9);win('w3',8,'prem','Premium',.3,34);
+$('w4').innerHTML=[...Array(8)].map((_,i)=>i>=3?'<b></b>':`<i class="a" data-sc="prem" data-w="Premium" data-wo="${(.4+rnd()*.8).toFixed(2)}" style="height:34px"></i>`).join('');
+// dust puffs at each landing
+const puffs=(y,sc,w,wo)=>[...Array(9)].map((_,i)=>{const x=1000+i*70;return `<div class="puff a" data-sc="${sc}" data-w="${w}" data-wo="${wo}" style="left:${x}px;top:${y}px;--x:${(i-4)*38}px;--y:${-20-rnd()*40}px"></div>`}).join('');
+$('puffs').innerHTML=puffs(880,'ess','ground',.6)+puffs(660,'smart','floor',.37)+puffs(490,'prem','Premium',.07);
+// stars and confetti
+$('stars').innerHTML=[...Array(46)].map(()=>`<i class="star" style="left:${(rnd()*1920).toFixed(0)}px;top:${(rnd()*560).toFixed(0)}px;animation-delay:${(-rnd()*2).toFixed(2)}s"></i>`).join('');
+const CC=['#2f5bea','#e07a1f','#ffd27a','#ffffff','#14213d','#1f9d63'];
+$('conf').innerHTML=[...Array(70)].map(()=>`<i class="conf a" data-sc="prem" data-w="Premium" data-wo="${(.5+rnd()*1.2).toFixed(2)}" style="left:${(rnd()*1920).toFixed(0)}px;background:${CC[Math.floor(rnd()*CC.length)]};--x:${((rnd()-.5)*300).toFixed(0)}px;--r:${(rnd()*900-450).toFixed(0)}deg;animation-duration:${(2.2+rnd()*1.6).toFixed(2)}s"></i>`).join('');
+// phone home screen
+$('apps').innerHTML=[...Array(16)].map((_,i)=>i===5||i===6?'<b></b>':'<i></i>').join('');
+// calendar, Indian academic year
+$('cal').innerHTML=['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'].map((m,i)=>{const fr=i>=10;
+  return `<div class="mo ${fr?'':'pd'}"><div class="fill a ${fr?'fr':''}" data-sc="value" data-w="${fr?'twelve':'ten'}" data-wo="${fr?(i-10)*.15:(i*.07-.1).toFixed(2)}"></div><span>${m}</span><em class="lab a" data-sc="value" data-w="${fr?'twelve':'ten'}" data-wo="${fr?(.15+(i-10)*.15):(.1+i*.07).toFixed(2)}" style="color:${fr?'#fff':'var(--blue2)'}">${fr?'Free':'Paid'}</em></div>`}).join('');
+
+// ---------- timeline wiring ----------
+const T=id=>TL.find(x=>x.id===id);
+const norm=w=>w.toLowerCase().replace(/[^a-z0-9'\-]/g,'').replace(/’/g,"'");
+const W=(id,w,n=1)=>{const x=T(id);let k=n;for(const [o,ww] of x.words){if(norm(ww)===norm(w)&&--k===0)return x.vo+o;}console.warn('no word',id,w);return x.vo;};
+const scOf=el=>el.dataset.sc||el.closest('[data-id]')?.dataset.id;
+document.querySelectorAll('[data-w],[data-at]').forEach(el=>{
+  const sc=scOf(el);let t;
+  if(el.dataset.w){const [w,n]=el.dataset.w.split('#');t=W(sc,w,+(n||1))+(+el.dataset.wo||0);}
+  else t=T(sc).s+(+el.dataset.at||0);
+  el.style.setProperty('--d',t.toFixed(3)+'s');el.dataset.t=t;
+});
+const counters=[...document.querySelectorAll('[data-count]')].map(el=>{const sc=scOf(el);const t=el.dataset.cw?W(sc,el.dataset.cw)+(+el.dataset.cwo||0):+el.dataset.t;return{el,t,a:+el.dataset.from,b:+el.dataset.to,dec:+(el.dataset.dec||0),dur:el.dataset.dec?1.4:.9}});
+const scenes={};document.querySelectorAll('.scene').forEach(s=>scenes[s.dataset.id]=s);
+for(const x of TL)scenes[x.id].style.zIndex=Math.round(x.s*10)+10;
+const stage=$('stage'),world=$('world');
+stage.style.zIndex=Math.round(T('build').s*10)+9;
+const ease=x=>1-Math.pow(1-x,3),cl=x=>Math.max(0,Math.min(1,x)),eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+// camera keyframes: [time, scale, focusX, focusY, screenX, screenY]
+const P0=W('prem','Premium');
+const CAM=[
+ [T('build').s-.3,1,960,560,960,540],[T('build').e-.2,1.04,960,560,960,540],
+ [W('ess','ground')-.1,1.04,960,560,960,540],[W('ess','ground')+1.1,1.34,1280,770,1300,640],[T('ess').e,1.38,1280,770,1300,640],
+ [W('smart','floor')-.3,1.38,1280,770,1300,640],[W('smart','floor')+1.0,1.12,1280,690,1300,600],[T('smart').e,1.14,1280,690,1300,600],
+ [T('tease').s+.1,1.14,1280,690,1300,600],[T('tease').vo+1.4,.96,1280,450,1290,530],[P0-.15,.97,1280,450,1290,530],
+ [P0+1.3,.86,1280,600,1240,610],[T('prem').e-.85,.88,1280,600,1240,610],[T('prem').e+.12,4.4,1412,342,960,540]];
+const camAt=t=>{let i=0;while(i<CAM.length-2&&t>CAM[i+1][0])i++;const a=CAM[i],b=CAM[i+1];const p=eio(cl((t-a[0])/(b[0]-a[0]||1)));
+  const L=(k)=>a[k]+(b[k]-a[k])*p;const s=Math.exp(Math.log(a[1])+(Math.log(b[1])-Math.log(a[1]))*p);
+  return `translate(${(L(4)-L(2)*s).toFixed(2)}px,${(L(5)-L(3)*s).toFixed(2)}px) scale(${s.toFixed(4)})`};
+const WIPES=[T('turn').s,T('value').s];
+const FLASH=[[P0,.85,.6],[W('free','free'),.25,.35]];
+const BRAND0=T('turn').s+.4,BRAND1=T('outro').s;
+const subsEl=$('subs').firstElementChild;
+// caption phrases: break on a pause or after 8 words
+for(const x of TL){if(x.ph){x.chunks=x.ph.map(([a,b])=>x.words.slice(a,b+1));continue;}const cs=[[]];let prev=null;for(const w of x.words){const c=cs[cs.length-1];if(c.length&&((w[0]-prev[0]>.42&&c.length>=3)||c.length>=8))cs.push([]);cs[cs.length-1].push(w);prev=w;}if(cs.length>1&&cs[cs.length-1].length<3){const l=cs.pop();cs[cs.length-1].push(...l);}x.chunks=cs;}
+window.renderAt=function(t){
+  for(const a of document.getAnimations()){a.pause();a.currentTime=t*1000;}
+  const F=.32;
+  for(const x of TL){const s=scenes[x.id];let o=cl((t-(x.s-F))/F);if(x.s===0)o=1;if(t>=x.e)o=0;s.style.opacity=o;
+    const c=s.firstElementChild;
+    if(s.hasAttribute('data-flat')){c.style.transform='none';c.style.filter='none';continue;}
+    const en=ease(cl((t-(x.s-F))/.6)),push=1+.035*cl((t-x.s)/(x.e-x.s));
+    c.style.transform=`scale(${((1.1-.1*en)*push).toFixed(4)})`;c.style.filter=en<.99?`blur(${(16*(1-en)).toFixed(1)}px)`:'none';}
+  // stage
+  const B=T('build'),Wb=T('web');
+  stage.style.opacity=t>=Wb.s+.05?0:cl((t-(B.s-F))/F);
+  world.style.transform=camAt(t);
+  $('bp').style.opacity=cl((t-(B.s-F))/F)*(1-cl((t-T('ess').vo)/.9));
+  $('bpsvg').style.opacity=1-cl((t-T('ess').vo)/.9);
+  const dk=cl((t-T('tease').s)/.9)*(1-cl((t-(P0-.05))/.35));
+  $('dusk').style.opacity=dk*.92;world.style.filter=dk>.01?`brightness(${(1-.32*dk).toFixed(3)})`:'none';
+  const bm=cl((t-(T('tease').vo+.9))/.5)*(1-cl((t-(P0-.05))/.3));
+  $('beam').style.opacity=bm;$('glow').style.opacity=bm;
+  // counters
+  for(const c of counters){const v=c.a+(c.b-c.a)*ease(cl((t-c.t)/c.dur));c.el.textContent=c.dec?v.toFixed(c.dec):Math.round(v);}
+  // flash and wipes
+  let f=0;for(const [ft,amp,dur] of FLASH)f=Math.max(f,t<ft?cl(1-(ft-t)/.12)*amp:cl(1-(t-ft)/dur)*amp);
+  $('flash').style.opacity=f.toFixed(3);
+  let wx=-3000;for(const w of WIPES){const p=(t-(w-.42))/.84;if(p>0&&p<1){wx=-2900+5200*eio(p);$('wipe').style.background=w===T('turn').s?'#2f5bea':'#2347c9';}}
+  $('wipe').style.transform=`translateX(${wx.toFixed(1)}px) skewX(-14deg)`;
+  // karaoke subtitles
+  let html='';
+  for(const x of TL){if(t>=x.vo-.05&&t<=x.vo+x.dur+.2&&t<x.e){const lt=t-x.vo;
+    const ch=x.chunks.findLast(c=>c[0][0]<=lt)||[];
+    html=ch.filter(w=>w[0]<=lt).map((w,i,arr)=>{const k=cl((lt-w[0])/.14),cur=i===arr.length-1&&lt<x.dur+.05;
+      return `<span style="display:inline-block;margin:0 .12em;opacity:${k.toFixed(2)};transform:translateY(${((1-k)*14).toFixed(1)}px);color:${cur?'#ffb066':'#fff'}">${w[1]}</span>`}).join('');}}
+  subsEl.innerHTML=html;
+  const PR=scenes.prem.firstElementChild;PR.style.opacity=(1-cl((t-(T('prem').e-1.0))/.45)).toFixed(3);
+  $('brand').style.opacity=(cl((t-BRAND0)/.4)*(1-cl((t-BRAND1+.2)/.3))).toFixed(2);
+  $('prog').style.width=(1920*cl(t/TOTAL)).toFixed(1)+'px';
+};
+renderAt(0);
+}
+</script>
+</body></html>

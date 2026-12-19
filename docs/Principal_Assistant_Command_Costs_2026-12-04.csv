@@ -1,0 +1,81 @@
+﻿command,type,status,ai_calls,input_tokens,output_tokens,used_gpt4o,cost_usd,cost_inr_at_95
+What is today's attendance?,question,Pass,2,4071,74,no,0.000655,0.0622
+How many students are present today?,question,Pass,3,4279,85,no,0.000693,0.0658
+How many students are absent today?,question,Pass,3,4180,87,no,0.000679,0.0645
+Which students are absent today?,question,Pass,2,1626,153,no,0.000336,0.0319
+How many teachers are present today?,question,Fixed,1,401,58,no,0.000095,0.0090
+Which teachers are absent today?,question,Fixed,1,400,58,no,0.000095,0.0090
+Which staff are late today?,question,Fixed,2,1389,82,no,0.000258,0.0245
+Show class 6A attendance this week,question,Pass,2,1513,126,no,0.000303,0.0287
+Which students are below 75% attendance?,question,Pass,4,5288,127,no,0.000869,0.0826
+Attendance trend this week,question,Pass,2,1720,104,yes,0.003860,0.3667
+aaj kitne bachche aaye? (Hinglish),question,Check,3,4258,84,no,0.000689,0.0655
+What is the strength of each class?,question,Pass,2,1453,124,no,0.000292,0.0278
+Tell me about student Aarav Malhotra,question,Pass,4,6355,513,no,0.001261,0.1198
+Top 5 students in class 8,question,Pass,2,1638,156,no,0.000339,0.0322
+Which students failed?,question,Pass,4,5886,196,no,0.001001,0.0950
+Show results of class 7,question,Check,3,4124,63,yes,0.001352,0.1284
+Any birthdays today?,question,Pass,2,1360,87,no,0.000256,0.0243
+Behaviour summary,question,Check,4,5503,296,yes,0.005992,0.5692
+Transport summary,question,Pass,2,1451,191,no,0.000332,0.0316
+Show fee collection summary,question,Check,3,4619,90,yes,0.001304,0.1239
+How much fee was collected this month?,question,Pass,4,5600,107,no,0.000904,0.0859
+What percentage of fees has been collected?,question,Pass,4,5529,93,no,0.000885,0.0841
+Which class has the highest pending fees?,question,Pass,4,5560,106,no,0.000898,0.0853
+Who are the top fee defaulters?,question,Pass,2,2744,322,no,0.000605,0.0575
+How many fees are overdue?,question,Pass,4,5772,88,no,0.000919,0.0873
+Fee trend vs last month,question,Pass,2,1438,101,yes,0.003169,0.3011
+फीस बाकी वाले छात्र (Hindi),question,Check,2,2736,653,no,0.000802,0.0762
+Payroll summary,question,Pass,2,1395,109,no,0.000275,0.0261
+Expenses this month,question,Pass,2,1440,113,no,0.000284,0.0270
+Pending purchase approvals,question,Check,2,1610,199,no,0.000361,0.0343
+Low stock items,question,Pass,2,1631,150,no,0.000335,0.0318
+Open maintenance requests,question,Pass,2,1777,192,no,0.000382,0.0363
+Who is on leave today?,question,Fixed,2,1400,88,no,0.000263,0.0250
+kaun chhutti par hai? (Hinglish),question,Pass,4,5456,124,no,0.000893,0.0848
+Are there any pending leave requests?,question,Pass,2,1463,143,no,0.000305,0.0290
+What is Anjali Sharma's timetable today?,question,Check,3,4719,221,no,0.000840,0.0798
+Who is free in period 3?,question,Pass,2,1462,103,no,0.000281,0.0267
+Substitute leaderboard,question,Fixed,2,1398,101,no,0.000270,0.0257
+Tell me about teacher Rahul Verma,question,Pass,4,5352,184,no,0.000913,0.0868
+Are there any upcoming interviews?,question,Pass,4,5292,136,no,0.000875,0.0832
+Open hiring positions,question,Check,0,0,0,no,0.000000,0.0000
+Which teachers have not ticked their plan?,question,Check,2,1782,132,no,0.000346,0.0329
+Syllabus progress,question,Pass,2,2764,653,yes,0.012009,1.1408
+Which exams are coming up?,question,Check,2,3701,42,yes,0.001151,0.1094
+Which exams are missing marks?,question,Pass,2,1326,63,no,0.000237,0.0225
+Which mock tests are waiting for approval?,question,Pass,4,5285,140,no,0.000877,0.0833
+What homework was given today?,question,Check,2,1549,164,no,0.000331,0.0314
+How many visitors came today?,question,Pass,4,5640,138,no,0.000929,0.0882
+How many admission enquiries came today?,question,Pass,3,5157,148,no,0.000862,0.0819
+Pending follow ups,question,Check,2,2258,619,no,0.000710,0.0675
+Pending admission forms,question,Pass,4,5704,226,no,0.000991,0.0942
+Admission documents pending,question,Open,4,5598,90,no,0.000894,0.0849
+Admission status,question,Pass,4,5177,158,no,0.000871,0.0828
+Upcoming events,question,Check,2,1583,158,no,0.000332,0.0316
+What needs my attention today?,question,Pass,0,0,0,no,0.000000,0.0000
+Give me my morning briefing,question,Pass,1,394,53,no,0.000091,0.0086
+Approve Rahul Verma leave,action,Pass,1,280,26,no,0.000058,0.0055
+Reject Rahul Verma leave,action,Pass,1,280,26,no,0.000058,0.0055
+Approve purchase request PR-2026-001,action,Fixed,1,299,26,no,0.000060,0.0057
+Approve the electricity bill expense,action,Pass,1,279,23,no,0.000056,0.0053
+Approve the Linear Equations mock test,action,Fixed,1,284,23,no,0.000056,0.0054
+Approve the change request for Priya Gupta,action,Pass,1,283,23,no,0.000056,0.0053
+Select Imran Khan for the computer science post,action,Pass,3,3910,57,no,0.000621,0.0590
+Send a notice to all parents that school closes early tomorrow,action,Pass,2,3203,57,no,0.000515,0.0489
+Send WhatsApp message to all parents about sports day,action,Check,2,3187,69,no,0.000519,0.0493
+Call all parents of class 6A about the PTM,action,Check,2,3814,87,no,0.000624,0.0593
+Send fee reminders to class 8 defaulters,action,Fixed,4,4122,107,no,0.000683,0.0648
+Send message to Rahul Verma: please submit lab report,action,Pass,2,3654,60,no,0.000584,0.0555
+Ask Kavita to call pending follow ups today,action,Fixed,1,284,43,no,0.000068,0.0065
+Create a PTM on 20 December,action,Fixed,1,334,58,no,0.000085,0.0081
+Move the Annual Sports Day to 19 December,action,Pass,3,3374,67,no,0.000546,0.0519
+Schedule a staff meeting tomorrow at 3 pm,action,Pass,1,403,75,no,0.000105,0.0100
+Mark Rahul Verma sir absent today,action,Check,1,226,13,no,0.000042,0.0040
+"Mark Aarav Malhotra excused today, he is sick",action,Fixed,1,276,49,no,0.000071,0.0067
+Assign Pooja Saxena to cover class 8A period 1 today,action,Fixed,2,3873,64,no,0.000619,0.0588
+Give Anjali Sharma Maths in class 6A period 1 on Monday,action,Pass,2,3955,70,no,0.000635,0.0603
+Move class 6A Hindi period 1 to period 3 on Monday,action,Fixed,2,4052,76,no,0.000653,0.0621
+Move class 6A Maths period 1 to period 3 on Monday (no Maths there),action,Check,2,4052,77,no,0.000654,0.0621
+Open leave approvals,action,Pass,0,0,0,no,0.000000,0.0000
+Open class teachers,action,Fixed,0,0,0,no,0.000000,0.0000

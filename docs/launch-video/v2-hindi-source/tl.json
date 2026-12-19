@@ -1,0 +1,86 @@
+[
+ {
+  "id": "chaos",
+  "s": 0.0,
+  "e": 12.379,
+  "vo": 0.8,
+  "file": "vo_chaos.wav"
+ },
+ {
+  "id": "converge",
+  "s": 12.379,
+  "e": 19.516,
+  "vo": 13.779,
+  "file": "vo_converge.wav"
+ },
+ {
+  "id": "reveal",
+  "s": 19.516,
+  "e": 24.674,
+  "vo": 20.016,
+  "file": "vo_reveal.wav"
+ },
+ {
+  "id": "tagline",
+  "s": 24.674,
+  "e": 30.629,
+  "vo": 25.074,
+  "file": "vo_tagline.wav"
+ },
+ {
+  "id": "dash",
+  "s": 30.629,
+  "e": 38.687,
+  "vo": 30.979,
+  "file": "vo_dash.wav"
+ },
+ {
+  "id": "attend",
+  "s": 38.687,
+  "e": 43.945,
+  "vo": 39.037,
+  "file": "vo_attend.wav"
+ },
+ {
+  "id": "paper",
+  "s": 43.945,
+  "e": 50.418,
+  "vo": 44.295,
+  "file": "vo_paper.wav"
+ },
+ {
+  "id": "plan",
+  "s": 50.418,
+  "e": 58.632,
+  "vo": 50.768,
+  "file": "vo_plan.wav"
+ },
+ {
+  "id": "admit",
+  "s": 58.632,
+  "e": 64.124,
+  "vo": 58.982,
+  "file": "vo_admit.wav"
+ },
+ {
+  "id": "ai",
+  "s": 64.124,
+  "e": 71.485,
+  "vo": 64.474,
+  "file": "vo_ai.wav"
+ },
+ {
+  "id": "roles",
+  "s": 71.485,
+  "e": 80.212,
+  "vo": 71.835,
+  "file": "vo_roles.wav"
+ },
+ {
+  "id": "outro",
+  "s": 80.212,
+  "e": 91.997,
+  "vo": 80.812,
+  "file": "vo_outro.wav"
+ }
+]

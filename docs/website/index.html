@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SchoolOS AI — Run your whole school from one calm screen</title>
+<meta name="description" content="SchoolOS AI is a school ERP for Indian schools: attendance, fees, exams, question papers, admissions, front office, staff and parents in one system, with an AI assistant that understands Hindi and English.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Caveat:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f7f3ea;--paper2:#fffdf8;--card:#ffffff;
+  --ink:#14213d;--ink2:#3b4763;--muted:#6c7489;--line:#e8e1d3;
+  --saffron:#e07a1f;--saffron-d:#c4630f;--saffron-soft:#fbe6cf;
+  --blue:#2f5bea;--blue-soft:#e6ecff;--green:#1f9d63;--green-soft:#dff3e9;--red:#d64545;--red-soft:#fbe4e4;
+  --r:20px;--shadow:0 1px 2px rgba(20,33,61,.05),0 8px 24px rgba(20,33,61,.07);--shadow-lg:0 30px 80px rgba(20,33,61,.18);
+  --serif:"Fraunces",Georgia,serif;--sans:"Inter",system-ui,-apple-system,sans-serif;--hand:"Caveat",cursive;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);color:var(--ink2);background:var(--paper);font-size:17px;line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body.hi{--sans:"Noto Sans Devanagari","Inter",sans-serif;--serif:"Noto Sans Devanagari","Fraunces",serif}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+h1,h2,h3,h4{color:var(--ink);line-height:1.12;letter-spacing:-.02em;font-family:var(--serif);font-weight:600}
+body.hi h1,body.hi h2,body.hi h3{letter-spacing:0;line-height:1.3}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--saffron-d);letter-spacing:.02em}
+.eyebrow::before{content:"";width:22px;height:2px;background:var(--saffron);border-radius:2px}
+.sec{padding:110px 0}
+.sec-head{max-width:720px;margin-bottom:56px}
+.sec-head h2{font-size:clamp(32px,4.2vw,52px);margin:14px 0 16px}
+.sec-head p{font-size:19px}
+.center{text-align:center;margin-left:auto;margin-right:auto}
+.hand{font-family:var(--hand);font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;border-radius:14px;font-weight:600;font-size:16px;transition:transform .2s,box-shadow .2s,background .2s}
+.btn svg{width:20px;height:20px}
+.btn-p{background:var(--ink);color:#fff;box-shadow:0 8px 20px rgba(20,33,61,.25)}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(20,33,61,.3)}
+.btn-s{background:var(--saffron);color:#fff;box-shadow:0 8px 20px rgba(224,122,31,.3)}
+.btn-s:hover{background:var(--saffron-d);transform:translateY(-2px)}
+.btn-o{background:var(--paper2);color:var(--ink);border:1.5px solid var(--line)}
+.btn-o:hover{border-color:var(--ink)}
+.btn-sm{min-height:44px;padding:0 18px;font-size:15px;border-radius:12px}
+
+/* progress + announce + nav */
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--saffron),var(--blue));z-index:100}
+.announce{background:var(--ink);color:#e9edf7;font-size:14.5px;text-align:center;padding:10px 16px}
+.announce b{color:#ffc58e;font-weight:600}
+.announce a{text-decoration:underline;text-underline-offset:3px;margin-left:6px}
+header.top{position:sticky;top:0;z-index:50;background:rgba(247,243,234,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid transparent;transition:border-color .3s}
+header.top.scrolled{border-color:var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:76px;gap:20px}
+.logo{display:flex;align-items:center;gap:11px;font-family:var(--serif);font-weight:700;font-size:22px;color:var(--ink);white-space:nowrap}
+.logo .mark{width:38px;height:38px}
+.logo small{font-family:var(--sans);font-size:11px;font-weight:700;background:var(--saffron);color:#fff;padding:2px 7px;border-radius:6px;letter-spacing:.04em}
+.links{display:flex;gap:30px;font-size:15.5px;font-weight:500}
+.links a{position:relative;padding:6px 0}
+.links a::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--saffron);transition:width .25s}
+.links a:hover::after{width:100%}
+.nav-r{display:flex;align-items:center;gap:12px}
+.lang{display:flex;background:var(--paper2);border:1.5px solid var(--line);border-radius:12px;padding:3px}
+.lang button{min-height:38px;padding:0 12px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted)}
+.lang button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.burger{display:none;width:46px;height:46px;border-radius:12px;border:1.5px solid var(--line);align-items:center;justify-content:center}
+
+/* hero */
+.hero{position:relative;padding:70px 0 90px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(20,33,61,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(20,33,61,.045) 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(ellipse at 70% 40%,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 70% 40%,#000 30%,transparent 75%);pointer-events:none}
+.hero-grid{position:relative;display:grid;grid-template-columns:1fr 1.08fr;gap:56px;align-items:center}
+.hero h1{font-size:clamp(42px,5.6vw,74px);margin:20px 0 24px;font-weight:600}
+.hero h1 .u{position:relative;white-space:nowrap;color:var(--saffron-d);font-style:italic}
+body.hi .hero h1 .u{font-style:normal}
+.hero h1 .u svg{position:absolute;left:-2%;bottom:-.18em;width:104%;height:.4em;overflow:visible}
+.hero h1 .u path{stroke-dasharray:420;stroke-dashoffset:420;animation:draw 1.2s .7s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.lead{font-size:20px;max-width:540px;color:var(--ink2)}
+.cta-row{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
+.chips{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:30px;font-size:15px;font-weight:500;color:var(--ink2)}
+.chips span{display:inline-flex;align-items:center;gap:8px}
+.chips svg{width:20px;height:20px;color:var(--green)}
+
+/* chaos -> order stage */
+.stage-wrap{position:relative}
+.switch{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:18px;font-weight:600;font-size:15px}
+.switch .lbl{color:var(--muted);transition:color .3s}
+.switch .lbl.on{color:var(--ink)}
+.toggle{position:relative;width:64px;height:36px;border-radius:99px;background:#d9d1c1;transition:background .35s}
+.toggle::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform .35s cubic-bezier(.5,1.6,.4,1)}
+.toggle[aria-checked="true"]{background:var(--green)}
+.toggle[aria-checked="true"]::after{transform:translateX(28px)}
+.stage{position:relative;height:500px;border-radius:26px;transition:background .6s,box-shadow .6s,border-color .6s;border:1.5px dashed #cfc5b0;background:rgba(255,253,248,.35)}
+.stage.order{background:var(--card);border:1.5px solid var(--line);box-shadow:var(--shadow-lg)}
+.chrome{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid var(--line);opacity:0;transform:translateY(-6px);transition:opacity .5s .35s,transform .5s .35s}
+.stage.order .chrome{opacity:1;transform:none}
+.chrome b{font-family:var(--serif);color:var(--ink);font-size:19px}
+.chrome small{display:block;font-size:12px;color:var(--muted);font-family:var(--sans)}
+.chrome .live{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--green);background:var(--green-soft);padding:5px 11px;border-radius:99px}
+.chrome .live i{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.mess-q{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--hand);font-size:84px;color:var(--red);opacity:.85;transition:opacity .4s,transform .6s;pointer-events:none}
+.stage.order .mess-q{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-40deg)}
+.note{position:absolute;left:var(--l);top:var(--t);width:var(--w,40%);height:var(--h,122px);transform:rotate(var(--rot));border-radius:6px;background:var(--bg);box-shadow:0 10px 22px rgba(20,33,61,.13);transition:left .9s cubic-bezier(.7,0,.2,1),top .9s cubic-bezier(.7,0,.2,1),width .9s cubic-bezier(.7,0,.2,1),height .9s cubic-bezier(.7,0,.2,1),transform .9s cubic-bezier(.7,0,.2,1),background .6s,border-radius .6s,box-shadow .6s;transition-delay:var(--d);overflow:hidden}
+.note::before{content:"";position:absolute;top:-6px;left:50%;width:70px;height:20px;transform:translateX(-50%) rotate(-3deg);background:rgba(255,255,255,.55);box-shadow:0 1px 2px rgba(0,0,0,.06);transition:opacity .3s}
+.stage.order .note{left:var(--cl);top:var(--ct);width:44.5%;height:24%;transform:rotate(0);background:var(--paper2);border-radius:16px;box-shadow:0 0 0 1px var(--line)}
+.stage.order .note::before{opacity:0}
+.note .m,.note .c{position:absolute;inset:0;padding:16px 18px;transition:opacity .45s}
+.note .c{opacity:0;display:flex;flex-direction:column;justify-content:center}
+.stage.order .note .m{opacity:0}
+.stage.order .note .c{opacity:1;transition-delay:calc(var(--d) + .55s)}
+.note .m h5{font-family:var(--hand);font-size:25px;color:#3a2f1c;line-height:1.05}
+.note .m p{font-family:var(--hand);font-size:21px;color:#5b4a2c;line-height:1.1;margin-top:6px}
+.note .m p s{color:var(--red)}
+.note .c small{font-size:12.5px;color:var(--muted);font-weight:500}
+.note .c strong{font-family:var(--serif);font-size:27px;color:var(--ink);line-height:1.15;font-weight:600}
+.note .c em{font-style:normal;font-size:12.5px;font-weight:600}
+.ok{color:var(--green)}.warn{color:var(--saffron-d)}.bad{color:var(--red)}
+.minibar{height:6px;border-radius:9px;background:#efe9dc;margin-top:6px;overflow:hidden}
+.minibar i{display:block;height:100%;width:0;background:var(--green);border-radius:9px;transition:width 1s 1.4s}
+.stage.order .minibar i{width:var(--v)}
+.stage-cap{text-align:center;font-family:var(--hand);font-size:24px;color:var(--ink2);margin-top:16px;min-height:34px}
+
+/* marquee */
+.marquee{border-block:1px solid var(--line);background:var(--paper2);overflow:hidden;padding:18px 0}
+.marquee-track{display:flex;gap:46px;width:max-content;animation:scroll 48s linear infinite}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.marquee span{display:inline-flex;align-items:center;gap:12px;font-weight:600;color:var(--ink);font-size:17px;white-space:nowrap}
+.marquee span::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--saffron);transform:rotate(45deg)}
+@keyframes scroll{to{transform:translateX(-50%)}}
+
+/* AI assistant */
+.ai{background:var(--ink);color:#cfd6e6;position:relative;overflow:hidden}
+.ai::before{content:"";position:absolute;width:700px;height:700px;right:-200px;top:-260px;background:radial-gradient(circle,rgba(224,122,31,.22),transparent 65%);pointer-events:none}
+.ai::after{content:"";position:absolute;width:600px;height:600px;left:-260px;bottom:-300px;background:radial-gradient(circle,rgba(47,91,234,.25),transparent 65%);pointer-events:none}
+.ai h2{color:#fff}
+.ai .eyebrow{color:#ffb26b}
+.ai-grid{position:relative;z-index:1;display:grid;grid-template-columns:.9fr 1.1fr;gap:64px;align-items:center}
+.prompts{display:grid;gap:12px;margin-top:30px}
+.prompt{display:flex;align-items:center;gap:14px;text-align:left;padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.1);color:#e7ebf5;font-size:16.5px;transition:background .25s,border-color .25s,transform .25s}
+.prompt:hover{background:rgba(255,255,255,.09);transform:translateX(4px)}
+.prompt.active{border-color:#ffb26b;background:rgba(224,122,31,.12)}
+.prompt .ic{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.prompt .ic svg{width:20px;height:20px}
+.prompt small{display:block;color:#93a0bd;font-size:13px}
+.promise{display:flex;gap:14px;align-items:flex-start;margin-top:28px;padding:18px;border-radius:16px;background:rgba(31,157,99,.12);border:1px solid rgba(31,157,99,.35);color:#cdeedd;font-size:15.5px}
+.promise svg{flex:none;width:24px;height:24px;color:#4fd394;margin-top:2px}
+.chat{background:#f9f7f2;border-radius:28px;box-shadow:0 40px 90px rgba(0,0,0,.45);overflow:hidden;color:var(--ink2)}
+.chat-h{display:flex;align-items:center;gap:12px;padding:16px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.chat-h .av{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--saffron),#f3a35b);display:grid;place-items:center;color:#fff}
+.chat-h .av svg{width:22px;height:22px}
+.chat-h b{color:var(--ink);font-size:16px;display:block}
+.chat-h small{font-size:12.5px;color:var(--green);font-weight:600}
+.chat-h .tag{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--muted);background:var(--paper);padding:4px 9px;border-radius:8px}
+.chat-body{height:430px;overflow-y:auto;padding:22px 20px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.bub{max-width:86%;padding:13px 16px;border-radius:18px;font-size:15.5px;line-height:1.5;animation:pop .35s cubic-bezier(.3,1.4,.5,1)}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.bub.me{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:6px}
+.bub.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:6px;color:var(--ink2)}
+.bub.bot b{color:var(--ink)}
+.bub .list{margin:10px 0 4px;display:grid;gap:6px}
+.bub .list div{display:flex;justify-content:space-between;gap:12px;padding:8px 11px;background:var(--paper);border-radius:10px;font-size:14.5px}
+.bub .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bub .acts button{min-height:40px;padding:0 14px;border-radius:11px;font-size:14px;font-weight:600;background:var(--blue-soft);color:var(--blue);transition:background .2s}
+.bub .acts button:first-child{background:var(--ink);color:#fff}
+.bub .acts button:disabled{opacity:.45;cursor:default}
+.bub.done{background:var(--green-soft);border-color:#bfe6d2;color:#145c3b}
+.typing{display:inline-flex;gap:5px;padding:16px 18px}
+.typing i{width:8px;height:8px;border-radius:50%;background:#b9b1a2;animation:bounce 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:none}30%{transform:translateY(-6px)}}
+.chat-in{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#fff;border-top:1px solid var(--line)}
+.chat-in .field{flex:1;min-height:48px;border-radius:14px;background:var(--paper);padding:12px 16px;font-size:15.5px;color:var(--ink)}
+.chat-in .field:empty::before{content:attr(data-ph);color:#a39c8e}
+.chat-in .mic{width:48px;height:48px;border-radius:14px;background:var(--saffron);color:#fff;display:grid;place-items:center}
+.chat-in .mic svg{width:22px;height:22px}
+
+/* day timeline */
+.day-grid{display:grid;grid-template-columns:380px 1fr;gap:70px;align-items:start}
+.sky{position:sticky;top:120px;border-radius:28px;padding:34px;min-height:460px;background:var(--sky,linear-gradient(160deg,#ffe0b8,#fff4e3));transition:background 1s;overflow:hidden;box-shadow:var(--shadow)}
+.sun{position:absolute;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#ffd27a,#ffb347 60%,transparent 62%);right:var(--sx,30px);top:var(--sy,40px);transition:right 1s,top 1s,background 1s;filter:blur(.3px)}
+.clock{position:relative;width:200px;height:200px;border-radius:50%;background:#fff;box-shadow:0 0 0 10px rgba(255,255,255,.45),0 20px 40px rgba(20,33,61,.15);margin:40px auto 30px}
+.clock .tick{position:absolute;left:50%;top:8px;width:3px;height:12px;margin-left:-1.5px;background:var(--ink);border-radius:2px;transform-origin:50% 92px}
+.clock .hand{position:absolute;left:50%;bottom:50%;border-radius:4px;transform-origin:50% 100%;transition:transform 1s cubic-bezier(.5,1.3,.5,1)}
+.clock .hh{width:7px;height:52px;margin-left:-3.5px;background:var(--ink)}
+.clock .mh{width:4px;height:76px;margin-left:-2px;background:var(--saffron)}
+.clock .pin{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--ink);border:3px solid #fff}
+.sky .time{position:relative;text-align:center;font-family:var(--serif);font-size:44px;color:var(--ink);font-weight:600}
+.sky .who{position:relative;text-align:center;font-weight:600;color:var(--ink2)}
+.steps{position:relative;padding-left:40px}
+.steps::before{content:"";position:absolute;left:11px;top:10px;bottom:10px;width:3px;background:var(--line);border-radius:3px}
+.steps .fill{position:absolute;left:11px;top:10px;width:3px;height:0;background:linear-gradient(var(--saffron),var(--blue));border-radius:3px;transition:height .3s}
+.step{position:relative;padding:22px 0 60px;opacity:.38;transition:opacity .5s}
+.step.on{opacity:1}
+.step::before{content:"";position:absolute;left:-36px;top:30px;width:17px;height:17px;border-radius:50%;background:var(--paper);border:3px solid var(--line);transition:border-color .4s,background .4s}
+.step.on::before{border-color:var(--saffron);background:var(--saffron)}
+.step .t{font-weight:700;color:var(--saffron-d);font-size:15px}
+.step h3{font-size:30px;margin:6px 0 10px}
+.step p{max-width:540px;font-size:18px}
+.step .pill-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;padding:6px 12px;border-radius:99px;background:var(--paper2);border:1px solid var(--line);color:var(--ink)}
+
+/* roles */
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:34px}
+.tab{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 20px;border-radius:16px;background:var(--paper2);border:1.5px solid var(--line);font-weight:600;color:var(--ink);transition:all .25s}
+.tab svg{width:22px;height:22px}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 10px 24px rgba(20,33,61,.22)}
+.tab:hover:not([aria-selected="true"]){border-color:var(--ink)}
+.panel{display:none;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center;animation:fadeup .5s}
+.panel.show{display:grid}
+@keyframes fadeup{from{opacity:0;transform:translateY(14px)}}
+.panel h3{font-size:34px;margin-bottom:14px}
+.panel > div > p{font-size:18px;margin-bottom:22px}
+.ticks{list-style:none;display:grid;gap:14px}
+.ticks li{display:flex;gap:12px;font-size:17px}
+.ticks li svg{flex:none;width:24px;height:24px;color:var(--green);margin-top:1px}
+.ticks b{color:var(--ink)}
+.mock{background:var(--card);border-radius:24px;box-shadow:var(--shadow-lg);border:1px solid var(--line);padding:22px;font-size:14.5px}
+.mock-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.mock-h b{font-family:var(--serif);font-size:20px;color:var(--ink)}
+.mock-h span{font-size:12px;color:var(--muted);background:var(--paper);padding:4px 10px;border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.kpis div{border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpis small{display:block;color:var(--muted);font-size:12px}
+.kpis b{font-family:var(--serif);font-size:24px;color:var(--ink)}
+.rowl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;background:var(--paper);margin-top:8px}
+.rowl b{color:var(--ink);font-weight:600}
+.tagx{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
+.tagx.g{background:var(--green-soft);color:var(--green)}.tagx.a{background:var(--saffron-soft);color:var(--saffron-d)}.tagx.r{background:var(--red-soft);color:var(--red)}.tagx.b{background:var(--blue-soft);color:var(--blue)}
+.att{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:10px}
+.att i{aspect-ratio:1;border-radius:9px;background:var(--green-soft);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:var(--green);cursor:pointer;transition:transform .15s}
+.att i:hover{transform:scale(1.1)}
+.att i.ab{background:var(--red-soft);color:var(--red)}
+.phone{max-width:300px;margin:0 auto;border-radius:40px;background:var(--ink);padding:12px;box-shadow:var(--shadow-lg)}
+.phone .scr{background:var(--paper);border-radius:30px;padding:22px 16px;min-height:470px}
+.phone .notch{width:90px;height:22px;border-radius:0 0 14px 14px;background:var(--ink);margin:-22px auto 14px}
+.kid{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:14px;border:1px solid var(--line)}
+.kid .ava{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#ffcf9e,var(--saffron));display:grid;place-items:center;font-weight:700;color:#fff}
+.post{background:#fff;border-radius:16px;border:1px solid var(--line);padding:13px;margin-top:10px;font-size:13.5px}
+.post b{color:var(--ink);display:block;font-size:14px}
+.post .ph{height:70px;border-radius:10px;margin-top:8px;background:linear-gradient(135deg,#bfe0ff,#ffe2bf)}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(220px,auto);gap:18px}
+.tile{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px;overflow:hidden;transition:transform .3s,box-shadow .3s}
+.tile:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.tile h3{font-size:23px;margin:14px 0 8px}
+.tile p{font-size:15.5px}
+.tile .ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--bg,var(--saffron-soft));color:var(--fg,var(--saffron-d))}
+.tile .ico svg{width:24px;height:24px}
+.t-big{grid-column:span 2;grid-row:span 2;background:linear-gradient(160deg,#fff,#fdf3e6)}
+.t-wide{grid-column:span 2}
+.paper-demo{position:relative;height:250px;margin-top:22px}
+.book{position:absolute;left:0;top:20px;width:44%;height:200px;border-radius:12px;background:#fffaf0;border:1px solid var(--line);padding:16px;transform:rotate(-4deg);box-shadow:var(--shadow);overflow:hidden}
+.book i{display:block;height:7px;border-radius:4px;background:#e6dccb;margin-bottom:9px}
+.book .scan{position:absolute;left:0;right:0;height:3px;background:var(--saffron);box-shadow:0 0 18px 4px rgba(224,122,31,.5);top:0;animation:scan 3.2s ease-in-out infinite}
+@keyframes scan{0%,100%{top:6%}50%{top:92%}}
+.arrow{position:absolute;left:46%;top:105px;width:9%;color:var(--saffron)}
+.qp{position:absolute;right:0;top:0;width:46%;height:240px;border-radius:12px;background:#fff;border:1px solid var(--line);padding:16px;box-shadow:var(--shadow-lg)}
+.qp h6{font-family:var(--serif);font-size:14px;color:var(--ink);text-align:center;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:10px}
+.qp .q{display:flex;gap:7px;align-items:center;margin-bottom:9px;opacity:0;animation:qin 6.4s infinite}
+.qp .q b{font-size:11px;color:var(--ink)}
+.qp .q i{flex:1;height:6px;border-radius:4px;background:#e9e4da}
+.qp .q em{font-style:normal;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px}
+.qp .q:nth-child(3){animation-delay:.3s}.qp .q:nth-child(4){animation-delay:.6s}.qp .q:nth-child(5){animation-delay:.9s}.qp .q:nth-child(6){animation-delay:1.2s}.qp .q:nth-child(7){animation-delay:1.5s}
+@keyframes qin{0%,15%{opacity:0;transform:translateX(10px)}25%,85%{opacity:1;transform:none}100%{opacity:0}}
+.mini-tt{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px}
+.mini-tt i{height:26px;border-radius:7px;background:var(--blue-soft)}
+.mini-tt i.sub{background:var(--saffron);animation:blink 2.4s infinite}
+@keyframes blink{50%{background:var(--saffron-soft)}}
+
+/* screens gallery */
+.gallery{display:grid;grid-template-columns:260px 1fr;gap:34px;align-items:start}
+.gal-list{display:grid;gap:8px}
+.gal-list button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:15px 18px;border-radius:16px;border:1.5px solid transparent;transition:all .25s}
+.gal-list button b{color:var(--ink);font-size:16.5px}
+.gal-list button span{font-size:14px;color:var(--muted)}
+.gal-list button[aria-selected="true"]{background:var(--card);border-color:var(--line);box-shadow:var(--shadow)}
+.browser{background:var(--card);border-radius:20px;border:1px solid var(--line);box-shadow:var(--shadow-lg);overflow:hidden}
+.browser-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+.browser-bar i{width:11px;height:11px;border-radius:50%;background:#e2d9c8}
+.browser-bar .url{margin-left:12px;flex:1;max-width:340px;background:#fff;border-radius:8px;padding:5px 12px;font-size:12.5px;color:var(--muted)}
+.browser img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;transition:opacity .3s}
+.real-badge{display:inline-flex;align-items:center;gap:8px;margin-top:16px;font-size:14px;color:var(--muted)}
+.real-badge svg{width:18px;height:18px;color:var(--green)}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:1fr 1fr;border-radius:28px;overflow:hidden;box-shadow:var(--shadow-lg);border:1px solid var(--line)}
+.calc-l{background:var(--card);padding:44px}
+.calc-r{background:var(--ink);color:#cfd6e6;padding:44px;display:flex;flex-direction:column;justify-content:center}
+.rng{margin-bottom:30px}
+.rng label{display:flex;justify-content:space-between;font-weight:600;color:var(--ink);margin-bottom:12px;font-size:17px}
+.rng output{font-family:var(--serif);font-size:24px;color:var(--saffron-d)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:9px;background:linear-gradient(90deg,var(--saffron) var(--p,30%),#ece5d6 var(--p,30%));outline-offset:6px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--saffron);box-shadow:0 3px 8px rgba(0,0,0,.18);cursor:grab}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:4px solid var(--saffron);cursor:grab}
+.big-num{font-family:var(--serif);font-size:clamp(64px,8vw,104px);color:#fff;line-height:1;font-weight:600}
+.big-num small{font-size:.32em;color:#ffb26b;margin-left:8px}
+.calc-r .eq{font-size:19px;margin:14px 0 26px;color:#e7ebf5}
+.calc-r .eq b{color:#ffb26b}
+.split{display:grid;gap:10px}
+.split div{display:flex;justify-content:space-between;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.06);font-size:15px}
+.split b{color:#fff}
+.assume{margin-top:22px;font-size:13.5px;color:#93a0bd;line-height:1.55}
+
+/* trust */
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px;transition:transform .3s,box-shadow .3s}
+.tcard:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.tcard .ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--green-soft);color:var(--green);margin-bottom:18px}
+.tcard .ico svg{width:26px;height:26px}
+.tcard h3{font-size:22px;margin-bottom:8px}
+.tcard p{font-size:16px}
+
+/* story */
+.story{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.notebook{position:relative;background:#fffdf6;border-radius:8px 22px 22px 8px;padding:44px 40px 40px 70px;box-shadow:var(--shadow-lg);background-image:repeating-linear-gradient(transparent 0 37px,#dfe7f4 37px 38px);line-height:38px;transform:rotate(-1.2deg)}
+.notebook::before{content:"";position:absolute;left:46px;top:0;bottom:0;width:2px;background:#f2b6b6}
+.notebook p{font-family:var(--hand);font-size:27px;color:#2b3a5c;line-height:38px}
+.notebook p s{color:var(--red)}
+.notebook .stamp{position:absolute;right:26px;bottom:24px;transform:rotate(-12deg);border:3px solid var(--green);color:var(--green);font-family:var(--sans);font-weight:800;font-size:14px;letter-spacing:.08em;padding:6px 12px;border-radius:8px;line-height:1.2;text-align:center}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:30px}
+.facts div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.facts b{display:block;font-family:var(--serif);font-size:36px;color:var(--ink);line-height:1.1}
+.facts span{font-size:15px}
+
+/* setup */
+.setup{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;counter-reset:s}
+.scard{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:34px 28px 28px}
+.scard::before{counter-increment:s;content:counter(s);position:absolute;top:-22px;left:28px;width:48px;height:48px;border-radius:15px;background:var(--saffron);color:#fff;display:grid;place-items:center;font-family:var(--serif);font-size:24px;font-weight:700;box-shadow:0 8px 18px rgba(224,122,31,.35)}
+.scard h3{font-size:23px;margin:14px 0 8px}
+
+/* faq */
+.faq{max-width:820px;margin:0 auto;display:grid;gap:12px}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:0 24px;transition:box-shadow .3s}
+.faq details[open]{box-shadow:var(--shadow)}
+.faq summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:70px;cursor:pointer;font-weight:600;color:var(--ink);font-size:18px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .pm{flex:none;width:34px;height:34px;border-radius:10px;background:var(--paper);display:grid;place-items:center;transition:transform .3s}
+.faq details[open] .pm{transform:rotate(45deg);background:var(--saffron-soft);color:var(--saffron-d)}
+.faq details p{padding-bottom:22px;font-size:16.5px}
+
+/* final cta */
+.final{position:relative;background:var(--ink);border-radius:36px;padding:70px;display:grid;grid-template-columns:1fr 1fr;gap:56px;overflow:hidden;color:#cfd6e6}
+.final::before{content:"";position:absolute;width:520px;height:520px;right:-140px;top:-200px;border-radius:50%;background:radial-gradient(circle,rgba(224,122,31,.35),transparent 65%)}
+.final h2{color:#fff;font-size:clamp(34px,4vw,50px);margin:14px 0 18px}
+.final .eyebrow{color:#ffb26b}
+.final ul{list-style:none;display:grid;gap:12px;margin-top:26px}
+.final li{display:flex;gap:12px;align-items:center}
+.final li svg{width:22px;height:22px;color:#4fd394;flex:none}
+.form{position:relative;background:#fff;border-radius:24px;padding:30px;display:grid;gap:14px;color:var(--ink2)}
+.form h3{font-size:24px}
+.form label{display:grid;gap:6px;font-weight:600;font-size:14.5px;color:var(--ink)}
+.form input,.form select{min-height:52px;border-radius:13px;border:1.5px solid var(--line);padding:0 15px;font:inherit;font-size:16px;color:var(--ink);background:var(--paper2);transition:border-color .2s}
+.form input:focus,.form select:focus{outline:none;border-color:var(--saffron)}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .note-s{font-size:13px;color:var(--muted);text-align:center}
+.form .call{text-align:center;font-weight:600;color:var(--ink)}
+.form .call a{color:var(--saffron-d)}
+
+footer{padding:60px 0 40px;font-size:15px}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:30px;border-top:1px solid var(--line);padding-top:36px}
+.foot nav{display:flex;flex-wrap:wrap;gap:24px}
+.foot nav a:hover{color:var(--saffron-d)}
+
+/* floating + modal */
+.wa{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;align-items:center;gap:10px;min-height:58px;padding:0 22px 0 16px;border-radius:99px;background:#1fae5b;color:#fff;font-weight:600;box-shadow:0 14px 34px rgba(31,174,91,.4);transform:translateY(120px);transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+.wa.show{transform:none}
+.wa svg{width:28px;height:28px}
+.modal{position:fixed;inset:0;z-index:200;background:rgba(10,16,32,.78);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:24px}
+.modal.open{display:flex;animation:fadeup .3s}
+.modal-box{position:relative;width:min(1000px,100%);border-radius:20px;overflow:hidden;background:#000;box-shadow:var(--shadow-lg)}
+.modal-box video{width:100%;display:block;aspect-ratio:16/9;background:#000}
+.modal .x{position:absolute;top:12px;right:12px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.92);color:var(--ink);display:grid;place-items:center;z-index:2}
+.toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,140px);z-index:210;background:var(--ink);color:#fff;padding:14px 22px;border-radius:14px;font-weight:500;box-shadow:var(--shadow-lg);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.toast.show{transform:translate(-50%,0)}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+
+/* responsive */
+@media (max-width:1020px){
+  .links{display:none}
+  .hero-grid,.ai-grid,.day-grid,.panel.show,.gallery,.calc,.story,.final{grid-template-columns:1fr}
+  .bento{grid-template-columns:1fr 1fr}
+  .trust,.setup{grid-template-columns:1fr 1fr}
+  .sky{position:relative;top:0;min-height:0;display:flex;align-items:center;gap:24px;padding:22px}
+  .sky .clock{width:120px;height:120px;margin:0;flex:none}
+  .clock .tick{transform-origin:50% 52px;top:5px;height:8px}
+  .clock .hh{height:30px}.clock .mh{height:44px}
+  .day-grid{gap:30px}
+  .sky-wrap{position:sticky;top:76px;z-index:5}
+  .gal-list{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;padding-bottom:6px}
+  .final{padding:44px 30px}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  .sec{padding:80px 0}
+  .nav-r .btn{display:none}
+  .stage{height:560px}
+  .note{--w:48%!important}
+  .stage.order .note{width:45.5%;height:25%}
+  .note .c strong{font-size:21px}
+  .note .m h5{font-size:21px}.note .m p{font-size:18px}
+  .bento,.trust,.setup,.facts{grid-template-columns:1fr}
+  .t-big,.t-wide{grid-column:auto}
+  .calc-l,.calc-r{padding:30px 24px}
+  .form .two{grid-template-columns:1fr}
+  .wa span{display:none}.wa{padding:0 15px}
+  .kpis{grid-template-columns:1fr 1fr}
+  .sky .time{font-size:30px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<div class="announce" data-hi="<b>नया:</b> अब AI सहायक से हिंदी में बात करें — बोलकर या लिखकर। <a href='#assistant'>देखिए कैसे</a>">
+  <b>New:</b> Talk to your school in Hindi — the AI assistant understands Hinglish, typed or spoken. <a href="#assistant">See it work</a>
+</div>
+
+<header class="top" id="top">
+  <div class="wrap nav">
+    <a href="#" class="logo" aria-label="SchoolOS AI home">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#14213d"/><path d="M10 13.5c3.6-1.6 7-1.2 10 1.2v14c-3-2.4-6.4-2.8-10-1.2v-14z" fill="#fff"/><path d="M30 13.5c-3.6-1.6-7-1.2-10 1.2v14c3-2.4 6.4-2.8 10-1.2v-14z" fill="#f3a35b"/><circle cx="30.5" cy="9.5" r="3" fill="#e07a1f"/></svg>
+      SchoolOS <small>AI</small>
+    </a>
+    <nav class="links" aria-label="Main">
+      <a href="#product" data-hi="प्रोडक्ट">Product</a>
+      <a href="#assistant" data-hi="AI सहायक">AI Assistant</a>
+      <a href="#roles" data-hi="हर पद के लिए">For every role</a>
+      <a href="#trust" data-hi="भरोसा">Trust</a>
+      <a href="#faq" data-hi="सवाल-जवाब">FAQ</a>
+    </nav>
+    <div class="nav-r">
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="hi" aria-pressed="false">हिं</button>
+      </div>
+      <a href="#demo" class="btn btn-p btn-sm" data-hi="मुफ़्त डेमो">Book a free demo</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow rv" data-hi="भारतीय स्कूलों के लिए · लखनऊ में बना">School ERP for Indian schools · built in Lucknow</span>
+      <h1 class="rv" data-hi="पूरा स्कूल, <span class='u'>एक शांत स्क्रीन<svg viewBox='0 0 300 20' preserveAspectRatio='none' aria-hidden='true'><path d='M3 14C60 4 140 3 297 10' fill='none' stroke='#e07a1f' stroke-width='5' stroke-linecap='round'/></svg></span> से।">
+        Run your whole school from <span class="u">one calm screen.<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14C60 4 140 3 297 10" fill="none" stroke="#e07a1f" stroke-width="5" stroke-linecap="round"/></svg></span>
+      </h1>
+      <p class="lead rv" data-hi="हाज़िरी, फ़ीस, परीक्षा, दाख़िले, स्टाफ़ और अभिभावक — सब एक जगह। प्रिंसिपल, शिक्षक, ऑफ़िस और माता-पिता, सबके लिए अपनी आसान स्क्रीन। और एक AI सहायक जो आपकी भाषा में बात करता है।">
+        Attendance, fees, exams, admissions, staff and parents — in one place. A simple screen for the principal, the teachers, the office and every parent. And an AI assistant that speaks your language.
+      </p>
+      <div class="cta-row rv">
+        <a href="#demo" class="btn btn-s" data-hi="अपने स्कूल के लिए डेमो बुक करें">Book a demo for your school
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <button type="button" class="btn btn-o" id="playBtn">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+          <span data-hi="2 मिनट का वीडियो देखें">Watch the 2-minute tour</span>
+        </button>
+      </div>
+      <div class="chips rv">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><b data-hi="हिंदी और अंग्रेज़ी">Hindi &amp; English</b></span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><b data-hi="किसी भी फ़ोन पर">Works on any phone</b></span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><b data-hi="पुराना Excel सीधे इम्पोर्ट">Imports your old Excel</b></span>
+      </div>
+    </div>
+
+    <div class="stage-wrap rv">
+      <div class="switch">
+        <span class="lbl on" id="lblA" data-hi="SchoolOS के बिना">Without SchoolOS</span>
+        <button type="button" class="toggle" id="toggle" role="switch" aria-checked="false" aria-label="Show the school with SchoolOS"></button>
+        <span class="lbl" id="lblB" data-hi="SchoolOS के साथ">With SchoolOS</span>
+      </div>
+      <div class="stage" id="stage">
+        <div class="chrome">
+          <div><b data-hi="सुप्रभात, प्रिंसिपल साहब">Good morning, Principal</b><small data-hi="डेमो स्कूल · नमूना आँकड़े">Demo school · sample numbers</small></div>
+          <span class="live"><i></i><span data-hi="लाइव">Live</span></span>
+        </div>
+        <div class="mess-q" aria-hidden="true">?</div>
+
+        <div class="note" style="--l:3%;--t:6%;--rot:-6deg;--bg:#fff3a8;--cl:3.5%;--ct:17%;--d:0s">
+          <div class="m"><h5>Attendance register</h5><p>Page 47 or 48? <s>7-B</s> not sent yet...</p></div>
+          <div class="c"><small>Attendance today</small><strong>94.2%</strong><em class="ok">All 32 sections marked by 9:10</em><div class="minibar"><i style="--v:94%"></i></div></div>
+        </div>
+        <div class="note" style="--l:52%;--t:3%;--rot:5deg;--bg:#cdeafe;--cl:52%;--ct:17%;--d:.08s">
+          <div class="m"><h5>marks_FINAL(2).xlsx</h5><p>which one is the final final?</p></div>
+          <div class="c"><small>Unit Test 2 results</small><strong>Ready to print</strong><em class="ok">6 classes · report cards generated</em></div>
+        </div>
+        <div class="note" style="--l:8%;--t:35%;--rot:4deg;--bg:#ffd6c9;--cl:3.5%;--ct:44%;--d:.16s">
+          <div class="m"><h5>Enquiry notebook</h5><p>Call back Mr. Gupta — when??</p></div>
+          <div class="c"><small>Admission enquiries</small><strong>6 new</strong><em class="warn">5 follow-ups due today, reminders set</em></div>
+        </div>
+        <div class="note" style="--l:55%;--t:33%;--rot:-4deg;--bg:#d4f5d2;--cl:52%;--ct:44%;--d:.24s">
+          <div class="m"><h5>Parents' WhatsApp</h5><p>312 unread. Did everyone see the notice?</p></div>
+          <div class="c"><small>Holiday notice</small><strong>1,240 read</strong><em class="ok">Sent to every parent, in one tap</em></div>
+        </div>
+        <div class="note" style="--l:2%;--t:66%;--rot:-3deg;--bg:#e8dcff;--cl:3.5%;--ct:71%;--d:.32s">
+          <div class="m"><h5>Fee diary</h5><p>Who paid? Check receipt book no. 3</p></div>
+          <div class="c"><small>Fees this month</small><strong>₹4.8 L collected</strong><em class="bad">41 students due · reminder ready</em></div>
+        </div>
+        <div class="note" style="--l:51%;--t:65%;--rot:6deg;--bg:#ffe9c2;--cl:52%;--ct:71%;--d:.4s">
+          <div class="m"><h5>Lesson plan</h5><p>Ch. 4 done? Ask Anjali ma'am</p></div>
+          <div class="c"><small>Syllabus progress</small><strong>1 class behind</strong><em class="warn">6-A Maths — flagged early</em></div>
+        </div>
+      </div>
+      <p class="stage-cap hand" id="cap" aria-live="polite">Six notebooks. No single answer.</p>
+    </div>
+  </div>
+</section>
+
+<div class="marquee" aria-label="Modules included">
+  <div class="marquee-track" id="marquee">
+    <span>Student attendance</span><span>QR staff attendance</span><span>Fees &amp; receipts</span><span>Report cards</span><span>Question papers</span><span>Academic plan</span><span>Timetable</span><span>Substitute teachers</span><span>Visitor passes</span><span>Admission enquiries</span><span>Follow-ups</span><span>Hiring &amp; interviews</span><span>Salary &amp; payroll</span><span>Expenses</span><span>Staff chat</span><span>Parent app</span><span>Homework &amp; school news</span><span>ID cards</span><span>Transport</span>
+  </div>
+</div>
+
+<!-- AI ASSISTANT -->
+<section class="sec ai" id="assistant">
+  <div class="wrap ai-grid">
+    <div>
+      <span class="eyebrow rv" data-hi="AI सहायक">AI assistant</span>
+      <h2 class="rv" style="font-size:clamp(34px,4.4vw,56px);margin:14px 0 18px" data-hi="बस पूछिए। हिंदी में, अंग्रेज़ी में, या दोनों में।">Just ask. In Hindi, English, or both.</h2>
+      <p class="rv" style="font-size:19px" data-hi="मेन्यू ढूँढने की ज़रूरत नहीं। जैसे आप अपने ऑफ़िस में किसी से पूछते हैं, वैसे ही पूछिए — जवाब आपके स्कूल के असली डेटा से आता है।">No menus to hunt through. Ask the way you'd ask someone in your office — the answer comes from your school's own records. Tap a question to try it:</p>
+      <div class="prompts rv" id="prompts">
+        <button class="prompt" data-s="0"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 11l-4 4M18 11l4 4"/></svg></span><span>"Aaj kaun kaun absent hai?"<small>Attendance · Hinglish</small></span></button>
+        <button class="prompt" data-s="1"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12M6 8h12M14 21L6 13h3a5 5 0 0 0 0-10"/></svg></span><span>"Who hasn't paid fees for November?"<small>Fees · English</small></span></button>
+        <button class="prompt" data-s="2"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg></span><span>"Sharma ma'am chhutti par hain, unke periods kaun lega?"<small>Substitutes · Hinglish</small></span></button>
+        <button class="prompt" data-s="3"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span>"Sabhi teachers ko kal 2 baje meeting ka message bhejo"<small>Staff message · Hinglish</small></span></button>
+      </div>
+      <div class="promise rv">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span data-hi="<b>यह कुछ भी करने से पहले पूछता है।</b> मैसेज भेजना हो या टीचर लगाना — आप 'हाँ' कहेंगे, तभी होगा। और हर व्यक्ति सिर्फ़ वही देखता है जिसकी उसे अनुमति है।"><b style="color:#fff">It always asks before it acts.</b> Sending a message or assigning a teacher happens only after you say yes. And each person sees only what their role allows.</span>
+      </div>
+    </div>
+    <div class="rv">
+      <div class="chat" aria-label="AI assistant demo">
+        <div class="chat-h">
+          <span class="av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
+          <div><b>School Assistant</b><small>Online</small></div>
+          <span class="tag">Demo · sample data</span>
+        </div>
+        <div class="chat-body" id="chatBody">
+          <div class="bub bot">Namaste! Main aapke school ka sahayak hoon. Kuch bhi poochhiye — attendance, fees, timetable, admissions...</div>
+        </div>
+        <div class="chat-in">
+          <div class="field" id="chatField" data-ph="Type or speak your question..."></div>
+          <button class="mic" type="button" aria-label="Speak (demo)" id="micBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- A DAY -->
+<section class="sec" id="product">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow" data-hi="एक दिन, शुरू से अंत तक">One day, start to finish</span>
+      <h2 data-hi="SchoolOS के साथ स्कूल का एक दिन">A school day, with SchoolOS running quietly underneath.</h2>
+      <p data-hi="नीचे स्क्रॉल कीजिए — घड़ी के साथ देखिए कि दिनभर का कौन-सा काम अपने आप संभल जाता है।">Scroll down and watch the clock. Each hour, something that used to need a register, a phone call or a late evening simply gets done.</p>
+    </div>
+    <div class="day-grid">
+      <div class="sky-wrap">
+        <div class="sky" id="sky">
+          <div class="sun" id="sun"></div>
+          <div class="clock" id="clock" aria-hidden="true">
+            <div class="hand hh" id="hh"></div><div class="hand mh" id="mh"></div><div class="pin"></div>
+          </div>
+          <div>
+            <div class="time" id="timeTxt">7:40 AM</div>
+            <div class="who" id="whoTxt">At the school gate</div>
+          </div>
+        </div>
+      </div>
+      <div class="steps" id="steps">
+        <div class="fill" id="fill"></div>
+        <div class="step" data-h="7" data-m="40" data-who="At the school gate" data-sky="linear-gradient(160deg,#ffd9b0,#fff1de)" data-sx="68%" data-sy="62%">
+          <div class="t">7:40 AM</div>
+          <h3>Staff scan a QR code. Attendance is done.</h3>
+          <p>Teachers, peons, drivers and front desk staff scan a QR at the gate. The principal sees who's in — teaching and non-teaching — before the bell.</p>
+          <div class="pill-row"><span class="pill">QR staff attendance</span><span class="pill">All staff, not just teachers</span></div>
+        </div>
+        <div class="step" data-h="8" data-m="15" data-who="Principal's office" data-sky="linear-gradient(160deg,#ffe6b8,#fff7e6)" data-sx="48%" data-sy="40%">
+          <div class="t">8:15 AM</div>
+          <h3>A teacher is on leave. Substitutes are already suggested.</h3>
+          <p>SchoolOS checks the timetable and shows which teachers are free in each of her periods. One tap to assign — no paper chart, no running around.</p>
+          <div class="pill-row"><span class="pill">Leave approvals</span><span class="pill">Substitute suggestions</span><span class="pill">Timetable</span></div>
+        </div>
+        <div class="step" data-h="9" data-m="0" data-who="Every classroom" data-sky="linear-gradient(160deg,#cfe8ff,#f2f8ff)" data-sx="30%" data-sy="18%">
+          <div class="t">9:00 AM</div>
+          <h3>Class attendance, marked on the teacher's phone.</h3>
+          <p>Tap the absent children, press save. Anyone who hasn't marked yet gets a reminder. Past days are locked, so records can't be quietly changed later.</p>
+          <div class="pill-row"><span class="pill">One-tap attendance</span><span class="pill">9 AM reminder</span><span class="pill">Edit lock on past dates</span></div>
+        </div>
+        <div class="step" data-h="10" data-m="30" data-who="Reception desk" data-sky="linear-gradient(160deg,#bfe1ff,#eef7ff)" data-sx="18%" data-sy="10%">
+          <div class="t">10:30 AM</div>
+          <h3>A parent walks in. The front desk is ready.</h3>
+          <p>Visitor pass with photo, a new admission enquiry logged, a follow-up date set. Tomorrow, reception is reminded to call back — nobody falls through the cracks.</p>
+          <div class="pill-row"><span class="pill">Visitor passes</span><span class="pill">Enquiries &amp; follow-ups</span><span class="pill">Admission forms</span></div>
+        </div>
+        <div class="step" data-h="12" data-m="0" data-who="Staff room" data-sky="linear-gradient(160deg,#b7dcff,#eaf5ff)" data-sx="10%" data-sy="6%">
+          <div class="t">12:00 PM</div>
+          <h3>A photo of the textbook becomes a question paper.</h3>
+          <p>A teacher photographs a chapter. SchoolOS writes questions in the right language level, splits them by difficulty and marks, and lays out a paper ready to print.</p>
+          <div class="pill-row"><span class="pill">Question bank</span><span class="pill">Answer key</span><span class="pill">Picture-based questions</span></div>
+        </div>
+        <div class="step" data-h="14" data-m="30" data-who="Accounts office" data-sky="linear-gradient(160deg,#ffe2a8,#fff4dc)" data-sx="22%" data-sy="22%">
+          <div class="t">2:30 PM</div>
+          <h3>Fees, receipts and the defaulters list — without a diary.</h3>
+          <p>The accountant records payments, prints receipts and sees exactly who is due. Salaries, leave-without-pay and expenses live in the same place.</p>
+          <div class="pill-row"><span class="pill">Fee receipts</span><span class="pill">Defaulters list</span><span class="pill">Salary &amp; expenses</span></div>
+        </div>
+        <div class="step" data-h="16" data-m="0" data-who="Principal's office" data-sky="linear-gradient(160deg,#ffc89a,#ffeedd)" data-sx="40%" data-sy="46%">
+          <div class="t">4:00 PM</div>
+          <h3>The principal sees which class is falling behind — early.</h3>
+          <p>Every teacher's academic plan shows real progress. If 6-A Maths slips behind schedule, you see it in week three, not in the exam results.</p>
+          <div class="pill-row"><span class="pill">Academic plan</span><span class="pill">Risk alerts</span><span class="pill">Approvals in one list</span></div>
+        </div>
+        <div class="step" data-h="18" data-m="30" data-who="At home, on a parent's phone" data-sky="linear-gradient(160deg,#4b5d8f,#f6b38a)" data-sx="72%" data-sy="70%">
+          <div class="t">6:30 PM</div>
+          <h3>At home, parents see their child's day.</h3>
+          <p>Attendance, homework, school news, photos from Sports Day, marks and fee dues — on their own phone, in their own language. Fewer calls to the office.</p>
+          <div class="pill-row"><span class="pill">Parent app</span><span class="pill">Homework &amp; news</span><span class="pill">Report cards</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ROLES -->
+<section class="sec" id="roles" style="background:var(--paper2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow" data-hi="हर पद के लिए">For every role</span>
+      <h2 data-hi="अपनी कुर्सी चुनिए।">Pick your chair.</h2>
+      <p data-hi="हर व्यक्ति को अपनी अलग स्क्रीन मिलती है — सिर्फ़ उसके काम की चीज़ें, बड़े अक्षर, बड़े बटन।">Everyone gets their own screen with only what they need — large text, large buttons, nothing to get lost in.</p>
+    </div>
+    <div class="tabs rv" role="tablist" aria-label="Roles">
+      <button class="tab" role="tab" aria-selected="true" aria-controls="p-principal" id="t-principal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg>Principal</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="p-teacher" id="t-teacher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 2 3 3 6 3s6-1 6-3V9"/></svg>Teacher</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="p-office" id="t-office"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4M7 12h4M7 16h8"/></svg>Front office</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="p-accounts" id="t-accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Accountant</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="p-parent" id="t-parent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Parent</button>
+    </div>
+
+    <div class="panel show" id="p-principal" role="tabpanel" aria-labelledby="t-principal">
+      <div>
+        <h3>The whole school, before your first cup of tea.</h3>
+        <p>One morning view answers the questions you used to ask five different people.</p>
+        <ul class="ticks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Today at a glance</b> — student and staff attendance, leave, enquiries, uncovered periods.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>"Waiting for you"</b> — leave, fee discounts, test papers and record edits to approve, in one list.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Early warnings</b> — classes behind syllabus, low attendance, overdue follow-ups.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Ask the assistant</b> — in Hindi or English, by voice or typing.</span></li>
+        </ul>
+      </div>
+      <div class="mock">
+        <div class="mock-h"><b>Good morning</b><span>Sample data</span></div>
+        <div class="kpis"><div><small>Students present</small><b>94%</b></div><div><small>Staff present</small><b>58/61</b></div><div><small>New enquiries</small><b>6</b></div></div>
+        <div class="rowl"><span><b>Leave requests</b> · 2 teachers</span><span class="tagx a">Approve</span></div>
+        <div class="rowl"><span><b>6-A Maths</b> behind schedule</span><span class="tagx r">Alert</span></div>
+        <div class="rowl"><span><b>Periods 2 &amp; 5</b> need a substitute</span><span class="tagx b">Suggested</span></div>
+        <div class="rowl"><span><b>Unit test paper</b> · Class 8 Science</span><span class="tagx g">Sign off</span></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-teacher" role="tabpanel" aria-labelledby="t-teacher">
+      <div>
+        <h3>Less paperwork. More teaching.</h3>
+        <p>Teachers were hired to teach. SchoolOS handles the registers, the plans and the papers.</p>
+        <ul class="ticks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Attendance in seconds</b> — tap who's absent, save. Try it on the right.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Daily, weekly, monthly plan</b> — what to teach today, already laid out.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Question papers &amp; worksheets</b> from a photo of the chapter.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Marks, report cards, leave and staff chat</b> — all on the phone.</span></li>
+        </ul>
+      </div>
+      <div class="mock">
+        <div class="mock-h"><b>Class 6-B · Attendance</b><span id="attCount">32 of 32 present</span></div>
+        <p style="font-size:13.5px;color:var(--muted)">Tap a roll number to mark absent</p>
+        <div class="att" id="att"></div>
+        <button class="btn btn-p btn-sm" style="width:100%;margin-top:16px" id="attSave" type="button">Save attendance</button>
+      </div>
+    </div>
+
+    <div class="panel" id="p-office" role="tabpanel" aria-labelledby="t-office">
+      <div>
+        <h3>A front desk that never forgets a call-back.</h3>
+        <p>Nine front-office tools, built around how a real reception desk works.</p>
+        <ul class="ticks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Visitor log &amp; passes</b> with photo and ID.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Enquiry → follow-up → admission form</b>, tracked to the end.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Daily tasks</b> — including automatic ones, like a visitor waiting too long.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>CVs, interviews and hiring</b>, with the principal's approval.</span></li>
+        </ul>
+      </div>
+      <div class="mock">
+        <div class="mock-h"><b>Today's follow-ups</b><span>Sample data</span></div>
+        <div class="rowl"><span><b>Mr. Gupta</b> · Class 3 admission</span><span class="tagx r">Overdue</span></div>
+        <div class="rowl"><span><b>Mrs. Khan</b> · Fee structure query</span><span class="tagx a">11:30 AM</span></div>
+        <div class="rowl"><span><b>Mr. Verma</b> · School visit booked</span><span class="tagx b">4:00 PM</span></div>
+        <div class="rowl"><span><b>Visitor waiting 25 min</b> · Meeting principal</span><span class="tagx r">Task</span></div>
+        <div class="rowl"><span><b>Admission form</b> · documents verified</span><span class="tagx g">Done</span></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-accounts" role="tabpanel" aria-labelledby="t-accounts">
+      <div>
+        <h3>Every rupee, accounted for.</h3>
+        <p>Fees in, salaries and expenses out — in one book that adds itself up.</p>
+        <ul class="ticks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Fee collection &amp; printed receipts</b> on one screen.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Defaulters list</b> and reminders, class by class.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Salary</b> with leave-without-pay and security deductions.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Fee discounts</b> go to the principal for approval.</span></li>
+        </ul>
+      </div>
+      <div class="mock">
+        <div class="mock-h"><b>Fees · November</b><span>Sample data</span></div>
+        <div class="kpis"><div><small>Collected</small><b>₹4.8L</b></div><div><small>Due</small><b>₹3.8L</b></div><div><small>Students due</small><b>41</b></div></div>
+        <div class="rowl"><span><b>Receipt #2031</b> · Aarav, 5-A</span><span class="tagx g">₹6,500</span></div>
+        <div class="rowl"><span><b>Receipt #2032</b> · Siya, 2-B</span><span class="tagx g">₹4,200</span></div>
+        <div class="rowl"><span><b>Discount request</b> · sibling</span><span class="tagx a">With principal</span></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-parent" role="tabpanel" aria-labelledby="t-parent">
+      <div>
+        <h3>Parents who know — and call less.</h3>
+        <p>A clean phone screen that shows a parent exactly what they worry about.</p>
+        <ul class="ticks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Attendance</b> and today's status.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Homework, school news and activity photos</b>.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Marks and report cards</b> as soon as they're published.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span><b>Fee dues</b>, clearly shown — no confusion at the counter.</span></li>
+        </ul>
+      </div>
+      <div class="phone">
+        <div class="scr">
+          <div class="notch"></div>
+          <div class="kid"><span class="ava">D</span><div><b style="color:var(--ink)">Divya · 6-A</b><div style="font-size:13px" class="ok">Present today</div></div></div>
+          <div class="post"><b>Homework · Maths</b>Exercise 4.2, questions 1 to 6</div>
+          <div class="post"><b>School news</b>Annual Day rehearsals start Monday</div>
+          <div class="post"><b>Activities · Sports</b>Athletics Meet<div class="ph"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BENTO -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow" data-hi="सब कुछ, एक जगह">Everything, in one place</span>
+      <h2 data-hi="स्कूल का हर काम, एक ही सिस्टम में।">Every job in the school, one system.</h2>
+      <p data-hi="अलग-अलग सॉफ़्टवेयर, रजिस्टर और WhatsApp ग्रुप की जगह — एक सिस्टम जो सब जोड़ता है।">Instead of separate software, registers and WhatsApp groups — one system where everything is connected.</p>
+    </div>
+    <div class="bento">
+      <div class="tile t-big rv">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span>
+        <h3>Question papers in minutes, not evenings.</h3>
+        <p>Photograph the chapter. Choose marks per difficulty level, question types and language level. Get a printable paper with an answer key — even picture-based questions.</p>
+        <div class="paper-demo" aria-hidden="true">
+          <div class="book"><span class="scan"></span><i style="width:60%"></i><i></i><i style="width:85%"></i><i></i><i style="width:70%"></i><div style="height:44px;border-radius:8px;background:#e9f0e2;margin:10px 0"></div><i style="width:90%"></i><i style="width:55%"></i></div>
+          <svg class="arrow" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg>
+          <div class="qp"><h6>Unit Test · Science · 25 marks</h6>
+            <div class="q"><b>1.</b><i></i><em class="tagx g">Easy · 1</em></div>
+            <div class="q"><b>2.</b><i></i><em class="tagx g">Easy · 1</em></div>
+            <div class="q"><b>3.</b><i></i><em class="tagx a">Med · 3</em></div>
+            <div class="q"><b>4.</b><i></i><em class="tagx a">Med · 3</em></div>
+            <div class="q"><b>5.</b><i></i><em class="tagx r">Hard · 5</em></div>
+          </div>
+        </div>
+      </div>
+      <div class="tile rv" style="--bg:var(--blue-soft);--fg:var(--blue)">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+        <h3>Timetable &amp; substitutes</h3>
+        <p>Whole-school grid, clash checks, and free teachers suggested for every empty period.</p>
+        <div class="mini-tt" aria-hidden="true"><i></i><i></i><i class="sub"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="sub"></i></div>
+      </div>
+      <div class="tile rv" style="--bg:var(--green-soft);--fg:var(--green)">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
+        <h3>Academic plan</h3>
+        <p>Daily, weekly and monthly teaching plans, with alerts when a class falls behind.</p>
+      </div>
+      <div class="tile t-wide rv" style="--bg:#efe6ff;--fg:#6b3fd1">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <h3>Front office, start to finish</h3>
+        <p>Visitors, enquiries, follow-ups, admission forms, tasks, CVs, interviews, hiring approvals and front-office reports — nine connected tools.</p>
+      </div>
+      <div class="tile rv">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12M6 8h12M14 21L6 13h3a5 5 0 0 0 0-10"/></svg></span>
+        <h3>Fees &amp; salary</h3>
+        <p>Receipts, dues, expenses, vendors and payroll in one book.</p>
+      </div>
+      <div class="tile rv" style="--bg:var(--blue-soft);--fg:var(--blue)">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="6"/><path d="M15.5 13.5L17 22l-5-3-5 3 1.5-8.5"/></svg></span>
+        <h3>Report cards</h3>
+        <p>Term-wise, board-style report cards from the marks teachers enter.</p>
+      </div>
+      <div class="tile rv" style="--bg:var(--green-soft);--fg:var(--green)">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <h3>Staff chat</h3>
+        <p>Private messages and an all-staff group with photos — off personal WhatsApp.</p>
+      </div>
+      <div class="tile t-wide rv" style="--bg:var(--saffron-soft);--fg:var(--saffron-d)">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span>
+        <h3>Bring your old Excel. No retyping.</h3>
+        <p>Students, staff, fees — SchoolOS reads your existing sheets, matches the columns, spots duplicates and imports them. Your years of records come with you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REAL SCREENS -->
+<section class="sec" style="background:var(--paper2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow" data-hi="असली प्रोडक्ट">The real product</span>
+      <h2 data-hi="असली स्क्रीन। कोई नकली डिज़ाइन नहीं।">Real screens. Not mock-ups.</h2>
+      <p data-hi="ये स्क्रीनशॉट चल रहे सिस्टम से लिए गए हैं।">These are screenshots from the working system — what your staff will actually use.</p>
+    </div>
+    <div class="gallery rv">
+      <div class="gal-list" role="tablist" aria-label="Screens" id="gal">
+        <button role="tab" aria-selected="true" data-img="img/dashboard.png" data-url="principal"><b>Principal home</b><span>Today, approvals, alerts</span></button>
+        <button role="tab" aria-selected="false" data-img="img/plan.png" data-url="academic-plan"><b>Academic plan</b><span>Who is behind, and by how much</span></button>
+        <button role="tab" aria-selected="false" data-img="img/attendance.png" data-url="attendance"><b>Attendance</b><span>Class by class, day by day</span></button>
+        <button role="tab" aria-selected="false" data-img="img/timetable.png" data-url="timetable"><b>Timetable</b><span>The whole school on one grid</span></button>
+        <button role="tab" aria-selected="false" data-img="img/exams.png" data-url="exams"><b>Exams</b><span>Tests, marks and results</span></button>
+        <button role="tab" aria-selected="false" data-img="img/enquiries.png" data-url="enquiries"><b>Enquiries</b><span>Every admission lead tracked</span></button>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i></i><i></i><i></i><span class="url" id="galUrl">schoolos / principal</span></div>
+          <img id="galImg" src="img/dashboard.png" alt="SchoolOS principal home screen" loading="lazy">
+        </div>
+        <span class="real-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Unedited screenshots · names shown are demo data</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CALCULATOR -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head rv center" style="text-align:center">
+      <span class="eyebrow" data-hi="आपका स्कूल, आपका हिसाब">Your school, your numbers</span>
+      <h2 data-hi="आपके स्कूल को हर महीने कितने घंटे वापस मिलेंगे?">How many hours a month could your school get back?</h2>
+      <p data-hi="स्लाइडर हिलाइए। हिसाब नीचे खुलकर लिखा है।">Move the sliders. Our assumptions are written out underneath — no hidden maths.</p>
+    </div>
+    <div class="calc rv">
+      <div class="calc-l">
+        <div class="rng"><label for="r1">Class sections <output id="o1">24</output></label><input type="range" id="r1" min="4" max="80" value="24"></div>
+        <div class="rng"><label for="r2">Teachers <output id="o2">35</output></label><input type="range" id="r2" min="5" max="150" value="35"></div>
+        <div class="rng"><label for="r3">Papers per teacher, per month <output id="o3">2</output></label><input type="range" id="r3" min="0" max="6" value="2"></div>
+        <div class="rng" style="margin-bottom:0"><label for="r4">Office staff <output id="o4">2</output></label><input type="range" id="r4" min="1" max="8" value="2"></div>
+      </div>
+      <div class="calc-r" aria-live="polite">
+        <div class="big-num"><span id="hrs">0</span><small>hours / month</small></div>
+        <p class="eq">That's about <b id="days">0</b> full school days of staff time, every month.</p>
+        <div class="split">
+          <div><span>Attendance registers &amp; reports</span><b id="s1">0 h</b></div>
+          <div><span>Setting question papers</span><b id="s2">0 h</b></div>
+          <div><span>Front-office registers &amp; follow-ups</span><b id="s3">0 h</b></div>
+        </div>
+        <p class="assume">Rough estimate, not a promise. We assume 24 working days; 8 minutes saved per section per day on registers and reports; 2 hours saved per question paper; 30 minutes saved per office staff member per day; a 6-hour school day. Your demo call is where we check these against your school.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TRUST -->
+<section class="sec" id="trust" style="background:var(--paper2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow" data-hi="भरोसा">Trust</span>
+      <h2 data-hi="आपका डेटा, आपके नियम।">Your data. Your rules.</h2>
+      <p data-hi="स्कूल का डेटा बच्चों का डेटा है। इसलिए SchoolOS में हर चीज़ पर ताला और हर बदलाव का हिसाब है।">School data is children's data. So in SchoolOS, everything has a lock — and every important change has a record.</p>
+    </div>
+    <div class="trust">
+      <div class="tcard rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h3>Everyone sees only their part</h3><p>A teacher sees their own classes — not fee totals or salaries. The accountant doesn't edit marks. You decide who sees what.</p></div>
+      <div class="tcard rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div><h3>The principal approves what matters</h3><p>Leave, fee discounts, student record changes, test papers and new hires wait for your sign-off.</p></div>
+      <div class="tcard rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><h3>Past records stay put</h3><p>Old attendance is locked for teachers, and important changes are recorded with who made them and when.</p></div>
+      <div class="tcard rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></div><h3>AI that asks first</h3><p>The assistant shows you what it is about to do and waits for your yes. It can only do what your role is allowed to do.</p></div>
+      <div class="tcard rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M5 21V8l7-5 7 5v13"/></svg></div><h3>Your school stays separate</h3><p>Each school's records are kept apart from every other school's. Your data is used to run your school — nothing else.</p></div>
+      <div class="tcard rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.1 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div><h3>A real person on the phone</h3><p>A support number sits on every screen. When something is unclear, you call — and someone who knows your school answers.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- STORY -->
+<section class="sec">
+  <div class="wrap story">
+    <div class="rv">
+      <span class="eyebrow" data-hi="हमारी कहानी">Our story</span>
+      <h2 style="font-size:clamp(32px,4.2vw,52px);margin:14px 0 18px" data-hi="बोर्डरूम में नहीं, स्टाफ़रूम में बना।">Not built in a boardroom. Built in a staffroom.</h2>
+      <p style="font-size:19px" data-hi="SchoolOS लखनऊ के एक चलते हुए इंटर कॉलेज के साथ बनाया गया। हर फ़ीचर किसी शिक्षक, क्लर्क या प्रिंसिपल की असली परेशानी से शुरू हुआ।">SchoolOS was built alongside a working inter college in Lucknow. Every feature began as a real complaint from a teacher, a clerk or a principal — and was tested in that school before anyone else saw it.</p>
+      <p style="font-size:19px;margin-top:14px">That's why the text is large, the buttons are big, and Hindi is a first-class language — not an afterthought.</p>
+      <div class="facts">
+        <div><b data-count="7">0</b><span>role-based workspaces, from principal to driver</span></div>
+        <div><b data-count="9">0</b><span>connected front-office tools</span></div>
+        <div><b data-count="26">0</b><span>question types for papers and worksheets</span></div>
+        <div><b>2</b><span>languages — Hindi &amp; English</span></div>
+      </div>
+    </div>
+    <div class="rv">
+      <div class="notebook">
+        <p>To do — Monday</p>
+        <p><s>Call 14 parents about absence</s></p>
+        <p><s>Make Class 8 science paper</s></p>
+        <p><s>Find sub for periods 2, 5</s></p>
+        <p><s>Count fee receipts</s></p>
+        <p>Have chai on time.</p>
+        <span class="stamp">DONE BY<br>SCHOOLOS</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section class="sec" style="padding-top:20px">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow" data-hi="शुरुआत">Getting started</span>
+      <h2 data-hi="शुरुआत, तीन आसान कदमों में।">Started in three simple steps.</h2>
+      <p>No new computers, no long manuals. If your staff can use WhatsApp, they can use SchoolOS.</p>
+    </div>
+    <div class="setup">
+      <div class="scard rv"><h3>Send us what you have</h3><p>Excel sheets, registers, the fee structure, the timetable. Whatever form it's in.</p></div>
+      <div class="scard rv"><h3>We set it up with you</h3><p>Classes, sections, subjects, fees and staff logins — set up together, checked by you.</p></div>
+      <div class="scard rv"><h3>Your staff starts using it</h3><p>We walk your team through their own screen, and stay a phone call away after go-live.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="sec" id="faq" style="background:var(--paper2);border-block:1px solid var(--line)">
+  <div class="wrap">
+    <div class="sec-head rv center" style="text-align:center">
+      <span class="eyebrow" data-hi="सवाल-जवाब">Questions</span>
+      <h2 data-hi="अक्सर पूछे जाने वाले सवाल">Questions principals ask us</h2>
+    </div>
+    <div class="faq">
+      <details class="rv"><summary>Our teachers aren't comfortable with computers. Will this work?<span class="pm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>Yes — it was designed for exactly that. Large text, big buttons, one screen per job, and Hindi available throughout. Most of a teacher's day is two or three taps on their own phone.</p></details>
+      <details class="rv"><summary>Do we need to buy computers or install anything?<span class="pm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>No. SchoolOS runs in the browser on any phone, tablet or computer you already have, and there's an Android app as well.</p></details>
+      <details class="rv"><summary>We already have years of data in Excel. Do we start from zero?<span class="pm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>No. The import tool reads your existing sheets, matches the columns and flags duplicates, so your records come across without retyping.</p></details>
+      <details class="rv"><summary>Who can see our students' and staff's information?<span class="pm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>Only the people you give access to, and only the part their role needs. Teachers see their own classes; parents see only their own child; salaries are visible only to accounts and the principal.</p></details>
+      <details class="rv"><summary>Does the AI assistant really understand Hindi?<span class="pm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>Yes — Hindi, English and the mix most of us actually speak. You can type or speak. Before it does anything, like sending a message, it shows you and asks for your yes.</p></details>
+      <details class="rv"><summary>Can we use only some modules?<span class="pm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>Yes. Many schools start with attendance, fees and the parent app, then add exams, the academic plan and the front office as staff get comfortable.</p></details>
+      <details class="rv"><summary>How much does it cost?<span class="pm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>It depends on your school's size and the modules you choose. We'll share a clear quote after a short demo — there's no obligation to buy.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="sec" id="demo">
+  <div class="wrap">
+    <div class="final rv">
+      <div style="position:relative">
+        <span class="eyebrow" data-hi="मुफ़्त डेमो">Free demo</span>
+        <h2 data-hi="अपने स्कूल के काम के साथ देखिए।">See it with your own school's work.</h2>
+        <p style="font-size:19px">A 30-minute call where we show SchoolOS using the way your school already runs — your classes, your fee structure, your questions.</p>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>In Hindi or English — your choice</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>No obligation, no pushy follow-ups</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>A clear quote, if you want one</li>
+        </ul>
+      </div>
+      <form class="form" id="demoForm" novalidate>
+        <h3>Book your demo</h3>
+        <label>Your name<input name="name" required autocomplete="name" placeholder="e.g. R. K. Srivastava"></label>
+        <label>School name<input name="school" required placeholder="e.g. Sunrise Public School"></label>
+        <div class="two">
+          <label>City<input name="city" required autocomplete="address-level2" placeholder="e.g. Lucknow"></label>
+          <label>Students<select name="size"><option>Under 300</option><option selected>300 – 800</option><option>800 – 1,500</option><option>1,500+</option></select></label>
+        </div>
+        <label>Mobile number<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile"></label>
+        <button class="btn btn-s" type="submit">Book on WhatsApp
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <p class="note-s">Opens WhatsApp with your details filled in. Nothing is sent until you press send.</p>
+        <p class="call">Prefer to talk? Call <a href="tel:+919219583594">92195 83594</a></p>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <a href="#" class="logo"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#14213d"/><path d="M10 13.5c3.6-1.6 7-1.2 10 1.2v14c-3-2.4-6.4-2.8-10-1.2v-14z" fill="#fff"/><path d="M30 13.5c-3.6-1.6-7-1.2-10 1.2v14c3-2.4 6.4-2.8 10-1.2v-14z" fill="#f3a35b"/><circle cx="30.5" cy="9.5" r="3" fill="#e07a1f"/></svg>SchoolOS <small>AI</small></a>
+      <p style="margin-top:12px;max-width:340px">One calm system for the whole school. Made in Lucknow.</p>
+    </div>
+    <nav aria-label="Footer"><a href="#product">Product</a><a href="#assistant">AI Assistant</a><a href="#roles">Roles</a><a href="#trust">Trust</a><a href="#faq">FAQ</a><a href="#demo">Book a demo</a></nav>
+    <p style="width:100%;font-size:14px;color:var(--muted)">© <span id="yr"></span> SchoolOS AI. Numbers shown on this page are sample data unless stated.</p>
+  </div>
+</footer>
+
+<a class="wa" id="wa" href="https://wa.me/919219583594?text=Hello%2C%20I%27d%20like%20to%20know%20more%20about%20SchoolOS%20AI." target="_blank" rel="noopener">
+  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>
+  <span>Chat with us</span>
+</a>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Product tour video">
+  <div class="modal-box">
+    <button class="x" id="closeModal" aria-label="Close video"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <video id="vid" controls playsinline preload="none"></video>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2800); };
+$('#yr').textContent = new Date().getFullYear();
+
+/* marquee: duplicate content for seamless loop */
+const mq = $('#marquee'); mq.innerHTML += mq.innerHTML;
+
+/* scroll: progress, header border, WhatsApp button */
+const onScroll = () => {
+  const h = document.documentElement;
+  $('#progress').style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + '%';
+  $('#top').classList.toggle('scrolled', h.scrollTop > 10);
+  $('#wa').classList.toggle('show', h.scrollTop > 700);
+  updateDay();
+};
+addEventListener('scroll', onScroll, { passive: true });
+
+/* reveal on scroll */
+const io = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
+$$('.rv').forEach((el, i) => { el.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(el); });
+
+/* chaos -> order */
+const stage = $('#stage'), tg = $('#toggle'), cap = $('#cap');
+const caps = { en: ['Six notebooks. No single answer.', 'One screen. Every answer.'], hi: ['छह रजिस्टर। एक भी पक्का जवाब नहीं।', 'एक स्क्रीन। हर जवाब।'] };
+let lang = 'en', userToggled = false;
+const setOrder = (on) => {
+  stage.classList.toggle('order', on);
+  tg.setAttribute('aria-checked', on);
+  $('#lblA').classList.toggle('on', !on); $('#lblB').classList.toggle('on', on);
+  cap.textContent = caps[lang][on ? 1 : 0];
+};
+tg.addEventListener('click', () => { userToggled = true; setOrder(tg.getAttribute('aria-checked') !== 'true'); });
+setTimeout(() => { if (!userToggled) setOrder(true); }, reduce ? 300 : 2400);
+
+/* AI chat demo */
+const body = $('#chatBody'), field = $('#chatField');
+const scripts = [
+  { q: 'Aaj kaun kaun absent hai?',
+    a: `Aaj <b>23 bachche</b> absent hain (pichhle hafte se 4 kam). Sabse zyada:<div class="list"><div><span>7-A</span><b>5 absent</b></div><div><span>6-B</span><b>4 absent</b></div><div><span>9-A</span><b>3 absent</b></div></div>`,
+    acts: ['Parents ko WhatsApp bhejein', 'Poori list kholein'],
+    done: 'Ho gaya. 23 parents ko message bhej diya gaya. (Demo)' },
+  { q: "Who hasn't paid fees for November?",
+    a: `<b>41 students</b> still owe November fees — <b>₹3,82,500</b> in total. The biggest dues:<div class="list"><div><span>Class 10-A</span><b>9 students</b></div><div><span>Class 8-B</span><b>7 students</b></div></div>`,
+    acts: ['Send fee reminder', 'Open defaulters list'],
+    done: 'Reminder sent to 41 parents. (Demo)' },
+  { q: 'Sharma ma\'am chhutti par hain, unke periods kaun lega?',
+    a: `Sharma ma'am ke aaj <b>3 periods</b> hain. Free teachers:<div class="list"><div><span>Period 2 · 7-A Hindi</span><b>Priya Nair</b></div><div><span>Period 4 · 8-B Hindi</span><b>Rahul Verma</b></div><div><span>Period 6 · 6-A Hindi</span><b>Vikram Rao</b></div></div>`,
+    acts: ['Teeno assign karein', 'Badlav karein'],
+    done: '3 substitutes assign ho gaye, teachers ko suchna bhej di gayi. (Demo)' },
+  { q: 'Sabhi teachers ko kal 2 baje meeting ka message bhejo',
+    a: `Yeh message <b>42 teachers</b> ko jayega:<div class="list"><div><span>"Kal dopahar 2 baje staff room mein meeting hai. Kripya samay par aayein."</span></div></div>Bhej doon?`,
+    acts: ['Haan, bhejo', 'Message badlein'],
+    done: 'Bhej diya. 42 teachers ko mil gaya. (Demo)' }
+];
+let busy = false;
+const scrollChat = () => { body.scrollTop = body.scrollHeight; };
+const add = (cls, html) => { const d = document.createElement('div'); d.className = 'bub ' + cls; d.innerHTML = html; body.appendChild(d); scrollChat(); return d; };
+const wait = (ms) => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+async function run(i) {
+  if (busy) return; busy = true;
+  $$('.prompt').forEach(p => p.classList.toggle('active', +p.dataset.s === i));
+  const s = scripts[i];
+  field.textContent = '';
+  for (const ch of s.q) { field.textContent += ch; await wait(28); }
+  await wait(250); field.textContent = '';
+  add('me', s.q);
+  const t = add('bot', '<span class="typing"><i></i><i></i><i></i></span>'); t.style.padding = '0';
+  await wait(1100); t.remove();
+  const b = add('bot', s.a + `<div class="acts"><button type="button">${s.acts[0]}</button><button type="button">${s.acts[1]}</button></div>`);
+  const btns = $$('button', b);
+  btns[0].addEventListener('click', async () => { btns.forEach(x => x.disabled = true); await wait(500); add('bot done', s.done); });
+  btns[1].addEventListener('click', () => toast('In the real app, this opens the full screen.'));
+  busy = false;
+}
+$$('.prompt').forEach(p => p.addEventListener('click', () => run(+p.dataset.s)));
+$('#micBtn').addEventListener('click', () => run(0));
+let chatSeen = false;
+new IntersectionObserver((es) => { if (es[0].isIntersecting && !chatSeen) { chatSeen = true; setTimeout(() => run(0), 600); } }, { threshold: .4 }).observe($('.chat'));
+
+/* day timeline + clock */
+const clock = $('#clock');
+for (let i = 0; i < 12; i++) { const t = document.createElement('div'); t.className = 'tick'; t.style.transform = `rotate(${i * 30}deg)`; clock.appendChild(t); }
+const steps = $$('.step'); let cur = -1;
+function setStep(i) {
+  if (i === cur) return; cur = i;
+  const s = steps[i], h = +s.dataset.h, m = +s.dataset.m;
+  steps.forEach((x, j) => x.classList.toggle('on', j <= i));
+  $('#hh').style.transform = `rotate(${(h % 12) * 30 + m * .5}deg)`;
+  $('#mh').style.transform = `rotate(${m * 6 + h * 360}deg)`;
+  $('#timeTxt').textContent = s.querySelector('.t').textContent;
+  $('#whoTxt').textContent = s.dataset.who;
+  const sky = $('#sky'); sky.style.setProperty('--sky', s.dataset.sky);
+  sky.style.setProperty('--sx', s.dataset.sx); sky.style.setProperty('--sy', s.dataset.sy);
+  const sun = $('#sun'); sun.style.background = h >= 18 ? 'radial-gradient(circle,#fff6d8,#ffe9a8 60%,transparent 62%)' : '';
+}
+function updateDay() {
+  const mid = innerHeight * .55; let idx = 0;
+  steps.forEach((s, i) => { if (s.getBoundingClientRect().top < mid) idx = i; });
+  setStep(idx);
+  const wrap = $('#steps').getBoundingClientRect();
+  const p = Math.min(1, Math.max(0, (mid - wrap.top) / wrap.height));
+  $('#fill').style.height = (p * 100) + '%';
+}
+setStep(0);
+
+/* role tabs */
+const tabs = $$('.tab');
+tabs.forEach(t => t.addEventListener('click', () => {
+  tabs.forEach(x => x.setAttribute('aria-selected', x === t));
+  $$('.panel').forEach(p => p.classList.toggle('show', p.id === t.getAttribute('aria-controls')));
+}));
+$('.tabs').addEventListener('keydown', (e) => {
+  const i = tabs.indexOf(document.activeElement); if (i < 0) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; n.focus(); n.click(); }
+});
+
+/* teacher attendance mini-demo */
+const att = $('#att');
+for (let i = 1; i <= 32; i++) { const b = document.createElement('i'); b.textContent = i; b.setAttribute('role', 'button'); b.tabIndex = 0; att.appendChild(b); }
+const updAtt = () => { const ab = $$('.ab', att).length; $('#attCount').textContent = `${32 - ab} of 32 present`; };
+att.addEventListener('click', (e) => { if (e.target.tagName === 'I') { e.target.classList.toggle('ab'); updAtt(); } });
+att.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.tagName === 'I') { e.preventDefault(); e.target.click(); } });
+$('#attSave').addEventListener('click', () => { const ab = $$('.ab', att).length; toast(ab ? `Saved. ${ab} parent${ab > 1 ? 's' : ''} will be told their child is absent. (Demo)` : 'Saved. Everyone is present today. (Demo)'); });
+
+/* screens gallery */
+const gal = $$('#gal button'), gimg = $('#galImg');
+gal.forEach(b => b.addEventListener('click', () => {
+  gal.forEach(x => x.setAttribute('aria-selected', x === b));
+  gimg.style.opacity = 0;
+  setTimeout(() => { gimg.src = b.dataset.img; gimg.alt = 'SchoolOS ' + b.querySelector('b').textContent + ' screen'; $('#galUrl').textContent = 'schoolos / ' + b.dataset.url; gimg.style.opacity = 1; }, 200);
+}));
+
+/* calculator */
+const R = (id) => +$('#' + id).value;
+let shown = 0;
+function calc() {
+  ['r1', 'r2', 'r3', 'r4'].forEach((id, i) => { const el = $('#' + id); $('#o' + (i + 1)).textContent = el.value; el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%'); });
+  const a = R('r1') * 24 * 8 / 60, b = R('r2') * R('r3') * 2, c = R('r4') * 24 * 30 / 60;
+  const total = Math.round(a + b + c);
+  $('#s1').textContent = Math.round(a) + ' h'; $('#s2').textContent = Math.round(b) + ' h'; $('#s3').textContent = Math.round(c) + ' h';
+  $('#days').textContent = Math.round(total / 6);
+  const from = shown, t0 = performance.now();
+  const step = (t) => { const k = Math.min(1, (t - t0) / 500); shown = Math.round(from + (total - from) * (1 - Math.pow(1 - k, 3))); $('#hrs').textContent = shown; if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+$$('input[type=range]').forEach(r => r.addEventListener('input', calc));
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { calc(); o.disconnect(); } }, { threshold: .3 }).observe($('.calc'));
+
+/* count-up facts */
+const countIO = new IntersectionObserver((es) => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  const el = e.target, n = +el.dataset.count; let k = 0;
+  const it = setInterval(() => { k++; el.textContent = Math.round(n * k / 20); if (k >= 20) clearInterval(it); }, 40);
+  countIO.unobserve(el);
+}), { threshold: .6 });
+$$('[data-count]').forEach(el => countIO.observe(el));
+
+/* video modal (Hindi video when page is in Hindi) */
+const modal = $('#modal'), vid = $('#vid');
+$('#playBtn').addEventListener('click', () => {
+  vid.src = lang === 'hi' ? '../launch-video/SchoolOS_AI_Launch_v2_Hindi.mp4' : '../launch-video/SchoolOS_AI_Launch_v2.mp4';
+  modal.classList.add('open'); vid.play().catch(() => {}); $('#closeModal').focus();
+});
+const closeM = () => { modal.classList.remove('open'); vid.pause(); };
+$('#closeModal').addEventListener('click', closeM);
+modal.addEventListener('click', (e) => { if (e.target === modal) closeM(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeM(); });
+
+/* demo form -> WhatsApp */
+$('#demoForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, d = Object.fromEntries(new FormData(f));
+  const missing = ['name', 'school', 'city', 'phone'].filter(k => !String(d[k] || '').trim());
+  $$('input', f).forEach(i => i.style.borderColor = missing.includes(i.name) ? 'var(--red)' : '');
+  if (missing.length) { toast('Please fill in the highlighted fields.'); return; }
+  if (!/^[6-9]\d{9}$/.test(d.phone.replace(/\D/g, '').slice(-10))) { toast('Please enter a valid 10-digit mobile number.'); $('[name=phone]', f).style.borderColor = 'var(--red)'; return; }
+  const msg = `Hello, I'd like a SchoolOS AI demo.\nName: ${d.name}\nSchool: ${d.school}\nCity: ${d.city}\nStudents: ${d.size}\nMobile: ${d.phone}`;
+  window.open('https://wa.me/919219583594?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+});
+
+/* language toggle */
+const i18n = $$('[data-hi]');
+$$('.lang button').forEach(b => b.addEventListener('click', () => {
+  lang = b.dataset.lang;
+  $$('.lang button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.documentElement.lang = lang; document.body.classList.toggle('hi', lang === 'hi');
+  i18n.forEach(el => { if (el.dataset.en === undefined) el.dataset.en = el.innerHTML; el.innerHTML = lang === 'hi' ? el.dataset.hi : el.dataset.en; });
+  cap.textContent = caps[lang][stage.classList.contains('order') ? 1 : 0];
+}));
+
+onScroll();
+})();
+</script>
+</body>
+</html>

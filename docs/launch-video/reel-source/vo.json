@@ -1,0 +1,234 @@
+{
+ "chaos": {
+  "file": "vo_chaos.wav",
+  "dur": 4.327,
+  "text": "Registers, fee diaries, twelve WhatsApp groups... too much to chase.",
+  "words": [
+   [
+    0.0,
+    "Registers"
+   ],
+   [
+    0.88,
+    "fee"
+   ],
+   [
+    1.065,
+    "diaries"
+   ],
+   [
+    1.875,
+    "twelve"
+   ],
+   [
+    2.292,
+    "WhatsApp"
+   ],
+   [
+    2.732,
+    "groups"
+   ],
+   [
+    3.368,
+    "too"
+   ],
+   [
+    3.542,
+    "much"
+   ],
+   [
+    3.843,
+    "to"
+   ],
+   [
+    3.982,
+    "chase"
+   ]
+  ]
+ },
+ "converge": {
+  "file": "vo_converge.wav",
+  "dur": 1.52,
+  "text": "What if it all came together?",
+  "words": [
+   [
+    0.0,
+    "What"
+   ],
+   [
+    0.253,
+    "if"
+   ],
+   [
+    0.386,
+    "it"
+   ],
+   [
+    0.532,
+    "all"
+   ],
+   [
+    0.758,
+    "came"
+   ],
+   [
+    1.051,
+    "together"
+   ]
+  ]
+ },
+ "reveal": {
+  "file": "vo_reveal.wav",
+  "dur": 2.105,
+  "text": "Introducing SchoolOS AI.",
+  "words": [
+   [
+    0.0,
+    "Introducing"
+   ],
+   [
+    0.798,
+    "SchoolOS"
+   ],
+   [
+    1.569,
+    "AI"
+   ]
+  ]
+ },
+ "dash": {
+  "file": "vo_dash.wav",
+  "dur": 2.103,
+  "text": "Your whole school, on one screen.",
+  "words": [
+   [
+    0.0,
+    "Your"
+   ],
+   [
+    0.144,
+    "whole"
+   ],
+   [
+    0.445,
+    "school"
+   ],
+   [
+    1.094,
+    "on"
+   ],
+   [
+    1.322,
+    "one"
+   ],
+   [
+    1.599,
+    "screen"
+   ]
+  ]
+ },
+ "attend": {
+  "file": "vo_attend.wav",
+  "dur": 1.387,
+  "text": "Attendance in seconds.",
+  "words": [
+   [
+    0.0,
+    "Attendance"
+   ],
+   [
+    0.685,
+    "in"
+   ],
+   [
+    0.841,
+    "seconds"
+   ]
+  ]
+ },
+ "paper": {
+  "file": "vo_paper.wav",
+  "dur": 1.559,
+  "text": "Question papers in minutes.",
+  "words": [
+   [
+    0.0,
+    "Question"
+   ],
+   [
+    0.409,
+    "papers"
+   ],
+   [
+    0.962,
+    "in"
+   ],
+   [
+    1.13,
+    "minutes"
+   ]
+  ]
+ },
+ "ai": {
+  "file": "vo_ai.wav",
+  "dur": 2.38,
+  "text": "Just ask, in Hindi or English.",
+  "words": [
+   [
+    0.0,
+    "Just"
+   ],
+   [
+    0.38,
+    "ask"
+   ],
+   [
+    0.98,
+    "in"
+   ],
+   [
+    1.164,
+    "Hindi"
+   ],
+   [
+    1.642,
+    "or"
+   ],
+   [
+    1.9,
+    "English"
+   ]
+  ]
+ },
+ "outro": {
+  "file": "vo_outro.wav",
+  "dur": 4.453,
+  "text": "SchoolOS AI. Less chasing, more teaching.",
+  "words": [
+   [
+    0.0,
+    "SchoolOS"
+   ],
+   [
+    0.846,
+    "AI"
+   ],
+   [
+    2.45,
+    "Less"
+   ],
+   [
+    2.841,
+    "chasing"
+   ],
+   [
+    3.609,
+    "more"
+   ],
+   [
+    3.908,
+    "teaching"
+   ]
+  ]
+ }
+}

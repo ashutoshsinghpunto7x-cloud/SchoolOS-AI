@@ -1,0 +1,342 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script src="tl.js"></script>
+<style>
+:root{--ink:#0f1b33;--brand:#1d4ed8;--cy:#38bdf8;--vi:#a78bfa;--ok:#22c55e}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#02050d;font-family:Inter,'Noto Sans Devanagari',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.scene{position:absolute;inset:0;opacity:0;overflow:hidden;--t0:0s;--r:0s}
+.cam{position:absolute;inset:0;transform-origin:50% 45%}
+.bg{position:absolute;inset:0;background:radial-gradient(900px 900px at 50% 38%,#13285a 0%,#060d1f 58%,#02050d 100%)}
+.blob{position:absolute;border-radius:50%;filter:blur(100px);opacity:.5;animation:drift 7s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(90px,-70px) scale(1.2)}}
+/* animation primitive: delay relative to scene start */
+.a{animation-duration:.8s;animation-delay:calc(var(--t0) + var(--r,0s));animation-fill-mode:both;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+.up{animation-name:up}.fade{animation-name:fade}.pop{animation-name:pop}.right{animation-name:right}.left{animation-name:left}.zoomin{animation-name:zoomin}.out{animation-name:out}
+@keyframes up{from{opacity:0;transform:translateY(60px);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes out{from{opacity:1}to{opacity:0}}
+@keyframes pop{0%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
+@keyframes right{from{opacity:0;transform:translateX(200px)}to{opacity:1;transform:none}}
+@keyframes left{from{opacity:0;transform:translateX(-200px)}to{opacity:1;transform:none}}
+@keyframes zoomin{from{opacity:0;transform:scale(2.4);filter:blur(24px)}to{opacity:1;transform:scale(1);filter:none}}
+.grad{background:linear-gradient(90deg,#60a5fa,#38bdf8,#a78bfa);-webkit-background-clip:text;color:transparent}
+.head{position:absolute;left:60px;right:60px;top:170px;text-align:center;color:#fff}
+.head .k{font-size:28px;font-weight:800;letter-spacing:.24em;text-transform:uppercase;color:var(--cy)}
+.head h1{font-size:84px;font-weight:900;letter-spacing:-.04em;line-height:1.05;margin-top:18px}
+.type{display:inline-block;clip-path:inset(0 100% 0 0);animation-name:type}
+@keyframes type{to{clip-path:inset(0 0 0 0)}}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation-name:draw;animation-duration:1s;animation-timing-function:cubic-bezier(.6,0,.2,1)}
+@keyframes draw{to{stroke-dashoffset:0}}
+.ring{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
+@keyframes ripple{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}8%{opacity:.9}100%{transform:translate(-50%,-50%) scale(3.6);opacity:0}}
+@keyframes popc{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}60%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes spinc{to{transform:translate(-50%,-50%) rotate(360deg)}}
+/* the AI orb */
+.orb{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e0f2fe 0%,#38bdf8 28%,#1d4ed8 62%,#312e81 100%);box-shadow:0 0 80px #38bdf8,0 0 160px rgba(167,139,250,.6),inset -10px -16px 40px rgba(49,46,129,.7)}
+.orb .eyes{position:absolute;left:0;right:0;top:40%;display:flex;justify-content:center;gap:24%}
+.orb .eyes i{display:block;width:13%;aspect-ratio:.62;border-radius:50%;background:#fff;box-shadow:0 0 18px #fff;animation:blink 2.6s infinite}
+@keyframes blink{0%,44%,52%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+@keyframes bob{from{transform:translateY(-10px)}to{transform:translateY(10px)}}
+/* phone */
+.phone{position:absolute;left:150px;top:400px;width:780px;height:1040px;border-radius:66px;background:#0b1630;padding:16px;box-shadow:0 60px 140px rgba(0,0,0,.65),0 0 0 2px rgba(255,255,255,.14),0 0 140px rgba(59,130,246,.35)}
+.screen{width:100%;height:100%;border-radius:52px;background:#f4f7fc;overflow:hidden;position:relative}
+.chead{height:124px;background:#fff;border-bottom:1px solid #e6ebf3;display:flex;align-items:center;gap:20px;padding:24px 34px 0}
+.chead .orb{position:relative;width:64px;height:64px;box-shadow:0 0 24px #38bdf8}
+.chead b{display:block;font-size:30px;color:var(--ink)}.chead small{font-size:21px;color:#16a34a;font-weight:700}
+.bub{max-width:560px;padding:22px 28px;border-radius:30px;font-size:30px;line-height:1.4;font-weight:600;margin-bottom:24px}
+.me{margin-left:auto;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border-bottom-right-radius:8px;box-shadow:0 16px 40px rgba(37,99,235,.35);width:fit-content}
+.bot{background:#fff;color:var(--ink);border-bottom-left-radius:8px;box-shadow:0 16px 40px rgba(15,27,51,.12);max-width:600px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.chips span{background:#eef2ff;color:#1e3a8a;border-radius:20px;padding:8px 16px;font-size:23px;font-weight:700}
+.src{margin-top:14px;font-size:20px;font-weight:700;color:#16a34a}
+.typing{display:inline-flex;gap:10px;background:#fff;border-radius:30px;padding:26px 30px;box-shadow:0 16px 40px rgba(15,27,51,.12)}
+.typing span{width:13px;height:13px;border-radius:50%;background:#94a3b8;animation:bnc .9s infinite}
+.typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
+@keyframes bnc{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.bars{display:flex;align-items:flex-end;gap:14px;height:130px;margin-top:16px}
+.bars i{flex:1;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#38bdf8,#1d4ed8);transform-origin:bottom;animation-name:growy}
+@keyframes growy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+/* cursor */
+.cur{position:absolute;left:0;top:0;z-index:30;width:56px;height:56px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.click{position:absolute;width:90px;height:90px;border-radius:50%;border:5px solid var(--cy);transform:translate(-50%,-50%) scale(0);opacity:0;animation-name:clk;animation-duration:.6s;z-index:29}
+@keyframes clk{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+/* cards */
+.card{position:absolute;background:#fff;border-radius:34px;box-shadow:0 50px 120px rgba(0,0,0,.55),0 0 100px rgba(59,130,246,.25);color:var(--ink)}
+.tt{width:100%;border-collapse:separate;border-spacing:8px}
+.tt th{font-size:22px;color:#64748b;font-weight:800;padding:6px}
+.tt td{height:92px;border-radius:14px;background:#f1f5fb;font-size:19px;font-weight:700;color:#334155;text-align:center;padding:6px;line-height:1.25;position:relative}
+.tt td.cls{background:none;color:var(--ink);font-size:26px;font-weight:900}
+.act{position:absolute;left:90px;width:900px;height:118px;border-radius:30px;background:rgba(255,255,255,.08);border:1.5px solid rgba(147,197,253,.4);display:flex;align-items:center;gap:26px;padding:0 34px;color:#fff;font-size:38px;font-weight:800;box-shadow:0 0 50px rgba(59,130,246,.25)}
+.act .ic{width:70px;height:70px;border-radius:20px;background:rgba(56,189,248,.18);display:flex;align-items:center;justify-content:center;font-size:38px}
+.act .ok{margin-left:auto;width:58px;height:58px;border-radius:50%;background:var(--ok);display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 0 30px rgba(34,197,94,.7)}
+.fld{display:flex;justify-content:space-between;align-items:center;padding:22px 0;border-bottom:1.5px dashed #dbe2ee;font-size:30px}
+.fld small{color:#64748b;font-weight:700;font-size:24px}
+.fld b{font-weight:800}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.6)}50%{box-shadow:0 0 0 22px rgba(245,158,11,0)}}
+.wave{position:absolute;left:140px;right:140px;top:830px;height:180px;display:flex;align-items:center;justify-content:space-between}
+.wave i{width:14px;border-radius:8px;background:linear-gradient(180deg,#a78bfa,#38bdf8);height:100%;animation:wv .5s ease-in-out infinite alternate}
+@keyframes wv{from{transform:scaleY(.12)}to{transform:scaleY(1)}}
+.day{flex:1;height:250px;border-radius:24px;background:rgba(255,255,255,.07);border:1.5px solid rgba(147,197,253,.3);color:#cbd5e1;font-size:26px;font-weight:800;text-align:center;padding-top:20px}
+.star{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;animation:tw 1.6s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.15}to{opacity:1}}
+.win{position:absolute;width:86px;height:100px;border-radius:8px;background:#1e293b}
+@keyframes lit{from{background:#1e293b;box-shadow:none}to{background:#7dd3fc;box-shadow:0 0 60px #38bdf8,0 0 140px #38bdf8}}
+@keyframes orbout{0%{opacity:0;transform:translate(0,0) scale(.2)}30%{opacity:1}100%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(1)}}
+@keyframes spark{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(0) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) translateY(-420px) scale(1)}}
+@keyframes shock{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(-50%,-50%) scale(5);opacity:0}}
+@keyframes scrollup{to{transform:translateY(var(--sy))}}
+@keyframes slidefri{0%{transform:translateX(0)}100%{transform:translateX(var(--sx))}}
+@keyframes greenbtn{to{background:#16a34a;box-shadow:0 0 60px rgba(34,197,94,.8)}}
+</style></head><body>
+<div id="flash" style="position:absolute;inset:0;background:#fff;opacity:0;z-index:999;pointer-events:none"></div>
+
+<!-- 1 HOOK : 3 AM, a school asleep, one window lights up -->
+<section class="scene" data-id="hook"><div class="cam">
+  <div style="position:absolute;inset:0;background:linear-gradient(180deg,#020617 0%,#0b1533 60%,#111c3f 100%)"></div>
+  <div id="stars"></div>
+  <div style="position:absolute;left:760px;top:330px;width:150px;height:150px;border-radius:50%;background:#f8fafc;box-shadow:0 0 90px rgba(248,250,252,.55),inset -36px -10px 0 #cbd5e1"></div>
+  <div class="a up" style="--r:.1s;position:absolute;left:0;right:0;top:230px;text-align:center">
+    <div style="display:inline-block;position:relative;width:430px;height:130px;border-radius:30px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.2);font-size:84px;font-weight:900;color:#fff;letter-spacing:-.02em;overflow:hidden">
+      <span class="a" style="--r:1.1s;animation-name:flipout;animation-duration:.4s;position:absolute;inset:0;display:flex;align-items:center;justify-content:center">2:59 AM</span>
+      <span class="a" style="--r:1.25s;animation-name:flipin;animation-duration:.45s;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#7dd3fc">3:00 AM</span>
+    </div></div>
+  <style>@keyframes flipout{to{transform:translateY(-100%);opacity:0}}@keyframes flipin{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}</style>
+  <!-- school building -->
+  <div style="position:absolute;left:170px;top:880px;width:740px;height:520px">
+    <div style="position:absolute;left:0;right:0;bottom:0;height:420px;background:#0f1a36;border-radius:10px 10px 0 0;box-shadow:0 0 0 2px #1e2b4f"></div>
+    <div style="position:absolute;left:230px;top:-10px;width:0;height:0;border-left:140px solid transparent;border-right:140px solid transparent;border-bottom:120px solid #142145"></div>
+    <div style="position:absolute;left:325px;top:30px;width:90px;height:90px;border-radius:50%;background:#0b1630;border:4px solid #26365f;font-size:30px;color:#475569;display:flex;align-items:center;justify-content:center;font-weight:900">☾</div>
+    <div style="position:absolute;left:320px;bottom:0;width:100px;height:150px;background:#0a1228;border-radius:50px 50px 0 0"></div>
+    <div id="wins"></div>
+  </div>
+  <div style="position:absolute;left:0;right:0;top:1395px;height:12px;background:#1e2b4f"></div>
+  <div class="orb a" data-w="sleeps" data-wo="-.25" style="animation-name:orbout;animation-duration:1s;left:560px;top:1020px;width:100px;height:100px;--dx:-60px;--dy:-300px"><div class="eyes"><i></i><i></i></div></div>
+</div></section>
+
+<!-- 2 MEET : orb bursts into the assistant -->
+<section class="scene" data-id="meet"><div class="cam">
+  <div class="bg"></div>
+  <div class="blob" style="width:800px;height:800px;left:140px;top:420px;background:#1d4ed8"></div>
+  <div class="ring a" style="--r:.05s;animation-name:shock;animation-duration:1.1s;left:540px;top:860px;width:300px;height:300px;border:6px solid #38bdf8"></div>
+  <div class="ring a" style="--r:.25s;animation-name:shock;animation-duration:1.1s;left:540px;top:860px;width:300px;height:300px;border:6px solid #a78bfa"></div>
+  <div id="sparks" style="position:absolute;left:540px;top:860px"></div>
+  <div class="ring a" style="--r:.1s;animation-name:popc;animation-duration:.9s;left:540px;top:860px;width:470px;height:470px">
+    <div style="position:absolute;inset:0;border-radius:50%;border:4px dashed rgba(125,211,252,.55);animation:spin 6s linear infinite"></div></div>
+  <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+  <div class="ring a" style="--r:.1s;animation-name:popc;animation-duration:.9s;left:540px;top:860px;width:360px;height:360px">
+    <div class="orb" style="inset:0;animation:bob 1.4s ease-in-out infinite alternate"><div class="eyes"><i></i><i></i></div></div></div>
+  <div class="a up" data-w="Meet" style="position:absolute;left:0;right:0;top:230px;text-align:center;color:var(--cy);font-size:32px;font-weight:800;letter-spacing:.24em">MEET YOUR NEW COLLEAGUE</div>
+  <div style="position:absolute;left:0;right:0;top:1150px;text-align:center;color:#fff">
+    <div class="a up" data-w="SchoolOS" style="font-size:96px;font-weight:900;letter-spacing:-.045em">SchoolOS <span class="grad">AI</span></div>
+    <div class="a up" data-w="Assistant" style="font-size:64px;font-weight:800;letter-spacing:-.03em;color:#cfe3ff;margin-top:6px">Assistant ✦</div>
+  </div>
+</div></section>
+
+<!-- 3 ASK : Hindi / English chat with real data -->
+<section class="scene" data-id="ask"><div class="cam">
+  <div class="bg"></div>
+  <div class="blob" style="width:700px;height:700px;left:500px;top:300px;background:#2563eb;opacity:.45"></div>
+  <div class="head"><div class="k a up" style="--r:.1s">Ask anything</div>
+    <h1 class="a up" style="--r:.25s">हिंदी या English.<br><span class="grad">Just ask.</span></h1></div>
+  <div class="phone a" style="--r:0s;animation-name:phonein;animation-duration:1s;top:530px;height:960px"><div class="screen">
+    <div class="chead"><div class="orb"><div class="eyes"><i></i><i></i></div></div><div><b>AI Assistant</b><small>● online</small></div></div>
+    <div style="position:absolute;left:0;right:0;top:124px;bottom:0;overflow:hidden">
+      <div class="a" style="--r:3.2s;animation-name:scrollup;animation-duration:.7s;--sy:-420px;padding:30px 30px">
+        <div class="bub me a up" style="--r:.35s">आज 7-A में कौन absent है?</div>
+        <div style="position:relative;min-height:90px">
+          <div class="a" style="--r:.8s;animation-name:fade;animation-duration:.2s;position:absolute"><div class="a out" style="--r:1.55s;animation-duration:.15s"><div class="typing"><span></span><span></span><span></span></div></div></div>
+          <div class="bub bot a up" style="--r:1.6s"><b style="font-size:34px">3 students</b> absent in 7-A today
+            <div class="chips"><span>Aarav Gupta</span><span>Diya Sharma</span><span>Mohit Yadav</span></div>
+            <div class="src a fade" data-w="Real">● Live from today's attendance</div></div>
+        </div>
+        <div class="bub me a up" style="--r:3.4s">Fee collection this month?</div>
+        <div class="bub bot a up" style="--r:4.1s;width:600px">
+          <div style="font-size:26px;color:#64748b;font-weight:700">Collected · December</div>
+          <div style="font-size:56px;font-weight:900;letter-spacing:-.03em">₹<span data-count="4.2" data-dec="1" data-at="4.2">0</span> L <span style="font-size:28px;color:#16a34a">86% of target</span></div>
+          <div class="bars"><i class="a" style="--r:4.3s;height:45%"></i><i class="a" style="--r:4.38s;height:62%"></i><i class="a" style="--r:4.46s;height:55%"></i><i class="a" style="--r:4.54s;height:78%"></i><i class="a" style="--r:4.62s;height:70%"></i><i class="a" style="--r:4.7s;height:96%"></i></div>
+          <div class="src a fade" data-w="data">● From your fee records</div></div>
+      </div>
+    </div>
+  </div></div>
+  <style>@keyframes phonein{from{opacity:0;transform:translateY(400px) rotate(6deg)}to{opacity:1;transform:none}}</style>
+</div></section>
+
+<!-- 4 CONTEXT : remembers who "Mohit" is -->
+<section class="scene" data-id="context"><div class="cam">
+  <div class="bg"></div>
+  <div class="blob" style="width:700px;height:700px;left:0;top:500px;background:#7c3aed;opacity:.4"></div>
+  <div class="head"><div class="k a up" style="--r:.05s">Follow-ups</div>
+    <h1 class="a up" style="--r:.15s">It <span class="grad">remembers.</span></h1></div>
+  <div class="phone" style="top:430px;height:960px"><div class="screen">
+    <div class="chead"><div class="orb"><div class="eyes"><i></i><i></i></div></div><div><b>AI Assistant</b><small>● online</small></div></div>
+    <div style="position:absolute;left:30px;top:160px;opacity:.55" class="bub bot"><b style="font-size:34px">3 students</b> absent in 7-A today
+      <div class="chips"><span>Aarav Gupta</span><span>Diya Sharma</span><span id="mchip" class="a" style="--r:.5s;animation-name:hl;animation-duration:.5s">Mohit Yadav</span></div></div>
+    <style>@keyframes hl{to{background:#38bdf8;color:#fff;box-shadow:0 0 30px #38bdf8}}</style>
+    <div class="bub me a up" style="--r:.2s;position:absolute;right:30px;top:440px">और <span class="a" style="--r:.6s;animation-name:hl2;animation-duration:.4s;border-radius:10px;padding:0 6px">Mohit</span> की fees?</div>
+    <style>@keyframes hl2{to{background:#7dd3fc;color:#0f1b33}}</style>
+    <svg style="position:absolute;inset:0;z-index:5" width="748" height="928"><path class="a draw" pathLength="1" style="--r:.6s;animation-duration:.6s" d="M560 368 C 640 400, 560 430, 520 462" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" fill="none" stroke-dasharray="1" /></svg>
+    <div class="a fade" style="--r:.75s;animation-duration:.2s;position:absolute;left:30px;top:600px"><div class="a out" style="--r:1.25s;animation-duration:.15s"><div class="typing"><span></span><span></span><span></span></div></div></div>
+    <div class="bub bot a up" style="--r:1.3s;position:absolute;left:30px;top:600px;width:640px;max-width:640px">
+      <b style="font-size:34px">Mohit Yadav</b> · 7-A<br>₹3,500 pending since November.
+      <div style="margin-top:18px;display:inline-block;background:#1d4ed8;color:#fff;border-radius:22px;padding:12px 22px;font-size:24px;font-weight:800">Send reminder to parent →</div></div>
+  </div></div>
+  <div class="a pop" data-w="knows" style="position:absolute;left:560px;top:1300px;background:#fff;color:var(--ink);border-radius:26px;padding:20px 30px;font-size:32px;font-weight:900;box-shadow:0 30px 60px rgba(0,0,0,.45),0 0 50px rgba(167,139,250,.6);z-index:9">🧠 Knows who you mean</div>
+</div></section>
+
+<!-- 5 AGENT : it acts -->
+<section class="scene" data-id="agent"><div class="cam">
+  <div class="bg"></div>
+  <div class="blob" style="width:900px;height:900px;left:100px;top:300px;background:#0e7490;opacity:.4"></div>
+  <!-- part A: kinetic -->
+  <div class="a out" data-w="Change" data-wo="-.55" style="animation-duration:.35s;position:absolute;inset:0">
+    <div class="a out" data-w="It#2" data-wo="-.15" style="animation-duration:.25s;position:absolute;left:0;right:0;top:700px;text-align:center;color:#fff;font-size:92px;font-weight:900;letter-spacing:-.04em;line-height:1.08">
+      <div class="a up" data-w="doesn't" data-wo="-.15">It doesn't just</div><div class="a up" data-w="answer" data-wo="-.15" style="color:#94a3b8">answer.</div></div>
+    <div class="ring a" data-w="acts" style="animation-name:shock;animation-duration:.9s;left:540px;top:860px;width:300px;height:300px;border:10px solid #38bdf8"></div>
+    <div class="a zoomin" data-w="It#2" style="animation-duration:.6s;position:absolute;left:0;right:0;top:700px;text-align:center;color:#fff;font-size:210px;font-weight:900;letter-spacing:-.05em">It <span class="grad">acts.</span></div>
+  </div>
+  <!-- part B: timetable + actions -->
+  <div class="a fade" data-w="Change" data-wo="-.4" style="animation-duration:.4s;position:absolute;inset:0">
+    <div class="head" style="top:150px"><div class="k">AI agent mode</div><h1 style="font-size:72px">Done <span class="grad">for you.</span></h1></div>
+    <div class="card a up" data-w="Change" data-wo="-.35" style="left:60px;top:390px;width:960px;padding:24px 22px">
+      <div style="font-size:26px;font-weight:900;padding:4px 12px 8px;display:flex;justify-content:space-between"><span>School Timetable · Monday</span><span style="color:#64748b">Periods 1–4</span></div>
+      <table class="tt"><tr><th></th><th>P1</th><th>P2</th><th>P3</th><th>P4</th></tr>
+        <tr><td class="cls">6-A</td><td id="cell" style="overflow:hidden">
+            <div class="a out" data-w="period" data-wo=".05" style="animation-duration:.2s;position:absolute;inset:0;display:flex;align-items:center;justify-content:center">Maths<br>Rahul V.</div>
+            <div class="a" data-w="period" data-wo=".05" style="animation-name:lit2;animation-duration:.3s;position:absolute;inset:0;border-radius:14px"></div>
+            <div class="a fade" data-w="period" data-wo=".15" style="animation-duration:.1s;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#075985"><span class="type a" data-w="period" data-wo=".15" style="animation-duration:.6s;animation-timing-function:steps(14,end)">Art &amp; Craft<br>Pooja S.</span></div></td>
+          <td>English<br>Neha K.</td><td>Science<br>Amit P.</td><td>Hindi<br>Sunita R.</td></tr>
+        <tr><td class="cls">6-B</td><td>Science<br>Amit P.</td><td>Maths<br>Rahul V.</td><td>Hindi<br>Sunita R.</td><td>SST<br>Vikas M.</td></tr>
+        <tr><td class="cls">7-A</td><td>English<br>Neha K.</td><td>SST<br>Vikas M.</td><td>Maths<br>Rahul V.</td><td>Science<br>Amit P.</td></tr>
+      </table>
+    </div>
+    <style>@keyframes lit2{to{background:#e0f2fe;box-shadow:inset 0 0 0 4px #38bdf8,0 0 30px rgba(56,189,248,.7)}}</style>
+    <div class="act a right" data-w="period" data-wo="-.1" style="top:930px"><span class="ic">📅</span>Change a period<span class="ok a pop" data-w="period" data-wo=".45">✓</span></div>
+    <div class="act a right" data-w="message" data-wo="-.05" style="top:1075px"><span class="ic">💬</span>Message parents<span class="ok a pop" data-w="parents" data-wo=".3">✓</span></div>
+    <div class="act a right" data-w="mark" data-wo="-.05" style="top:1220px"><span class="ic">🧑‍🏫</span>Mark teacher absent<span class="ok a pop" data-w="absent" data-wo=".2">✓</span></div>
+    <svg class="cur a" data-w="Change" data-wo="-.1" style="animation-name:agcur;animation-duration:.65s;animation-timing-function:cubic-bezier(.6,0,.2,1)" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#0f1b33" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    <style>@keyframes agcur{from{transform:translate(900px,1500px)}to{transform:translate(250px,590px)}}</style>
+    <div class="click a" data-w="period" style="left:262px;top:600px"></div>
+  </div>
+</div></section>
+
+<!-- 6 APPROVE : nothing saves without your yes -->
+<section class="scene" data-id="approve"><div class="cam">
+  <div class="bg"></div>
+  <div class="blob" style="width:800px;height:800px;left:200px;top:500px;background:#b45309;opacity:.25"></div>
+  <div class="head"><div class="k a up" style="--r:.05s">You stay in control</div>
+    <h1 class="a up" style="--r:.15s">Your <span class="grad">yes</span> first.</h1></div>
+  <div class="card a up" style="--r:.05s;left:90px;top:470px;width:900px;padding:40px 48px">
+    <div style="display:flex;align-items:center;justify-content:space-between"><div style="font-size:36px;font-weight:900">Review before saving</div><div style="font-size:24px;font-weight:800;color:#1d4ed8;background:#eef2ff;border-radius:16px;padding:8px 16px">✦ AI draft</div></div>
+    <div class="fld"><small>Action</small><b class="type a" style="--r:.3s;animation-duration:.35s;animation-timing-function:steps(10,end)">Change period</b></div>
+    <div class="fld"><small>Class</small><b class="type a" style="--r:.65s;animation-duration:.35s;animation-timing-function:steps(10,end)">6-A · Period 1</b></div>
+    <div class="fld"><small>Subject</small><b class="type a" style="--r:1.0s;animation-duration:.35s;animation-timing-function:steps(10,end)">Art &amp; Craft</b></div>
+    <div class="fld" style="border:0"><small>Teacher</small><b class="type a" style="--r:1.3s;animation-duration:.35s;animation-timing-function:steps(10,end)">Pooja Saxena</b></div>
+    <div style="position:relative;height:60px;margin-top:20px">
+      <div class="a fade" style="--r:1.45s;position:absolute;inset:0;display:flex;align-items:center;justify-content:center"><div class="a out" data-w="yes" data-wo=".1" style="animation-duration:.2s;border-radius:30px"><div style="animation:pulse 1s infinite;border-radius:30px;display:flex;align-items:center;gap:14px;font-size:26px;font-weight:800;color:#b45309;background:#fffbeb;border-radius:30px;padding:12px 26px"><span>⏳</span>Waiting for your approval</div></div></div>
+      <div class="a pop" data-w="yes" data-wo=".2" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#16a34a">✓ Saved · Timetable updated</div>
+    </div>
+    <div style="display:flex;gap:24px;margin-top:26px">
+      <div style="flex:1;height:96px;border-radius:26px;border:2px solid #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#475569">Cancel</div>
+      <div class="a" data-w="yes" data-wo=".05" style="animation-name:greenbtn;animation-duration:.3s;flex:1.4;height:96px;border-radius:26px;background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;box-shadow:0 0 40px rgba(29,78,216,.5)">Confirm ✓</div>
+    </div>
+  </div>
+  <div class="a pop" data-w="nothing" style="position:absolute;left:0;right:0;top:1320px;text-align:center"><span style="display:inline-block;background:rgba(255,255,255,.1);border:1.5px solid rgba(147,197,253,.45);border-radius:30px;padding:18px 32px;color:#e0f2fe;font-size:30px;font-weight:800">🔒 Role-based access · every step visible</span></div>
+  <svg class="cur a" style="--r:.25s;animation-name:apcur;animation-duration:3.1s;animation-timing-function:ease-in-out" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#0f1b33" stroke-width="1.5" stroke-linejoin="round"/></svg>
+  <style>@keyframes apcur{0%{transform:translate(880px,1250px)}10%{transform:translate(800px,625px)}22%{transform:translate(800px,725px)}33%{transform:translate(800px,830px)}43%{transform:translate(800px,935px)}70%{transform:translate(760px,1120px)}92%,100%{transform:translate(700px,1180px)}}</style>
+  <div class="click a" data-w="yes" style="left:712px;top:1192px"></div>
+</div></section>
+
+<!-- 7 VOICE : teachers speak to update plans -->
+<section class="scene" data-id="voice"><div class="cam">
+  <div class="bg"></div>
+  <div class="blob" style="width:800px;height:800px;left:150px;top:400px;background:#6d28d9;opacity:.4"></div>
+  <div class="head"><div class="k a up" style="--r:.05s">For teachers</div>
+    <h1 class="a up" style="--r:.15s">Just <span class="grad">speak.</span></h1></div>
+  <div class="ring a" style="--r:.2s;animation-name:ripple;animation-duration:1.4s;left:540px;top:640px;width:200px;height:200px;border:4px solid #a78bfa"></div>
+  <div class="ring a" style="--r:.9s;animation-name:ripple;animation-duration:1.4s;left:540px;top:640px;width:200px;height:200px;border:4px solid #38bdf8"></div>
+  <div class="ring a" style="--r:.05s;animation-name:popc;animation-duration:.7s;left:540px;top:640px;width:190px;height:190px;background:linear-gradient(135deg,#a78bfa,#1d4ed8);box-shadow:0 0 80px rgba(167,139,250,.8);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="90" height="90"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div>
+  <div class="a fade" style="--r:.3s;animation-duration:.3s"><div class="a out" style="--r:2.0s;animation-duration:.4s"><div class="wave" id="wave"></div></div></div>
+  <div class="a up" style="--r:.6s;position:absolute;left:0;right:0;top:860px;text-align:center"><span class="type a" style="--r:.7s;animation-duration:1.2s;animation-timing-function:steps(28,end);font-size:46px;font-weight:800;color:#fff;background:rgba(255,255,255,.08);border-radius:24px;padding:18px 30px">“Move Chapter 5 to Friday”</span></div>
+  <div class="a up" style="--r:.4s;position:absolute;left:70px;right:70px;top:1010px;display:flex;gap:14px">
+    <div class="day">Mon</div><div class="day">Tue</div><div class="day">Wed</div><div class="day">Thu</div><div class="day a" style="--r:2.25s;animation-name:fri;animation-duration:.4s">Fri</div>
+  </div>
+  <style>@keyframes fri{to{background:rgba(56,189,248,.18);border-color:#38bdf8;box-shadow:0 0 40px rgba(56,189,248,.5)}}</style>
+  <div class="a" style="--r:1.8s;animation-name:slidefri;animation-duration:.55s;animation-timing-function:cubic-bezier(.6,0,.2,1);--sx:382px;position:absolute;left:460px;top:1090px;width:160px;z-index:3">
+    <div class="a pop" style="--r:.5s;background:#fff;border-radius:18px;padding:14px 10px;text-align:center;color:var(--ink);font-size:22px;font-weight:900;box-shadow:0 14px 30px rgba(0,0,0,.4)">Ch 5<br><span style="font-size:18px;color:#6d28d9">Fractions</span></div></div>
+  <div class="a pop" data-w="plans" style="position:absolute;left:0;right:0;top:1300px;text-align:center"><span style="display:inline-block;background:#16a34a;color:#fff;border-radius:30px;padding:16px 34px;font-size:32px;font-weight:900;box-shadow:0 0 40px rgba(34,197,94,.6)">✓ Plan updated</span></div>
+</div></section>
+
+<!-- 8 OUTRO -->
+<section class="scene" data-id="outro"><div class="cam">
+  <div class="bg"></div>
+  <div class="blob" style="width:800px;height:800px;left:140px;top:300px;background:#1d4ed8;opacity:.5"></div>
+  <div class="ring a" style="--r:.1s;animation-name:ripple;animation-duration:2.4s;left:540px;top:620px;width:300px;height:300px;border:3px solid #38bdf8"></div>
+  <div class="ring a" style="--r:.7s;animation-name:ripple;animation-duration:2.4s;left:540px;top:620px;width:300px;height:300px;border:3px solid #a78bfa"></div>
+  <div class="ring a" style="--r:0s;animation-name:popc;animation-duration:.9s;left:540px;top:620px;width:240px;height:240px"><div class="orb" style="inset:0;animation:bob 1.4s ease-in-out infinite alternate"><div class="eyes"><i></i><i></i></div></div></div>
+  <div class="a zoomin" style="--r:.15s;animation-duration:1s;position:absolute;left:0;right:0;top:850px;display:flex;justify-content:center;align-items:center;gap:24px;font-size:100px;font-weight:900;letter-spacing:-.045em;color:#fff">
+    <svg viewBox="0 0 32 32" width="116" height="116"><rect width="32" height="32" rx="8" fill="#1d4ed8"/><path d="M16 7l10 5-10 5-10-5 10-5z" fill="#fff"/><path d="M10 15.5v4.2c0 1.6 2.7 3.3 6 3.3s6-1.7 6-3.3v-4.2l-6 3-6-3z" fill="#fff" opacity=".85"/></svg>SchoolOS AI</div>
+  <div class="a up" data-w="Your" style="position:absolute;left:0;right:0;top:1040px;text-align:center;color:#fff;font-size:76px;font-weight:900;letter-spacing:-.04em">Your smartest</div>
+  <div class="a up" data-w="staff" style="position:absolute;left:0;right:0;top:1130px;text-align:center;font-size:76px;font-weight:900;letter-spacing:-.04em"><span class="grad">staff member.</span></div>
+  <div class="a pop" data-w="member" data-wo=".2" style="position:absolute;left:0;right:0;top:1330px;text-align:center"><span style="display:inline-block;background:#fff;color:var(--ink);border-radius:60px;padding:26px 50px;font-size:40px;font-weight:900;box-shadow:0 0 60px rgba(56,189,248,.6)">Book a demo · 92195 83594</span></div>
+  <div class="a fade" style="--r:4.85s;animation-duration:.4s;position:absolute;inset:0;background:#000;z-index:20"></div>
+</div></section>
+
+<!-- persistent overlays -->
+<div id="brand" style="z-index:1001;position:absolute;left:0;right:0;top:70px;display:flex;justify-content:center;align-items:center;gap:14px;color:#fff;font-size:34px;font-weight:900;letter-spacing:-.02em;opacity:.9"><svg viewBox="0 0 32 32" width="44" height="44"><rect width="32" height="32" rx="8" fill="#1d4ed8"/><path d="M16 7l10 5-10 5-10-5 10-5z" fill="#fff"/><path d="M10 15.5v4.2c0 1.6 2.7 3.3 6 3.3s6-1.7 6-3.3v-4.2l-6 3-6-3z" fill="#fff" opacity=".85"/></svg>SchoolOS AI</div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:520px;background:linear-gradient(180deg,rgba(2,5,13,0),rgba(2,5,13,.85) 55%);z-index:1000;pointer-events:none"></div>
+<div id="subs" style="z-index:1003;position:absolute;left:60px;right:60px;top:1560px;text-align:center;font-size:64px;font-weight:900;line-height:1.15;letter-spacing:-.03em;color:#fff;text-shadow:0 6px 24px rgba(0,0,0,.6)"></div>
+<div id="prog" style="z-index:1004;position:absolute;left:0;bottom:0;height:8px;width:0;background:linear-gradient(90deg,#38bdf8,#a78bfa)"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+// stars
+$('stars').innerHTML=Array.from({length:70},(_,i)=>{const x=(i*137.5)%1080,y=(i*89.3)%820+20,d=((i*.37)%1.6).toFixed(2);return `<i class="star" style="left:${x}px;top:${y}px;animation-delay:-${d}s;width:${2+i%3}px;height:${2+i%3}px"></i>`}).join('');
+// windows: 4 x 2 grid, one lights up
+const W=[];for(let r=0;r<2;r++)for(let c=0;c<4;c++)W.push([c,r]);
+$('wins').innerHTML=W.map(([c,r])=>{const x=[60,190,450,580][c],y=[160,320][r],on=c===3&&r===0;
+  return `<div class="win${on?' a':''}" ${on?'data-w="never" data-wo="-.1"':''} style="left:${x}px;top:${y}px;${on?'animation-name:lit;animation-duration:.5s':''}"></div>`}).join('');
+// meet sparks
+$('sparks').innerHTML=Array.from({length:14},(_,i)=>`<div class="a" style="--r:.1s;animation-name:spark;animation-duration:1.2s;position:absolute;left:0;top:0;--rot:${i*360/14}deg;font-size:${28+(i%3)*12}px;color:${['#7dd3fc','#c4b5fd','#fff'][i%3]}">✦</div>`).join('');
+// waveform
+$('wave').innerHTML=Array.from({length:32},(_,i)=>`<i style="animation-duration:${(.28+((i*7)%9)*.05).toFixed(2)}s;animation-delay:-${((i*.13)%1).toFixed(2)}s"></i>`).join('');
+
+// timeline wiring
+const scenes={};document.querySelectorAll('.scene').forEach(s=>scenes[s.dataset.id]=s);
+for(const x of TL){const s=scenes[x.id];s.style.setProperty('--t0',x.s+'s');s.dataset.s=x.s;s.dataset.e=x.e;}
+// word-synced cues: data-w="word" or "word#n" (nth occurrence), data-wo = offset seconds
+const norm=w=>w.toLowerCase().replace(/[^a-z0-9'ऀ-ॿ-]/g,'');
+document.querySelectorAll('[data-w]').forEach(el=>{
+  const x=TL.find(t=>t.id===el.closest('.scene').dataset.id);
+  const [w,n]=el.dataset.w.split('#');let k=+(n||1),hit=null;
+  for(const ww of x.words){if(norm(ww[1])===norm(w)&&--k===0){hit=ww;break;}}
+  if(!hit){console.warn('no word',el.dataset.w,x.id);return;}
+  el.style.setProperty('--r',(x.vo-x.s+hit[0]+(+el.dataset.wo||0)).toFixed(3)+'s');
+});
+const counters=[...document.querySelectorAll('[data-count]')];
+let FL2=0;const flashes=[TL.find(x=>x.id==='meet').s];
+{const ag=TL.find(x=>x.id==='agent');FL2=ag.vo+ag.words.find(w=>w[1]==='acts')[0];}
+const ease=x=>1-Math.pow(1-x,3), cl=x=>Math.max(0,Math.min(1,x));
+const OUT=TL.find(x=>x.id==='outro');
+window.renderAt=function(t){
+  for(const a of document.getAnimations()){a.pause();a.currentTime=t*1000;}
+  for(const x of TL){const s=scenes[x.id],F=.28;
+    let o=cl((t-(x.s-F))/F); if(x.s===0) o=1; if(t>=x.e) o=0; s.style.opacity=o; s.style.zIndex=Math.round(x.s*10);
+    const lt=t-(x.s-F), en=ease(cl(lt/.55)), push=1+.04*cl((t-x.s)/(x.e-x.s));
+    s.firstElementChild.style.transform=`scale(${((1.12-.12*en)*push).toFixed(4)})`;
+    s.firstElementChild.style.filter=en<.99?`blur(${(18*(1-en)).toFixed(1)}px)`:'none';}
+  for(const c of counters){const sc=c.closest('.scene'),t1=+sc.dataset.s+ +c.dataset.at,v=+c.dataset.count*ease(cl((t-t1)/1.0));c.textContent=c.dataset.dec?v.toFixed(+c.dataset.dec):Math.round(v);}
+  let f=0;for(const ft of flashes){f=Math.max(f,t<ft?cl(1-(ft-t)/.15)*.9:cl(1-(t-ft)/.5)*.9);}f=Math.max(f,t<FL2?cl(1-(FL2-t)/.08)*.35:cl(1-(t-FL2)/.3)*.35);
+  $('flash').style.opacity=f;
+  let html='';
+  for(const x of TL){ if(x.id==='outro') continue; if(t>=x.vo-.05 && t<=x.vo+x.dur+.15 && t<x.e){ const lt=t-x.vo;
+      html=x.words.filter(w=>w[0]<=lt+.02).map((w,i,arr)=>{const age=lt-w[0],k=cl(age/.16),cur=i===arr.length-1&&lt<x.dur+.05;
+        return `<span style="display:inline-block;margin:0 .13em;opacity:${k};transform:translateY(${(1-k)*22}px) scale(${(1+.25*(1-k)).toFixed(3)});color:${cur?'#38bdf8':'#fff'}">${w[1]}</span>`}).join('');}}
+  $('subs').innerHTML=html;
+  $('brand').style.opacity=.9*(1-cl((t-OUT.s+.3)/.3));
+  $('prog').style.width=(1080*cl(t/TOTAL)).toFixed(1)+'px';
+};
+renderAt(0);
+</script>
+</body></html>

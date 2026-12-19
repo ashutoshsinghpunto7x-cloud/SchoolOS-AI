@@ -1,0 +1,370 @@
+{
+ "hook": {
+  "file": "vo_hook.wav",
+  "dur": 2.983,
+  "text": "What if your school had a staff member... who never sleeps?",
+  "words": [
+   [
+    0.0,
+    "What"
+   ],
+   [
+    0.236,
+    "if"
+   ],
+   [
+    0.378,
+    "your"
+   ],
+   [
+    0.531,
+    "school"
+   ],
+   [
+    0.861,
+    "had"
+   ],
+   [
+    1.062,
+    "a"
+   ],
+   [
+    1.132,
+    "staff"
+   ],
+   [
+    1.521,
+    "member"
+   ],
+   [
+    2.158,
+    "who"
+   ],
+   [
+    2.264,
+    "never"
+   ],
+   [
+    2.571,
+    "sleeps"
+   ]
+  ]
+ },
+ "meet": {
+  "file": "vo_meet.wav",
+  "dur": 2.325,
+  "text": "Meet the SchoolOS AI Assistant.",
+  "words": [
+   [
+    0.0,
+    "Meet"
+   ],
+   [
+    0.339,
+    "the"
+   ],
+   [
+    0.456,
+    "SchoolOS"
+   ],
+   [
+    1.263,
+    "AI"
+   ],
+   [
+    1.667,
+    "Assistant"
+   ]
+  ]
+ },
+ "ask": {
+  "file": "vo_ask.wav",
+  "dur": 5.717,
+  "text": "Ask anything, in Hindi or English. Real answers, from your school's own data.",
+  "words": [
+   [
+    0.0,
+    "Ask"
+   ],
+   [
+    0.34,
+    "anything"
+   ],
+   [
+    1.053,
+    "in"
+   ],
+   [
+    1.228,
+    "Hindi"
+   ],
+   [
+    1.656,
+    "or"
+   ],
+   [
+    1.853,
+    "English"
+   ],
+   [
+    3.174,
+    "Real"
+   ],
+   [
+    3.47,
+    "answers"
+   ],
+   [
+    4.27,
+    "from"
+   ],
+   [
+    4.478,
+    "your"
+   ],
+   [
+    4.61,
+    "school's"
+   ],
+   [
+    5.114,
+    "own"
+   ],
+   [
+    5.323,
+    "data"
+   ]
+  ]
+ },
+ "context": {
+  "file": "vo_context.wav",
+  "dur": 2.971,
+  "text": "Ask a follow-up... it knows exactly who you mean.",
+  "words": [
+   [
+    0.0,
+    "Ask"
+   ],
+   [
+    0.349,
+    "a"
+   ],
+   [
+    0.433,
+    "follow-up"
+   ],
+   [
+    1.298,
+    "it"
+   ],
+   [
+    1.466,
+    "knows"
+   ],
+   [
+    1.743,
+    "exactly"
+   ],
+   [
+    2.32,
+    "who"
+   ],
+   [
+    2.5,
+    "you"
+   ],
+   [
+    2.644,
+    "mean"
+   ]
+  ]
+ },
+ "agent": {
+  "file": "vo_agent.wav",
+  "dur": 6.983,
+  "text": "And it doesn't just answer. It acts. Change a period, message parents, mark a teacher absent.",
+  "words": [
+   [
+    0.0,
+    "And"
+   ],
+   [
+    0.153,
+    "it"
+   ],
+   [
+    0.25,
+    "doesn't"
+   ],
+   [
+    0.587,
+    "just"
+   ],
+   [
+    0.87,
+    "answer"
+   ],
+   [
+    2.081,
+    "It"
+   ],
+   [
+    2.287,
+    "acts"
+   ],
+   [
+    3.537,
+    "Change"
+   ],
+   [
+    3.874,
+    "a"
+   ],
+   [
+    3.94,
+    "period"
+   ],
+   [
+    4.614,
+    "message"
+   ],
+   [
+    4.972,
+    "parents"
+   ],
+   [
+    5.711,
+    "mark"
+   ],
+   [
+    6.016,
+    "a"
+   ],
+   [
+    6.081,
+    "teacher"
+   ],
+   [
+    6.516,
+    "absent"
+   ]
+  ]
+ },
+ "approve": {
+  "file": "vo_approve.wav",
+  "dur": 3.474,
+  "text": "You watch every step... and nothing saves without your yes.",
+  "words": [
+   [
+    0.0,
+    "You"
+   ],
+   [
+    0.162,
+    "watch"
+   ],
+   [
+    0.498,
+    "every"
+   ],
+   [
+    0.845,
+    "step"
+   ],
+   [
+    1.447,
+    "and"
+   ],
+   [
+    1.609,
+    "nothing"
+   ],
+   [
+    2.003,
+    "saves"
+   ],
+   [
+    2.489,
+    "without"
+   ],
+   [
+    2.94,
+    "your"
+   ],
+   [
+    3.137,
+    "yes"
+   ]
+  ]
+ },
+ "voice": {
+  "file": "vo_voice.wav",
+  "dur": 3.118,
+  "text": "Teachers simply speak, to update their lesson plans.",
+  "words": [
+   [
+    0.0,
+    "Teachers"
+   ],
+   [
+    0.484,
+    "simply"
+   ],
+   [
+    0.908,
+    "speak"
+   ],
+   [
+    1.663,
+    "to"
+   ],
+   [
+    1.757,
+    "update"
+   ],
+   [
+    2.194,
+    "their"
+   ],
+   [
+    2.347,
+    "lesson"
+   ],
+   [
+    2.712,
+    "plans"
+   ]
+  ]
+ },
+ "outro": {
+  "file": "vo_outro.wav",
+  "dur": 4.163,
+  "text": "SchoolOS AI. Your smartest staff member.",
+  "words": [
+   [
+    0.0,
+    "SchoolOS"
+   ],
+   [
+    0.846,
+    "AI"
+   ],
+   [
+    2.45,
+    "Your"
+   ],
+   [
+    2.684,
+    "smartest"
+   ],
+   [
+    3.362,
+    "staff"
+   ],
+   [
+    3.765,
+    "member"
+   ]
+  ]
+ }
+}
