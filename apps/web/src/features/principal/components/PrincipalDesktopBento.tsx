@@ -1,5 +1,5 @@
 import { useMemo, useState, type HTMLAttributes } from 'react';
-import { Check, Clock, Loader2, RefreshCw } from 'lucide-react';
+import { Check, Clock, Loader2, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import type { LeaveRequest, NeedsSubstituteEntry, PrincipalAlert, StaffPresenceEntry } from '@schoolos/types';
 import { useStaffPresence } from '@/features/employees/hooks/useStaffAttendance';
@@ -16,7 +16,7 @@ import {
   DesktopTodoCard,
   PresenceFace,
   PresenceLegendPill,
-  BentoGreeting,
+  longDate,
   type BentoTodoItem,
   type RailItem,
 } from '@/components/dashboard/DesktopBentoBlocks';
@@ -55,6 +55,7 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
   const { onNavigate } = props;
   return (
     <BentoShell
+      hideBanner
       rail={
         <DesktopLeftIconRail
           items={props.railItems}
@@ -88,17 +89,23 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
   const [group, setGroup] = useState<'teachers' | 'all'>('teachers');
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
-  const people = useMemo(
+  const groupPeople = useMemo(
     () => (presence?.staff ?? []).filter((p) => group === 'all' || p.group === 'teachers'),
     [presence, group],
   );
+  const q = query.trim().toLowerCase();
+  const people = useMemo(
+    () => (q ? groupPeople.filter((p) => `${p.fullName} ${p.designation ?? ''}`.toLowerCase().includes(q)) : groupPeople),
+    [groupPeople, q],
+  );
   const counts = useMemo(() => {
     const c: Record<StaffPresenceEntry['state'], number> = { arrived: 0, absent: 0, expected: 0, on_leave: 0 };
-    people.forEach((p) => { c[p.state]++; });
+    groupPeople.forEach((p) => { c[p.state]++; });
     return c;
-  }, [people]);
-  const shown = expanded ? people : people.slice(0, FACES_COLLAPSED);
+  }, [groupPeople]);
+  const shown = expanded || q ? people : people.slice(0, FACES_COLLAPSED);
   const selectedPerson = people.find((p) => p.employeeId === selected);
 
   const uncoveredClasses = useMemo(
@@ -108,12 +115,29 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
 
   return (
     <BentoCard tone="lavender" className="col-span-12 xl:col-span-8 p-7">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <BentoGreeting greetingText={greetingText} firstName={name} />
-        {presence && <PresenceLegendPill counts={counts} />}
+      <div className="flex items-center gap-6">
+        <div className="min-w-0 shrink-0 max-w-[48%]">
+          <h1 className="m-0 text-[30px] min-[1400px]:text-[34px] leading-[40px] font-bold text-[#1B2A4E] truncate font-['Baloo_2','DM_Sans',sans-serif]">
+            {greetingText}{name ? `, ${name}` : ''}
+          </h1>
+          <p className="m-0 text-[16px] leading-[22px] text-[#2F3E60]">{longDate()}</p>
+        </div>
+        <label className="ml-auto flex-1 min-w-0 max-w-[440px] h-[58px] px-6 flex items-center gap-3.5 rounded-full bg-white border-[3px] border-[#8E70D6] focus-within:border-[#5B3BB0]">
+          <Search className="w-5 h-5 text-[#4B36A0] shrink-0" strokeWidth={2.4} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setSelected(null); }}
+            placeholder="Find a teacher or staff member"
+            aria-label="Find a teacher or staff member"
+            className="w-full min-w-0 bg-transparent text-[17px] text-[#1B2A4E] placeholder:text-[#5F6880] outline-none focus-visible:outline-none"
+          />
+        </label>
       </div>
 
-      <div className="flex items-center gap-2 mt-5 mb-3">
+      {presence && <div className="mt-5"><PresenceLegendPill counts={counts} /></div>}
+
+      <div className="flex items-center gap-2 mt-4 mb-3">
         {(['teachers', 'all'] as const).map((g) => (
           <button
             key={g}
@@ -137,14 +161,14 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
         <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#1B2A4E]" /></div>
       ) : people.length === 0 ? (
         <p className="py-10 text-center text-[15px] text-[#55607A]">
-          {isError ? "Couldn't load staff attendance." : 'No staff on the roll yet. Add them under People → Employees.'}
+          {isError ? "Couldn't load staff attendance." : q ? `No one found for “${query.trim()}”.` : 'No staff on the roll yet. Add them under People → Employees.'}
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-x-3 gap-y-5">
           {shown.map((p) => (
             <PresenceFace key={p.employeeId} person={p} onClick={() => setSelected((s) => (s === p.employeeId ? null : p.employeeId))} />
           ))}
-          {people.length > FACES_COLLAPSED && (
+          {!q && people.length > FACES_COLLAPSED && (
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}

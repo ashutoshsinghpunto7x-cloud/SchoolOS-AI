@@ -74,9 +74,9 @@ export function BentoGreeting({ greetingText, firstName }: { greetingText: strin
  * The seasonal banner is drawn here (AppLayout's copy is hidden on lg via
  * `[data-bento-shell]`) so the rail starts at the very top, beside it.
  */
-export function BentoShell({ rail, children }: { rail: ReactNode; children: ReactNode }) {
+export function BentoShell({ rail, children, hideBanner = false }: { rail: ReactNode; children: ReactNode; hideBanner?: boolean }) {
   const { user } = useAuth();
-  const bannerShown = useGreetingBannerShown();
+  const bannerShown = useGreetingBannerShown() && !hideBanner;
   return (
     <div data-bento-shell className="hidden lg:flex flex-1 min-h-0 w-full bg-white font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       {rail}
