@@ -96,7 +96,7 @@ async function translateBatch(items: Translatable[]): Promise<(TextTranslation |
     if (!r) return undefined;
     const language = otherLanguage(languageOf(item.title));
     // A reply in the wrong script would be worse than showing the original.
-    if ((language === 'hi') !== DEVANAGARI.test(r.title) && /[a-z\u0900-\u097F]/i.test(item.title)) return undefined;
+    if ((language === 'hi') !== DEVANAGARI.test(r.title) && (/[a-z]/i.test(item.title) || DEVANAGARI.test(item.title))) return undefined;
     return {
       language,
       title: r.title.slice(0, 400),
