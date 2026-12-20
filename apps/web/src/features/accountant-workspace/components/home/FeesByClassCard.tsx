@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PanelTopClose } from 'lucide-react';
 import type { AccountantHomeData } from '@schoolos/types';
 import { cn } from '@/lib/utils';
 import { useSendFeeReminders } from '../../hooks/useAccountantHome';
@@ -13,7 +14,7 @@ function greeting(): string {
 }
 
 /** Greeting, this month's two totals, and how many students in each class have paid. */
-export function FeesByClassCard({ firstName, home }: { firstName: string; home: AccountantHomeData }) {
+export function FeesByClassCard({ home, onCollapse }: { home: AccountantHomeData; onCollapse: () => void }) {
   const { fees, today, monthEnd } = home;
   const [chosen, setChosen] = useState<string | null>(null);
   const { mutate: remind, isPending } = useSendFeeReminders();
@@ -29,8 +30,12 @@ export function FeesByClassCard({ firstName, home }: { firstName: string; home: 
   return (
     <section className="h-full min-h-0 rounded-[32px] bg-[#E3D2FC] px-7 pt-5 pb-5 flex flex-col">
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 pt-0.5">
-          <h1 className={cn(HEADING, 'text-[34px] leading-[38px] truncate')}>{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
+        <button type="button" onClick={onCollapse} title="Hide this to make room for fee collection" aria-label="Hide fees by class"
+          className="-ml-3 -mt-1 w-10 h-10 shrink-0 rounded-full bg-white/60 hover:bg-white text-[#1B2A4E] flex items-center justify-center cursor-pointer">
+          <PanelTopClose className="w-5 h-5" />
+        </button>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h1 className={cn(HEADING, 'text-[34px] leading-[38px] truncate')}>{greeting()}</h1>
           <p className="text-[16px] leading-6 text-[#3B4368]">
             {todayDate.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}
           </p>

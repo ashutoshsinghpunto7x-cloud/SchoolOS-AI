@@ -162,7 +162,7 @@ export function AccountantDashboard() {
     (data?.todayPaidOut?.online ?? 0) +
     (data?.todayPaidOut?.bankTransfer ?? 0);
 
-  if (showLaptopHome) return <AccountantHome firstName={user?.firstName ?? ''} />;
+  if (showLaptopHome) return <AccountantHome />;
 
   return (
     <div className="flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
