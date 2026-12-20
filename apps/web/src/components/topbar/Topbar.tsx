@@ -18,6 +18,7 @@ import { SiriMiniOrb } from '@/features/companion/CompanionBuddy';
 import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSettings';
 import { getHomePathForRole } from '@/features/auth/utils/roleHome';
 import { goBackOrFallback } from '@/lib/navigation';
+import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
 import { openFeedback } from '@/features/feedback/openFeedback';
 import fnicLogo from '@/assets/illustrations/fnic-logo.jpg';
 
@@ -322,6 +323,8 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
   const isAccountant = user?.role === 'accountant';
   const isTeacher = user?.role === 'teacher';
   const isReception = user?.role === 'reception';
+  // Ops Centre "new-dashboard-ui" flag: off = reception/accountant laptops get the previous top bar.
+  const newUi = useNewDashboardUi();
   // 'incharge' mirrors 'principal' 1:1 today — same topbar behavior.
   const isPrincipal = user?.role === 'principal' || user?.role === 'incharge';
   // Reception, Administration, and any other role landing on this generic
@@ -420,11 +423,11 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
     return (
       <>
         {/* Reception and accounts swap this bar for a text menu on laptops; their left rail comes from AppLayout. */}
-        {isReception && <ReceptionTopNav account={desktopAccount} />}
-        {isAccountant && <AccountantTopNav account={desktopAccount} />}
+        {isReception && newUi && <ReceptionTopNav account={desktopAccount} />}
+        {isAccountant && newUi && <AccountantTopNav account={desktopAccount} />}
 
         {/* Desktop Top App Bar (Exact 76px Spec Match) */}
-        <header className={cn("hidden md:flex h-[76px] shrink-0 bg-white border-b border-[#E8E2D6] px-7 items-center justify-between sticky top-0 z-40 shadow-[0_1px_3px_rgba(27,42,78,0.03)] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]", (isReception || isAccountant) && 'lg:hidden')}>
+        <header className={cn("hidden md:flex h-[76px] shrink-0 bg-white border-b border-[#E8E2D6] px-7 items-center justify-between sticky top-0 z-40 shadow-[0_1px_3px_rgba(27,42,78,0.03)] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]", (isReception || isAccountant) && newUi && 'lg:hidden')}>
           {/* Left: Back button (when on inner screen) + Logo + Title */}
           <div className="flex items-center gap-2.5 min-w-[230px] shrink-0">
             {!isAtHome && (

@@ -16,6 +16,8 @@ import { SubstitutionPlan, localDateString } from '@/features/timetable/componen
 import { getPrincipalPagePath } from '@/components/topbar/AppLauncherModal';
 import { PrincipalDesktopBento, PrincipalTodo } from '../components/PrincipalDesktopBento';
 import { useDragReorder } from '@/hooks/useDragReorder';
+import { useFeatureFlags } from '@/lib/featureFlags';
+import { NEW_DASHBOARD_UI_FLAG } from '@/hooks/useNewDashboardUi';
 
 // Principal home — every number on this page comes from the live API
 // (/principal/dashboard, attendance analytics, and the four pending-approval
@@ -61,6 +63,9 @@ export const PrincipalWorkspace = () => {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const bannerShown = useAmbientWinter(user?.role).active;
+  // Ops Centre "new-dashboard-ui" flag: off = laptops get the previous (pre-bento) dashboard.
+  const { flags } = useFeatureFlags();
+  const newUi = flags[NEW_DASHBOARD_UI_FLAG] !== false;
   const [showMoreLinks, setShowMoreLinks] = useState(false);
   const [halfDayOpen, setHalfDayOpen] = useState(false);
   // Upper-deck icons can be dragged into the principal's own order; the first
@@ -156,7 +161,7 @@ export const PrincipalWorkspace = () => {
   return (
     <div className="flex-1 w-full overflow-x-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
       {/* Laptop / Desktop Bento Dashboard (mobile UI stays untouched below) */}
-      <PrincipalDesktopBento
+      {newUi && <PrincipalDesktopBento
         firstName={firstName}
         greetingText={greeting()}
         railItems={orderedLinks.map((q) => ({
@@ -178,9 +183,9 @@ export const PrincipalWorkspace = () => {
         alerts={alerts}
         approvalsLoading={!leaves || !tests || !discounts || !changeRequests}
         onNavigate={navigate}
-      />
+      />}
 
-      <div className="lg:hidden w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6">
+      <div className={`${newUi ? 'lg:hidden ' : ''}w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6`}>
         {!bannerShown && (
           <div className="text-center">
             <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">

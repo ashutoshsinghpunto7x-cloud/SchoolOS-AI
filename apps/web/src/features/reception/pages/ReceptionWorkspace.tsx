@@ -23,7 +23,7 @@ import { useFollowUps } from '@/features/enquiries/hooks/useFollowUps';
 import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
 import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEventsWidget';
 import { ProactiveAgentInsightsCard } from '@/features/communication/components/ProactiveAgentInsightsCard';
-import { useIsDesktop } from '@/hooks/useIsDesktop';
+import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
 import { ReceptionDesktopHome } from '../components/home/ReceptionDesktopHome';
 import { localDateString } from '@/lib/date';
 
@@ -527,7 +527,7 @@ export const ReceptionWorkspace = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const isReception = user?.role === 'reception';
-  const isDesktop = useIsDesktop();
+  const isDesktop = useNewDashboardUi();
 
   // Today's attendance, as submitted by teachers across every class — admin
   // needs visibility into this without having to open the separate

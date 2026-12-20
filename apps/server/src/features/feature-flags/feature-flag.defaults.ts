@@ -42,6 +42,17 @@ export const DEFAULT_FEATURES: DefaultFeature[] = [
     status: 'enabled',
     visibilityMode: 'everyone',
   },
+  {
+    key: 'new-dashboard-ui',
+    name: 'Laptop Dashboards — New UI',
+    description:
+      'The redesigned laptop dashboards for Principal, Reception and Accountant (side rail, top menu, bento home). ' +
+      'Use Emergency Rollback to instantly send every laptop back to the previous dashboard UI; Enable brings the new UI back. ' +
+      'Phones are not affected. No redeploy needed.',
+    version: '1.0',
+    status: 'enabled',
+    visibilityMode: 'everyone',
+  },
 ];
 
 export async function ensureDefaultFeatures(): Promise<void> {

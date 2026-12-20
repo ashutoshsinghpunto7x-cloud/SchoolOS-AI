@@ -19,7 +19,7 @@ import { WhatsNewPopup } from '@/features/feedback/WhatsNewPopup';
 import { GeoAutoCheckIn } from '@/features/employees/components/GeoAutoCheckIn';
 import { ReceptionRail } from '@/features/reception/components/shell/ReceptionRail';
 import { AccountantRail } from '@/features/accountant-workspace/components/shell/AccountantRail';
-import { useIsDesktop } from '@/hooks/useIsDesktop';
+import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
 import { MobileDock } from './MobileDock';
 import { SnowCanvas } from '@/features/teacher-workspace/winter/SnowCanvas';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
@@ -40,7 +40,8 @@ function AppLayoutInner() {
   const isDriver = user?.role === 'driver';
   const isReception = user?.role === 'reception';
   const isAccountant = user?.role === 'accountant';
-  const isDesktop = useIsDesktop();
+  // Ops Centre "new-dashboard-ui" flag: off = laptops get the previous UI (no rail).
+  const newUi = useNewDashboardUi();
   const mainRef = useRef<HTMLElement>(null);
 
   // Read the shared theme — safe because this component is always wrapped in
@@ -53,7 +54,7 @@ function AppLayoutInner() {
   // Seasonal winter look for every non-teacher dashboard (teacher has its own).
   const ambient = useAmbientWinter(user?.role);
   // The reception and accounts laptop dashboards have their own full-colour design, so no snow there.
-  const winterOn = ambient.active && !isDark && !((isReception || isAccountant) && isDesktop);
+  const winterOn = ambient.active && !isDark && !((isReception || isAccountant) && newUi);
 
   // Ops Center > Module Access — if the current page's module is currently
   // restricted, swap only the page content for a notice; sidebar/topbar and
@@ -115,8 +116,8 @@ function AppLayoutInner() {
 
       {/* Left sidebar removed — all workspace roles use the Chrome-like Topbar 9-dot launcher
           on desktop and the sticky bottom capsule dock on mobile. */}
-      {isReception && <ReceptionRail />}
-      {isAccountant && <AccountantRail />}
+      {isReception && newUi && <ReceptionRail />}
+      {isAccountant && newUi && <AccountantRail />}
       <div className="flex flex-1 flex-col min-h-0 min-w-0">
         {!isParentWorkspace && !isDriver && (
           <Topbar onMenuToggle={() => setSidebarOpen(prev => !prev)} />

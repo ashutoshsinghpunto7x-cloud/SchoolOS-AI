@@ -8,7 +8,7 @@ import { useCreateDeskEntry } from '../hooks/useReceiptsCenter';
 import { DESK_PAYMENT_MODE_OPTIONS, type DeskEntry, type DeskPaymentMode } from '../api/receipts-center.api';
 import { DeskEntryList, deliverEntryPdf } from '../components/DeskEntryList';
 import { AccountantHome } from '../components/home/AccountantHome';
-import { useIsDesktop } from '@/hooks/useIsDesktop';
+import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -66,7 +66,7 @@ const OTHER_PAYMENT_CATEGORIES = [
 export function AccountantDashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isDesktop = useIsDesktop();
+  const isDesktop = useNewDashboardUi();
   const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
 
   const paramTab = searchParams.get('tab');
