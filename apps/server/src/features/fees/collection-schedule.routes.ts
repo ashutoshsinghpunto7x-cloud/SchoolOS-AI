@@ -7,7 +7,7 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/', collectionScheduleController.list);
+router.get('/', authorize('admin', 'principal', 'accountant'), collectionScheduleController.list);
 router.post('/', authorize('admin', 'principal', 'accountant'), collectionScheduleController.upsert);
 router.post('/use-default', authorize('admin', 'principal', 'accountant'), collectionScheduleController.useDefaultSchedule);
 router.delete('/:depositMonth', authorize('admin', 'principal', 'accountant'), collectionScheduleController.remove);
