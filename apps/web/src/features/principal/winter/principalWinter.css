@@ -1,0 +1,84 @@
+/* Winter scene for the principal's laptop home (see PrincipalWinterScene.tsx).
+   Everything is scoped to the bento shell marked [data-principal-winter], which
+   only renders on lg screens while the winter look is on. */
+
+:root { --pw-s: 1.35; }
+
+/* Icy blue page behind the cards (replaces the plain white laptop page). */
+@media (min-width: 1024px) {
+  .tw-ambient.tw-ambient:has([data-principal-winter]) {
+    background:
+      radial-gradient(60% 40% at 70% 0%, rgba(255, 255, 255, 0.7), transparent 70%),
+      linear-gradient(180deg, #c8ddf8 0%, #d6e8fd 45%, #dcebfe 100%) !important;
+  }
+  .tw-ambient.tw-ambient:has([data-principal-winter])::before { display: none; }
+  .tw-ambient:has([data-principal-winter]) header {
+    background: rgba(255, 255, 255, 0.38) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.7) !important;
+    box-shadow: none !important;
+  }
+  /* The windy snowfall below replaces the plain one on this page. */
+  .tw-ambient:has([data-principal-winter]) .tw-fx { display: none; }
+}
+
+.pw-winter { background: transparent !important; }
+
+/* Frosted glass cards. `isolation` lets the art sit between the card's own
+   background and its content (art uses z-index: -1). No backdrop-filter: it
+   would trap the cards' fixed-position popups inside the card. */
+.pw-glass {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, rgba(242, 248, 255, 0.78), rgba(224, 237, 253, 0.66));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 12px 30px -16px rgba(55, 95, 165, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Shortcut capsule, message-channel switch and green buttons in winter colours. */
+.pw-winter nav[aria-label='Shortcuts'] {
+  background: rgba(242, 248, 255, 0.75) !important;
+  border-color: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 12px 30px -16px rgba(55, 95, 165, 0.45) !important;
+}
+.pw-winter [class*='bg-[#F5D77E]'] { background: rgba(205, 222, 245, 0.7) !important; }
+.pw-winter .bg-\[\#1E6B3A\] { background-color: #1f3a63 !important; }
+.pw-winter .bg-\[\#1E6B3A\]:hover { background-color: #182f52 !important; }
+
+/* ── painted art ─────────────────────────────────────────── */
+.pw-art {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+}
+.pw-art > img, .pw-sway > img, .pw-branches > img { display: block; width: 100%; height: 100%; }
+.pw-hero-top { top: 0; right: 0; width: calc(340px * var(--pw-s)); aspect-ratio: 340 / 62; }
+.pw-hero-forest { right: 0; bottom: 0; width: calc(425px * var(--pw-s)); aspect-ratio: 425 / 102; }
+.pw-cal-flakes { right: 0; bottom: 0; width: calc(91px * var(--pw-s)); aspect-ratio: 91 / 81; animation: pw-twinkle 5s ease-in-out infinite; }
+.pw-att-scene { left: 0; right: 0; bottom: 0; aspect-ratio: 328 / 112; }
+
+.pw-sway { position: absolute; transform-origin: 50% 100%; will-change: transform; }
+
+.pw-branches {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 39; /* just under the see-through top bar, so the logo stays on top */
+  width: calc(92px * var(--pw-s));
+  aspect-ratio: 92 / 82;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.pw-snow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 41; }
+
+@keyframes pw-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-cal-flakes { animation: none; }
+}

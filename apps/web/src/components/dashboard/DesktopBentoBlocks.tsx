@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Check, ChevronsRight, Clock, Loader2, MessageCircle, Mic, Moon, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { StaffPresenceEntry } from '@schoolos/types';
@@ -23,6 +23,9 @@ export const BENTO = {
   butter: 'bg-gradient-to-br from-[#FFF4CC] to-[#FCDA7E] shadow-[0_14px_34px_-20px_rgba(196,140,20,0.55)]',
 } as const;
 
+/** Set by BentoShell: 'winter' draws every BentoCard as frosted glass (principal winter scene). */
+export const BentoSceneContext = createContext<'winter' | null>(null);
+
 export function BentoCard({
   tone,
   className = '',
@@ -32,7 +35,9 @@ export function BentoCard({
   className?: string;
   children: ReactNode;
 }) {
-  return <section className={`${BENTO[tone]} rounded-[26px] p-6 flex flex-col min-w-0 ${className}`}>{children}</section>;
+  const scene = useContext(BentoSceneContext);
+  const surface = scene === 'winter' ? 'pw-glass' : BENTO[tone];
+  return <section className={`${surface} rounded-[26px] p-6 flex flex-col min-w-0 ${className}`}>{children}</section>;
 }
 
 export function BentoTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
@@ -74,17 +79,32 @@ export function BentoGreeting({ greetingText, firstName }: { greetingText: strin
  * The seasonal banner is drawn here (AppLayout's copy is hidden on lg via
  * `[data-bento-shell]`) so the rail starts at the very top, beside it.
  */
-export function BentoShell({ rail, children, hideBanner = false }: { rail: ReactNode; children: ReactNode; hideBanner?: boolean }) {
+export function BentoShell({ rail, children, hideBanner = false, scene = null, decor }: {
+  rail: ReactNode;
+  children: ReactNode;
+  hideBanner?: boolean;
+  /** 'winter': frosted cards on an icy page (the page adds its own art, see `decor`). */
+  scene?: 'winter' | null;
+  /** Page-level extras drawn with the shell (e.g. snowfall), desktop only like the shell. */
+  decor?: ReactNode;
+}) {
   const { user } = useAuth();
   const bannerShown = useGreetingBannerShown() && !hideBanner;
   return (
-    <div data-bento-shell className="hidden lg:flex flex-1 min-h-0 w-full bg-white font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      {rail}
-      <div className="flex-1 min-w-0 pr-6 xl:pr-8 pl-2 py-6 space-y-6 max-w-[1500px] mx-auto">
-        {bannerShown && <WinterBanner firstName={user?.firstName ?? ''} inline />}
-        {children}
+    <BentoSceneContext.Provider value={scene}>
+      <div
+        data-bento-shell
+        data-principal-winter={scene === 'winter' ? '' : undefined}
+        className={`hidden lg:flex flex-1 min-h-0 w-full font-['DM_Sans','Plus_Jakarta_Sans',sans-serif] ${scene === 'winter' ? 'pw-winter' : 'bg-white'}`}
+      >
+        {decor}
+        {rail}
+        <div className="flex-1 min-w-0 pr-6 xl:pr-8 pl-2 py-6 space-y-6 max-w-[1500px] mx-auto">
+          {bannerShown && <WinterBanner firstName={user?.firstName ?? ''} inline />}
+          {children}
+        </div>
       </div>
-    </div>
+    </BentoSceneContext.Provider>
   );
 }
 
@@ -327,7 +347,12 @@ export function PresenceLegendPill({ counts }: { counts: Partial<Record<StaffPre
 const EVENT_COLORS = ['#7048E8', '#F08C00', '#E03131', '#2F9E44'];
 
 /** Month calendar with dots on days that have school events, plus a small legend. */
-export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent }: { onOpenCalendar: () => void; onOpenEvent?: (id: string) => void }) {
+export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent, decoration }: {
+  onOpenCalendar: () => void;
+  onOpenEvent?: (id: string) => void;
+  /** Background art drawn behind the calendar (winter scene). */
+  decoration?: ReactNode;
+}) {
   const { data: upcoming = [] } = useUpcomingEvents({ limit: 20 });
   const now = new Date();
   const year = now.getFullYear();
@@ -361,6 +386,7 @@ export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent }: { onOpenCal
 
   return (
     <BentoCard tone="sky" className="h-full">
+      {decoration}
       <button type="button" onClick={onOpenCalendar} className="self-start text-[18px] font-bold text-[#1B2A4E] hover:underline cursor-pointer mb-4">
         {monthLabel}
       </button>

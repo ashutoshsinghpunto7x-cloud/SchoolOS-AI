@@ -21,6 +21,14 @@ import {
   type BentoTodoItem,
   type RailItem,
 } from '@/components/dashboard/DesktopBentoBlocks';
+import {
+  AttendanceWinterArt,
+  CalendarWinterArt,
+  CornerPineBranches,
+  HeroWinterArt,
+  WindySnow,
+  useWinterScene,
+} from '../winter/PrincipalWinterScene';
 
 // Principal home on a laptop / desktop. Phones keep the existing stacked
 // layout in PrincipalWorkspace. Every figure is live; nothing is sample data.
@@ -54,9 +62,12 @@ export interface PrincipalDesktopBentoProps {
 
 export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
   const { onNavigate } = props;
+  const winter = useWinterScene();
   return (
     <BentoShell
       hideBanner
+      scene={winter ? 'winter' : null}
+      decor={winter && <><CornerPineBranches /><WindySnow /></>}
       rail={
         <DesktopLeftIconRail
           items={props.railItems}
@@ -71,7 +82,11 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
       <div className="grid grid-cols-12 gap-6 items-stretch">
         <StaffHero {...props} />
         <div className="col-span-12 xl:col-span-4">
-          <DesktopCalendarCard onOpenCalendar={() => onNavigate('/calendar')} onOpenEvent={(id) => onNavigate(`/calendar/${id}`)} />
+          <DesktopCalendarCard
+            onOpenCalendar={() => onNavigate('/calendar')}
+            onOpenEvent={(id) => onNavigate(`/calendar/${id}`)}
+            decoration={winter && <CalendarWinterArt />}
+          />
         </div>
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
@@ -91,6 +106,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const winter = useWinterScene();
 
   const groupPeople = useMemo(
     () => (presence?.staff ?? []).filter((p) => group === 'all' || p.group === 'teachers'),
@@ -114,26 +130,38 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
     [uncovered],
   );
 
+  const searchInput = (
+    <input
+      type="search"
+      value={query}
+      onChange={(e) => { setQuery(e.target.value); setSelected(null); }}
+      placeholder={winter ? 'Find a teacher' : 'Find a teacher or staff member'}
+      aria-label="Find a teacher or staff member"
+      className={`w-full min-w-0 bg-transparent text-[#1B2A4E] placeholder:text-[#5F6880] outline-none focus-visible:outline-none ${winter ? 'text-[14px]' : 'text-[17px]'}`}
+    />
+  );
+
   return (
     <BentoCard tone="lavender" className="col-span-12 xl:col-span-8 p-7">
+      {winter && <HeroWinterArt />}
       <div className="flex items-center gap-6">
-        <div className="min-w-0 shrink-0 max-w-[48%]">
+        {winter && (
+          <svg className="w-9 h-9 shrink-0 text-[#3C62A0] self-start mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+            <path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.2l3.4-.9-.9-3.4M20.4 13.8l-3.4.9.9 3.4M3.6 13.8l3.4.9-.9 3.4M20.4 10.2l-3.4-.9.9-3.4" />
+          </svg>
+        )}
+        <div className={`min-w-0 shrink-0 ${winter ? '-ml-3 max-w-[60%]' : 'max-w-[48%]'}`}>
           <h1 className="m-0 text-[30px] min-[1400px]:text-[34px] leading-[40px] font-bold text-[#1B2A4E] truncate font-['Baloo_2','DM_Sans',sans-serif]">
             {greetingText}{name ? `, ${name}` : ''}
           </h1>
           <p className="m-0 text-[16px] leading-[22px] text-[#2F3E60]">{longDate()}</p>
         </div>
-        <label className="ml-auto flex-1 min-w-0 max-w-[440px] h-[58px] px-6 flex items-center gap-3.5 rounded-full bg-white border-[3px] border-[#8E70D6] focus-within:border-[#5B3BB0]">
-          <Search className="w-5 h-5 text-[#4B36A0] shrink-0" strokeWidth={2.4} />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setSelected(null); }}
-            placeholder="Find a teacher or staff member"
-            aria-label="Find a teacher or staff member"
-            className="w-full min-w-0 bg-transparent text-[17px] text-[#1B2A4E] placeholder:text-[#5F6880] outline-none focus-visible:outline-none"
-          />
-        </label>
+        {!winter && (
+          <label className="ml-auto flex-1 min-w-0 max-w-[440px] h-[58px] px-6 flex items-center gap-3.5 rounded-full bg-white border-[3px] border-[#8E70D6] focus-within:border-[#5B3BB0]">
+            <Search className="w-5 h-5 text-[#4B36A0] shrink-0" strokeWidth={2.4} />
+            {searchInput}
+          </label>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 mt-5 mb-4">
@@ -153,6 +181,13 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
           </button>
         ))}
         </div>
+        {winter && (
+          // The painted scene fills the card's top-right, so the staff search moves into this row.
+          <label className="w-[200px] h-10 px-4 flex items-center gap-2 rounded-full bg-white/80 border border-white focus-within:border-[#1B2A4E]/30">
+            <Search className="w-4 h-4 text-[#1B2A4E] shrink-0" strokeWidth={2.4} />
+            {searchInput}
+          </label>
+        )}
         <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-[#55607A]" aria-live="polite">
           <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
           {isError ? "Couldn't refresh — showing last update" : presence ? `Live · ${presence.now}` : ''}
@@ -168,7 +203,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-x-3 gap-y-5">
           {shown.map((p) => (
-            <PresenceFace key={p.employeeId} person={p} onClick={() => setSelected((s) => (s === p.employeeId ? null : p.employeeId))} />
+            <PresenceFace key={p.employeeId} person={p} bg={winter ? '#EAF2FD' : undefined} onClick={() => setSelected((s) => (s === p.employeeId ? null : p.employeeId))} />
           ))}
           {!q && people.length > FACES_COLLAPSED && (
             <button
@@ -226,6 +261,7 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
   const { data, isLoading, isError } = useClassAttendanceOverviewLive();
   const remind = useRemindUnmarked();
   const [open, setOpen] = useState<ClassTileRow | null>(null);
+  const winter = useWinterScene();
 
   // `marked` comes from the server; older servers don't send it, so fall back to "anyone present".
   const rows = useMemo(() => (data?.classes ?? []).map((r) => ({ ...r, marked: r.marked ?? r.present > 0 })), [data]);
@@ -257,7 +293,8 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
   };
 
   return (
-    <BentoCard tone="mint" className="h-full">
+    <BentoCard tone="mint" className={`h-full ${winter ? 'min-h-[260px]' : ''}`}>
+      {winter && <AttendanceWinterArt />}
       <BentoTitle
         right={unmarked.length > 0 && (
           <button
@@ -302,7 +339,7 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
               </button>
             ))}
           </div>
-          <p className="mt-auto pt-4 text-[13px] text-[#3B4660]">
+          <p className={`mt-auto text-[13px] text-[#3B4660] ${winter ? 'self-start px-3 py-1.5 rounded-full bg-white/80 shadow-[0_1px_3px_rgba(27,42,78,0.12)]' : 'pt-4'}`}>
             {marked} of {rows.length} marked
             {rate !== null && <> · <b>{rate}%</b> present</>}
             <span className="text-[#55607A]"> · tap a class for details</span>

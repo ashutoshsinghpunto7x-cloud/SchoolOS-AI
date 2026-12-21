@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BellRing, CheckCircle2, Clock, ExternalLink, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ClassAttendanceOverviewRow, RemindUnmarkedResult } from '@schoolos/types';
@@ -58,7 +59,9 @@ export function ClassAttendancePopup({
 
   const resultTone = { ok: 'bg-[#EBFBEE] text-[#2B8A3E]', info: 'bg-[#E7F5FF] text-[#1864AB]', warn: 'bg-[#FFF4E6] text-[#A84300]' };
 
-  return (
+  // Portalled to <body>: the dashboard cards can be their own stacking layers
+  // (winter scene), which would otherwise let a neighbouring card cover the popup.
+  return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/35 backdrop-blur-[2px] px-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="class-popup-title" className="w-full max-w-[440px] bg-white rounded-[24px] shadow-[0_24px_64px_rgba(27,42,78,0.25)] p-6">
         <div className="flex items-start justify-between gap-3">
@@ -133,6 +136,7 @@ export function ClassAttendancePopup({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
