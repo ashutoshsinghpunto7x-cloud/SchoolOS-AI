@@ -7,6 +7,9 @@ import { authenticate } from '../../middlewares/authenticate';
 // permission-gated beyond being logged in.
 const router = Router();
 
+// Signed-out: only the on/off state of the whitelisted login-page flags (PUBLIC_FLAGS).
+router.get('/public', featureFlagController.evaluatePublic);
+
 router.use(authenticate);
 router.get('/evaluate', featureFlagController.evaluate);
 

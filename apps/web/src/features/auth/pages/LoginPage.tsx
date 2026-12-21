@@ -6,6 +6,8 @@ import { getHomePathForRole } from '../utils/roleHome';
 import type { UserRole } from '@schoolos/types';
 import { pingServerAwake, ApiError } from '../../../services/api';
 import { PixelWaveBackground } from '../components/PixelWaveBackground';
+import { WinterLogin } from '../components/WinterLogin';
+import { useWinterLogin } from '../hooks/useWinterLogin';
 
 const isMaintenanceModeError = (err: unknown): boolean =>
   err instanceof ApiError && err.code === 'MAINTENANCE_MODE';
@@ -68,6 +70,19 @@ export const LoginPage = () => {
       setIsLoading(false);
     }
   };
+
+  const winter = useWinterLogin();
+  if (winter === 'pending') return <div className="fixed inset-0 bg-[#cfe0f5]" aria-busy="true" />;
+  if (winter === 'on') {
+    return (
+      <WinterLogin
+        email={email} password={password} showPassword={showPassword} rememberMe={rememberMe}
+        error={error} isLoading={isLoading} slowLoading={slowLoading}
+        onEmail={setEmail} onPassword={setPassword} onToggleShow={() => setShowPassword((v) => !v)}
+        onRemember={setRememberMe} onSubmit={handlePasswordSubmit}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen w-full text-[#1B2A4E] selection:bg-[#D9822B]/20 selection:text-[#1B2A4E] font-sans relative overflow-hidden">

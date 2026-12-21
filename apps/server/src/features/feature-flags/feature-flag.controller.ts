@@ -88,6 +88,13 @@ export const featureFlagController = {
     } catch (err) { next(err); }
   },
 
+  /** GET /api/feature-flags/public — the few flags the login page reads before sign-in. */
+  async evaluatePublic(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      sendSuccess(res, await featureFlagService.evaluatePublic());
+    } catch (err) { next(err); }
+  },
+
   /** GET /api/feature-flags/evaluate — every authenticated app user (not Ops-gated). */
   async evaluate(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {

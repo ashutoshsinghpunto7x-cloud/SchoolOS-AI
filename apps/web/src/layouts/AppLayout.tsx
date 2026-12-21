@@ -25,6 +25,7 @@ import { SnowCanvas } from '@/features/teacher-workspace/winter/SnowCanvas';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 import { WinterBanner } from '@/features/winter-ambient/WinterBanner';
 import '@/features/winter-ambient/winterAmbient.css';
+import '@/features/accountant-workspace/winter/accountantWinter.css';
 
 // Inner layout — rendered inside TeacherThemeProvider so it can read the theme
 function AppLayoutInner() {
@@ -55,6 +56,8 @@ function AppLayoutInner() {
   const ambient = useAmbientWinter(user?.role);
   // The reception and accounts laptop dashboards have their own full-colour design, so no snow there.
   const winterOn = ambient.active && !isDark && !((isReception || isAccountant) && newUi);
+  // The accountant's laptop home gets its own snowy skin instead (accountantWinter.css, laptops only).
+  const accountantWinter = ambient.active && !isDark && isAccountant && newUi;
 
   // Ops Center > Module Access — if the current page's module is currently
   // restricted, swap only the page content for a notice; sidebar/topbar and
@@ -88,6 +91,7 @@ function AppLayoutInner() {
     <div className={cn(
       "flex h-screen h-[100dvh] overflow-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]",
       winterOn && 'tw-ambient',
+      accountantWinter && 'acc-winter',
       isDriver
         ? "bg-white"
         : isDark

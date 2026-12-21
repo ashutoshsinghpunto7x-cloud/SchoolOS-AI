@@ -43,6 +43,17 @@ export const DEFAULT_FEATURES: DefaultFeature[] = [
     visibilityMode: 'everyone',
   },
   {
+    key: 'winter-login-page',
+    name: 'Login Page — Winter Theme',
+    description:
+      'Snowy "My Campus" sign-in page on laptops and desktops (phones keep the standard sign-in). ' +
+      'Read before sign-in, so it can only be on or off for everyone. ' +
+      'Use Emergency Rollback to instantly return everyone to the standard sign-in page — no redeploy needed.',
+    version: '1.0',
+    status: 'enabled',
+    visibilityMode: 'everyone',
+  },
+  {
     key: 'new-dashboard-ui',
     name: 'Laptop Dashboards — New UI',
     description:

@@ -19,6 +19,8 @@ import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 
 const ALL_FEATURES_CACHE_KEY = 'features:all';
+/** The only flags the signed-out login page may ask about. */
+export const PUBLIC_FLAGS = ['winter-login-page'] as const;
 const ASSIGNMENTS_CACHE_KEY = (key: string) => `assignments:${key}`;
 
 /** Everything the evaluator needs about the requesting user, beyond what's in AuthContext. */
@@ -257,5 +259,19 @@ export const featureFlagService = {
       features.map(async (feature) => [feature.key, await evaluateFeature(feature, evalUser)] as const)
     );
     return Object.fromEntries(entries);
+  },
+
+  /**
+   * Flags that are read before anyone has signed in (the login page), so they can
+   * only be on or off for everyone. Only keys listed here are ever exposed.
+   */
+  async evaluatePublic(): Promise<Record<string, boolean>> {
+    const features = await getAllFeaturesCached();
+    const now = new Date();
+    return Object.fromEntries(PUBLIC_FLAGS.map((key) => {
+      const f = features.find((x) => x.key === key);
+      const on = !!f && f.status !== 'disabled' && f.visibilityMode === 'everyone' && isWithinSchedule(f, now);
+      return [key, on] as const;
+    }));
   },
 };
