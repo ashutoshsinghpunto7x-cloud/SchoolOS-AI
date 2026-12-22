@@ -56,7 +56,7 @@ const CardIcon = ({ label, onClick, children }: { label: string; onClick: () => 
   </button>
 );
 
-const MODES: { value: PaymentMode; label: string }[] = [
+export const MODES: { value: PaymentMode; label: string }[] = [
   { value: 'cash', label: 'Cash' }, { value: 'upi', label: 'UPI' }, { value: 'sse_upi', label: 'SSE UPI' },
   { value: 'online', label: 'Online' }, { value: 'sse_online', label: 'SSE Online' }, { value: 'challan', label: 'Challan' },
   { value: 'cheque', label: 'Cheque' }, { value: 'demand_draft', label: 'DD' }, { value: 'card', label: 'Card' },
@@ -68,13 +68,14 @@ const HEAD_NOUN: Record<FeeHead, string> = {
 };
 const dueDay = (r: FeeRecord) => new Date(r.dueDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-function feeLabel(r: FeeRecord): string {
+export function feeLabel(r: FeeRecord): string {
   if (r.feeHead === 'miscellaneous') return r.customHead || r.description || 'Other fee';
   const month = r.month || new Date(r.dueDate).toLocaleDateString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' });
   return `${month} ${HEAD_NOUN[r.feeHead]}`;
 }
 
-function FeeBill({ student, monthEnd, onNext }: { student: InvoiceStudent; monthEnd: string; onNext: () => void }) {
+/** Everything a fee bill does: its dues, ticks, payment mode, save & print, and the bill-only print. Shared by the winter home. */
+export function useFeeBill(student: InvoiceStudent, monthEnd: string) {
   const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useStudentFees(student.studentId);
   const { mutate: makeBill, isPending: billing } = useCreateFeeInvoice();
@@ -167,6 +168,20 @@ function FeeBill({ student, monthEnd, onNext }: { student: InvoiceStudent; month
       onError: (err: Error) => { toast.error(err.message); void refetch(); },
     },
   );
+
+  return {
+    data, isLoading, isError, dues, chosen, ticked, toggle, setTicked, allTicked, nothingDue, total,
+    lateFee, setLateFee, lateAmount, setLateAmount, mode, setMode, needsRef, refNumber, setRefNumber,
+    saving, saved, reprinting, billing, save, reprint, bill, collectAdvance,
+  };
+}
+
+function FeeBill({ student, monthEnd, onNext }: { student: InvoiceStudent; monthEnd: string; onNext: () => void }) {
+  const {
+    isLoading, isError, dues, chosen, ticked, toggle, setTicked, allTicked, nothingDue, total,
+    lateFee, setLateFee, lateAmount, setLateAmount, mode, setMode, needsRef, refNumber, setRefNumber,
+    saving, saved, reprinting, billing, save, reprint, bill, collectAdvance,
+  } = useFeeBill(student, monthEnd);
 
   if (saved) {
     return (

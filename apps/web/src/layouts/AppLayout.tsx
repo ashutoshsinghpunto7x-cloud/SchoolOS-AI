@@ -26,6 +26,7 @@ import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
 import { WinterBanner } from '@/features/winter-ambient/WinterBanner';
 import '@/features/winter-ambient/winterAmbient.css';
 import '@/features/accountant-workspace/winter/accountantWinter.css';
+import { useWinterAccountantHome } from '@/features/accountant-workspace/winter/useWinterAccountantHome';
 
 // Inner layout — rendered inside TeacherThemeProvider so it can read the theme
 function AppLayoutInner() {
@@ -58,6 +59,8 @@ function AppLayoutInner() {
   const winterOn = ambient.active && !isDark && !((isReception || isAccountant) && newUi);
   // The accountant's laptop home gets its own snowy skin instead (accountantWinter.css, laptops only).
   const accountantWinter = ambient.active && !isDark && isAccountant && newUi;
+  // ...and its home itself is drawn as the winter picture, with its own top bar and rail.
+  const winterHome = useWinterAccountantHome();
 
   // Ops Center > Module Access — if the current page's module is currently
   // restricted, swap only the page content for a notice; sidebar/topbar and
@@ -121,9 +124,9 @@ function AppLayoutInner() {
       {/* Left sidebar removed — all workspace roles use the Chrome-like Topbar 9-dot launcher
           on desktop and the sticky bottom capsule dock on mobile. */}
       {isReception && newUi && <ReceptionRail />}
-      {isAccountant && newUi && <AccountantRail />}
+      {isAccountant && newUi && !winterHome && <AccountantRail />}
       <div className="flex flex-1 flex-col min-h-0 min-w-0">
-        {!isParentWorkspace && !isDriver && (
+        {!isParentWorkspace && !isDriver && !winterHome && (
           <Topbar onMenuToggle={() => setSidebarOpen(prev => !prev)} />
         )}
 

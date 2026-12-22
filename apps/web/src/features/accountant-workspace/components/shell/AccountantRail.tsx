@@ -116,13 +116,13 @@ export function AccountantRail() {
   );
 }
 
-const RailMenu = ({ children }: { children: ReactNode }) => (
+export const RailMenu = ({ children }: { children: ReactNode }) => (
   <div className="absolute left-[calc(100%+10px)] bottom-0 w-[248px] max-h-[70vh] overflow-y-auto rounded-[22px] bg-white p-2 shadow-[0_18px_50px_-12px_rgba(27,42,78,0.35)] ring-1 ring-[#E9E4FB]">
     {children}
   </div>
 );
 
-const MenuItem = ({ on, onClick, disabled, children }: { on?: boolean; onClick: () => void; disabled?: boolean; children: ReactNode }) => (
+export const MenuItem = ({ on, onClick, disabled, children }: { on?: boolean; onClick: () => void; disabled?: boolean; children: ReactNode }) => (
   <button type="button" onClick={onClick} disabled={disabled}
     className={cn(
       'w-full h-11 px-3 flex items-center gap-3 rounded-[14px] text-left text-[14px] font-medium text-[#1B2A4E] cursor-pointer disabled:opacity-60',
@@ -139,7 +139,7 @@ const DOWNLOADS: { label: string; range: 'today' | 'month'; parts: PackParts; fi
   { label: "This month's receipts", range: 'month', parts: 'receipts', file: 'Receipts' },
 ];
 
-function DownloadMenu({ onDone }: { onDone: () => void }) {
+export function DownloadMenu({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const download = async (d: (typeof DOWNLOADS)[number]) => {
     const to = localDateString();

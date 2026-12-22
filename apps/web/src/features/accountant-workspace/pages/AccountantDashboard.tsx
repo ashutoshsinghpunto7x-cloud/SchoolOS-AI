@@ -8,6 +8,8 @@ import { useCreateDeskEntry } from '../hooks/useReceiptsCenter';
 import { DESK_PAYMENT_MODE_OPTIONS, type DeskEntry, type DeskPaymentMode } from '../api/receipts-center.api';
 import { DeskEntryList, deliverEntryPdf } from '../components/DeskEntryList';
 import { AccountantHome } from '../components/home/AccountantHome';
+import { WinterAccountantHome } from '../winter/WinterAccountantHome';
+import { useWinterAccountantHome } from '../winter/useWinterAccountantHome';
 import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
 
 const fmt = (n: number) =>
@@ -150,6 +152,7 @@ export function AccountantDashboard() {
 
   const { user } = useAuth();
   const bannerShown = useAmbientWinter(user?.role).active;
+  const winterHome = useWinterAccountantHome();
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 
@@ -162,7 +165,7 @@ export function AccountantDashboard() {
     (data?.todayPaidOut?.online ?? 0) +
     (data?.todayPaidOut?.bankTransfer ?? 0);
 
-  if (showLaptopHome) return <AccountantHome />;
+  if (showLaptopHome) return winterHome ? <WinterAccountantHome /> : <AccountantHome />;
 
   return (
     <div className="flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">

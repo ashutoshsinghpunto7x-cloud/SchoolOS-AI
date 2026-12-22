@@ -1,0 +1,52 @@
+/* Winter accountant home (WinterAccountantHome.tsx). Sizes are in the design picture's pixels. */
+.wh-root { font-family: 'Google Sans', 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.wh-root button { font-family: inherit; }
+.wh-hit { background: transparent; border: 0; padding: 0; cursor: pointer; transition: background-color .15s; }
+.wh-hit:hover:not(:disabled) { background: rgba(255, 255, 255, .22); }
+.wh-hit:disabled { cursor: not-allowed; }
+.wh-main:disabled { cursor: not-allowed; }
+.wh-hit:focus-visible, .wh-input:focus-visible, .wh-select:focus-visible, .wh-tile:focus-visible { outline: 2px solid #2a6fd0; outline-offset: 2px; }
+.wh-pill { border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 2px 6px rgba(60, 90, 140, .18); }
+
+.wh-input { border: 0; outline: 0; background: transparent; padding: 0; font-family: inherit; color: #13203a; }
+.wh-input::placeholder { color: #5b677b; opacity: 1; }
+.wh-select { opacity: 0; cursor: pointer; border-radius: 16px; font-size: 12px; }
+.wh-drop { overflow-y: auto; padding: 4px; border-radius: 12px; background: #fff; box-shadow: 0 12px 30px -8px rgba(27, 42, 78, .35); }
+
+.wh-check { display: inline-block; width: 16px; height: 16px; }
+.wh-check input { position: absolute; inset: 0; width: 16px; height: 16px; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.wh-check input:disabled { cursor: not-allowed; }
+.wh-check span { display: block; width: 16px; height: 16px; border: 1.6px solid #6b7b95; border-radius: 3.5px; background: rgba(255, 255, 255, .55); pointer-events: none; }
+.wh-check input:checked + span {
+  background: #1b3a6b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat;
+  border-color: #1b3a6b;
+}
+.wh-check input:disabled + span { opacity: .4; }
+.wh-check input:focus-visible + span { outline: 2px solid #2a6fd0; outline-offset: 2px; }
+
+.wh-scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(60, 80, 120, .35) transparent; }
+.wh-scroll::-webkit-scrollbar { width: 4px; }
+.wh-scroll::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(60, 80, 120, .35); }
+
+/* Class tiles: the snowy tile from the picture, with a paid bar and a count pill. */
+.wh-tile { background-size: cover; background-position: center; border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 4px 10px -2px rgba(70, 104, 156, .18); padding: 0; }
+.wh-tile:hover { filter: brightness(1.03); }
+.wh-tile-on { box-shadow: 0 0 0 2px #2a6fd0, 0 4px 10px -2px rgba(70, 104, 156, .18); }
+.wh-bar { background: linear-gradient(180deg, #a497f0, #6c61d9); border: 1.5px solid rgba(255, 255, 255, .9); box-shadow: 0 2px 8px rgba(108, 97, 217, .35); }
+.wh-bar[data-low] { background: linear-gradient(180deg, #fdbb62, #fba540); box-shadow: 0 2px 8px rgba(245, 160, 60, .4); }
+
+.wh-send { color: #e8fff2; background: linear-gradient(180deg, #13854a, #056f36); box-shadow: 0 4px 10px rgba(5, 111, 54, .3); border: 0; }
+.wh-cover { background: rgba(244, 251, 247, .92); border: 1px solid rgba(255, 255, 255, .95); }
+.wh-vendor { background: linear-gradient(180deg, rgba(240, 247, 255, .97), rgba(229, 240, 254, .97)); border: 1px solid #fff; }
+.wh-vendor [class~='bg-[#FFF4D2]'] { background: #fff !important; }
+.wh-vendor [class~='focus:ring-[#C49B2B]']:focus { --tw-ring-color: #2a6fd0 !important; }
+
+/* The real notification bell, made invisible over the bell drawn in the picture; its unread count becomes the orange dot. */
+.wh-bell > div, .wh-bell button[aria-label='Notifications'] { width: 100% !important; height: 100% !important; }
+.wh-bell button[aria-label='Notifications'] { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 999px !important; padding: 0 !important; }
+.wh-bell button[aria-label='Notifications']:hover { background: rgba(255, 255, 255, .22) !important; }
+.wh-bell button[aria-label='Notifications'] > svg { opacity: 0; }
+.wh-bell button[aria-label='Notifications'] > span {
+  top: 14% !important; right: 14% !important; min-width: 0 !important; width: 26% !important; height: 26% !important; padding: 0 !important;
+  font-size: 0 !important; background: #f08a24 !important; box-shadow: 0 0 0 1.5px #fff !important;
+}

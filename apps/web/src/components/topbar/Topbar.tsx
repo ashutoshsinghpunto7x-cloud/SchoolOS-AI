@@ -211,7 +211,7 @@ function MiniCalendar({ today, onClose }: { today: Date; onClose: () => void }) 
 // ── Profile dropdown (principal) ───────────────────────────────────────────────
 // Principal's Settings link lives here instead of the sidebar — see Sidebar.tsx.
 
-function ProfileMenu({ displayName, roleLabel, showSettings, onPickAvatar, onClose }: { displayName: string; roleLabel: string; showSettings: boolean; onPickAvatar?: () => void; onClose: () => void }) {
+export function ProfileMenu({ displayName, roleLabel, showSettings, onPickAvatar, onClose }: { displayName: string; roleLabel: string; showSettings: boolean; onPickAvatar?: () => void; onClose: () => void }) {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const ref = useRef<HTMLDivElement>(null);
