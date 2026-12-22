@@ -6,6 +6,8 @@ import { useStaffPresence } from '@/features/employees/hooks/useStaffAttendance'
 import { useClassAttendanceOverviewLive, useRemindUnmarked } from '@/features/attendance/hooks/useAttendance';
 import { useUpcomingEvents } from '@/features/events/hooks/useEvents';
 import { localDateString } from '@/lib/date';
+import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
+import { WhatsAppMark } from '@/features/accountant-workspace/components/home/ui';
 import { PrincipalTodoCard } from './PrincipalTodoCard';
 import { ClassAttendancePopup, type ClassTileRow } from './ClassAttendancePopup';
 import {
@@ -63,12 +65,14 @@ export interface PrincipalDesktopBentoProps {
 export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
   const { onNavigate } = props;
   const winter = useWinterScene();
+  // The standard look has its own left menu, drawn by AppLayout on every page.
+  const calm = useCalmDashboardUi();
   return (
     <BentoShell
       hideBanner
-      scene={winter ? 'winter' : null}
+      scene={winter ? 'winter' : 'calm'}
       decor={winter && <><CornerPineBranches /><WindySnow /></>}
-      rail={
+      rail={!calm && (
         <DesktopLeftIconRail
           items={props.railItems}
           onNavigate={onNavigate}
@@ -77,11 +81,11 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
           dragging={props.dragging}
           onResetOrder={props.onResetOrder}
         />
-      }
+      )}
     >
-      <div className="grid grid-cols-12 gap-6 items-stretch">
+      <div className={winter ? 'grid grid-cols-12 gap-6 items-stretch' : 'grid gap-4 xl:grid-cols-[minmax(0,1049fr)_minmax(0,350fr)] items-stretch'}>
         <StaffHero {...props} />
-        <div className="col-span-12 xl:col-span-4">
+        <div className={winter ? 'col-span-12 xl:col-span-4' : 'min-w-0'}>
           <DesktopCalendarCard
             onOpenCalendar={() => onNavigate('/calendar')}
             onOpenEvent={(id) => onNavigate(`/calendar/${id}`)}
@@ -89,7 +93,7 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
           />
         </div>
       </div>
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
+      <div className={`grid grid-cols-1 xl:grid-cols-3 items-stretch ${winter ? 'gap-6' : 'flex-1 gap-4 xl:auto-rows-[minmax(360px,1fr)]'}`}>
         <ClassAttendanceCard onNavigate={onNavigate} />
         <PrincipalTodo {...props} />
         <DesktopMessageParentsCard />
@@ -129,39 +133,37 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
     () => Array.from(new Set(uncovered.map((u) => `${u.class}-${u.section}`))),
     [uncovered],
   );
+  /** "Rakesh, Pooja" or "Rakesh, Pooja +3". */
+  const shortNames = (state: StaffPresenceEntry['state']) => {
+    const names = groupPeople.filter((p) => p.state === state).map((p) => firstName(p.fullName));
+    return names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
+  };
 
   const searchInput = (
     <input
       type="search"
       value={query}
       onChange={(e) => { setQuery(e.target.value); setSelected(null); }}
-      placeholder={winter ? 'Find a teacher' : 'Find a teacher or staff member'}
+      placeholder="Find a teacher"
       aria-label="Find a teacher or staff member"
-      className={`w-full min-w-0 bg-transparent text-[#1B2A4E] placeholder:text-[#5F6880] outline-none focus-visible:outline-none ${winter ? 'text-[14px]' : 'text-[17px]'}`}
+      className="w-full min-w-0 bg-transparent text-[14px] text-[#1B2A4E] placeholder:text-[#5F6880] outline-none focus-visible:outline-none"
     />
   );
 
   return (
-    <BentoCard tone="lavender" className="col-span-12 xl:col-span-8 p-7">
+    <BentoCard tone="lavender" className={winter ? 'col-span-12 xl:col-span-8 p-7' : 'min-w-0'}>
       {winter && <HeroWinterArt />}
+      {winter ? <>
       <div className="flex items-center gap-6">
-        {winter && (
-          <svg className="w-9 h-9 shrink-0 text-[#3C62A0] self-start mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-            <path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.2l3.4-.9-.9-3.4M20.4 13.8l-3.4.9.9 3.4M3.6 13.8l3.4.9-.9 3.4M20.4 10.2l-3.4-.9.9-3.4" />
-          </svg>
-        )}
-        <div className={`min-w-0 shrink-0 ${winter ? '-ml-3 max-w-[60%]' : 'max-w-[48%]'}`}>
+        <svg className="w-9 h-9 shrink-0 text-[#3C62A0] self-start mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+          <path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.2l3.4-.9-.9-3.4M20.4 13.8l-3.4.9.9 3.4M3.6 13.8l3.4.9-.9 3.4M20.4 10.2l-3.4-.9.9-3.4" />
+        </svg>
+        <div className="min-w-0 shrink-0 -ml-3 max-w-[60%]">
           <h1 className="m-0 text-[30px] min-[1400px]:text-[34px] leading-[40px] font-bold text-[#1B2A4E] truncate font-['Baloo_2','DM_Sans',sans-serif]">
             {greetingText}{name ? `, ${name}` : ''}
           </h1>
           <p className="m-0 text-[16px] leading-[22px] text-[#2F3E60]">{longDate()}</p>
         </div>
-        {!winter && (
-          <label className="ml-auto flex-1 min-w-0 max-w-[440px] h-[58px] px-6 flex items-center gap-3.5 rounded-full bg-white border-[3px] border-[#8E70D6] focus-within:border-[#5B3BB0]">
-            <Search className="w-5 h-5 text-[#4B36A0] shrink-0" strokeWidth={2.4} />
-            {searchInput}
-          </label>
-        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-3 mt-5 mb-4">
@@ -181,18 +183,49 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
           </button>
         ))}
         </div>
-        {winter && (
-          // The painted scene fills the card's top-right, so the staff search moves into this row.
-          <label className="w-[200px] h-10 px-4 flex items-center gap-2 rounded-full bg-white/80 border border-white focus-within:border-[#1B2A4E]/30">
-            <Search className="w-4 h-4 text-[#1B2A4E] shrink-0" strokeWidth={2.4} />
-            {searchInput}
-          </label>
-        )}
+        {/* The painted scene fills the card's top-right, so the staff search sits in this row. */}
+        <label className="w-[200px] h-10 px-4 flex items-center gap-2 rounded-full bg-white/80 border border-white focus-within:border-[#1B2A4E]/30">
+          <Search className="w-4 h-4 text-[#1B2A4E] shrink-0" strokeWidth={2.4} />
+          {searchInput}
+        </label>
         <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-[#55607A]" aria-live="polite">
           <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
           {isError ? "Couldn't refresh — showing last update" : presence ? `Live · ${presence.now}` : ''}
         </span>
       </div>
+      </> : (
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="shrink-0" title={presence && `Live, updated ${presence.now}`}>
+            <p className="m-0 text-[15px] leading-5 text-[#3B4368]">{group === 'teachers' ? 'Teachers' : 'Staff'} here today</p>
+            <p className="m-0 flex items-baseline gap-2.5">
+              <span className="text-[38px] leading-[44px] font-bold text-[#1B2A4E] tabular-nums font-['Baloo_2','DM_Sans',sans-serif]">{presence ? counts.arrived : '–'}</span>
+              {presence && <span className="text-[15px] text-[#3B4368]">of {groupPeople.length}</span>}
+            </p>
+            {isError && <p className="m-0 text-[13px] text-[#A8201A]" role="status">Couldn&apos;t refresh, showing the last update</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-[164px] h-10 px-3 flex items-center gap-2 rounded-[12px] bg-white/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#8E70D6]">
+              <Search className="w-4 h-4 text-[#4B36A0] shrink-0" strokeWidth={2.4} />
+              {searchInput}
+            </label>
+            <div className="flex p-[3px] rounded-[13px] bg-[#C9B2F2]" role="group" aria-label="Whose attendance to show">
+              {(['teachers', 'all'] as const).map((g) => (
+                <button key={g} type="button" aria-pressed={group === g} onClick={() => { setGroup(g); setSelected(null); }}
+                  className={`h-[34px] px-3 rounded-[10px] text-[13.5px] font-semibold text-[#1B2A4E] cursor-pointer ${group === g ? 'bg-white' : 'hover:bg-white/35'}`}>
+                  {g === 'teachers' ? 'Teachers' : 'All staff'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {presence && (
+            <dl className="m-0 flex gap-7 text-[14.5px] leading-[21px] text-[#3B4368] [&_dd]:m-0 [&_dd]:font-semibold [&_dd]:text-[#1B2A4E]">
+              {counts.absent > 0 && <div><dt className="font-semibold text-[#A8201A]">{counts.absent} absent</dt><dd>{shortNames('absent')}</dd></div>}
+              {counts.on_leave > 0 && <div><dt>{counts.on_leave} on leave</dt><dd>{shortNames('on_leave')}</dd></div>}
+              {counts.expected > 0 && <div><dt>{counts.expected} not due yet</dt><dd>{shortNames('expected')}</dd></div>}
+            </dl>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#1B2A4E]" /></div>
@@ -201,9 +234,9 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
           {isError ? "Couldn't load staff attendance." : q ? `No one found for “${query.trim()}”.` : 'No staff on the roll yet. Add them under People → Employees.'}
         </p>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-x-3 gap-y-5">
+        <div className={`grid ${winter ? 'grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-x-3 gap-y-5' : 'grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-x-1.5 gap-y-4'}`}>
           {shown.map((p) => (
-            <PresenceFace key={p.employeeId} person={p} bg={winter ? '#EAF2FD' : undefined} onClick={() => setSelected((s) => (s === p.employeeId ? null : p.employeeId))} />
+            <PresenceFace key={p.employeeId} person={p} bg={winter ? '#EAF2FD' : '#E3D2FC'} onClick={() => setSelected((s) => (s === p.employeeId ? null : p.employeeId))} />
           ))}
           {!q && people.length > FACES_COLLAPSED && (
             <button
@@ -241,7 +274,23 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
         </div>
       )}
 
-      <p className="mt-auto pt-6 text-[16px] text-[#1B2A4E]">
+      {!winter ? (
+        <div className="mt-auto pt-5">
+          <div className="min-h-[52px] pl-4 pr-1 py-1 rounded-[14px] bg-white flex items-center justify-between gap-4 text-[15.5px] text-[#1B2A4E]">
+            {uncoveredClasses.length > 0 ? (
+              <>
+                <p className="m-0 min-w-0 truncate" title={joinList(uncoveredClasses)}>
+                  <b>{uncoveredClasses.length === 1 ? 'Class' : 'Classes'} {joinList(uncoveredClasses)}</b> {uncoveredClasses.length === 1 ? 'needs' : 'need'} a substitute today
+                </p>
+                <button type="button" onClick={() => onNavigate('/timetable/substitutes')}
+                  className="h-11 px-5 shrink-0 rounded-[12px] bg-[#1B2A4E] hover:bg-[#2A3D6E] text-white text-[14.5px] font-semibold cursor-pointer">
+                  {uncoveredClasses.length === 1 ? 'Find cover' : uncoveredClasses.length === 2 ? 'Find cover for both' : `Find cover for all ${uncoveredClasses.length}`}
+                </button>
+              </>
+            ) : <p className="m-0">Every class has a teacher today.</p>}
+          </div>
+        </div>
+      ) : <p className="mt-auto pt-6 text-[16px] text-[#1B2A4E]">
         {uncoveredClasses.length > 0 ? (
           <button type="button" onClick={() => onNavigate('/timetable/substitutes')} className="text-left hover:underline cursor-pointer">
             {uncoveredClasses.length === 1 ? 'One class needs' : `${uncoveredClasses.length} classes need`} a substitute today:{' '}
@@ -250,7 +299,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
         ) : (
           <span className="text-[#3B4660]">Every class has a teacher today.</span>
         )}
-      </p>
+      </p>}
     </BentoCard>
   );
 }
@@ -302,14 +351,21 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
             disabled={remind.isPending}
             onClick={() => void onRemind()}
             title="High-priority chat to each class teacher whose attendance isn't marked. It pops up on their screen."
-            className="h-10 px-5 rounded-full bg-[#1E6B3A] hover:bg-[#185A30] text-white text-[14px] font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer shrink-0"
+            className={`text-white text-[14px] font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer shrink-0 ${
+              winter ? 'h-10 px-5 rounded-full bg-[#1E6B3A] hover:bg-[#185A30]' : 'h-11 px-4 rounded-[12px] bg-[#13713F] hover:bg-[#0E5C32]'
+            }`}
           >
-            {remind.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+            {remind.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : !winter && <WhatsAppMark className="w-4 h-4" />}
             Remind all {unmarked.length}
           </button>
         )}
       >
         Class attendance
+        {!winter && rows.length > 0 && (
+          <span className="block font-['DM_Sans',sans-serif] text-[14px] leading-[18px] font-normal text-[#3C5547]">
+            {marked} of {rows.length} marked{rate !== null && `, ${rate}% present`}
+          </span>
+        )}
       </BentoTitle>
 
       {isLoading ? (
@@ -320,7 +376,7 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
         <p className="py-8 text-center text-[14px] text-[#55607A]">No classes set up yet.</p>
       ) : (
         <>
-          <div className="grid grid-cols-4 gap-2.5 max-h-[290px] overflow-y-auto pr-0.5 -mr-0.5">
+          <div className={`grid grid-cols-4 gap-2.5 overflow-y-auto pr-0.5 -mr-0.5 ${winter ? 'max-h-[290px]' : 'flex-1 min-h-0 max-h-[420px] auto-rows-[minmax(46px,1fr)]'}`}>
             {rows.map((r) => (
               <button
                 key={`${r.class}-${r.section}`}
@@ -330,20 +386,20 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
                 title={r.marked
                   ? `${r.class}-${r.section}: ${r.present}/${r.totalStudents} present${r.classTeacherName ? ` · ${r.classTeacherName}` : ''}`
                   : `${r.class}-${r.section}: not marked yet${r.classTeacherName ? ` · ${r.classTeacherName}` : ' · no class teacher'}`}
-                className={`h-12 rounded-2xl text-[16px] font-bold flex items-center justify-center gap-1.5 transition-transform hover:-translate-y-0.5 cursor-pointer ${
-                  r.marked ? 'bg-white text-[#1B2A4E]' : 'bg-[#FFA94D] text-[#1B2A4E]'
+                className={`${winter ? 'h-12 rounded-2xl' : 'rounded-[13px]'} text-[16px] font-bold flex items-center justify-center gap-1.5 transition-transform hover:-translate-y-0.5 cursor-pointer ${
+                  r.marked ? 'bg-white text-[#1B2A4E]' : winter ? 'bg-[#FFA94D] text-[#1B2A4E]' : 'bg-[#B4470B] text-white'
                 }`}
               >
                 <span className="truncate">{label(r)}</span>
-                {r.marked ? <Check className="w-4 h-4 shrink-0" strokeWidth={2.6} /> : <Clock className="w-4 h-4 shrink-0" strokeWidth={2.4} />}
+                {r.marked ? <Check className={`w-4 h-4 shrink-0 ${winter ? '' : 'text-[#1F9254]'}`} strokeWidth={2.6} /> : <Clock className="w-4 h-4 shrink-0" strokeWidth={2.4} />}
               </button>
             ))}
           </div>
-          <p className={`mt-auto text-[13px] text-[#3B4660] ${winter ? 'self-start px-3 py-1.5 rounded-full bg-white/80 shadow-[0_1px_3px_rgba(27,42,78,0.12)]' : 'pt-4'}`}>
+          {winter && <p className="mt-auto text-[13px] text-[#3B4660] self-start px-3 py-1.5 rounded-full bg-white/80 shadow-[0_1px_3px_rgba(27,42,78,0.12)]">
             {marked} of {rows.length} marked
             {rate !== null && <> · <b>{rate}%</b> present</>}
             <span className="text-[#55607A]"> · tap a class for details</span>
-          </p>
+          </p>}
         </>
       )}
       {open && (

@@ -23,8 +23,18 @@ export const BENTO = {
   butter: 'bg-gradient-to-br from-[#FFF4CC] to-[#FCDA7E] shadow-[0_14px_34px_-20px_rgba(196,140,20,0.55)]',
 } as const;
 
-/** Set by BentoShell: 'winter' draws every BentoCard as frosted glass (principal winter scene). */
-export const BentoSceneContext = createContext<'winter' | null>(null);
+/** Flat card colours of the standard (non-winter) laptop look. */
+const CALM_BENTO: Record<keyof typeof BENTO, string> = {
+  lavender: 'bg-[#E3D2FC]', sky: 'bg-[#D9EEF8]', mint: 'bg-[#DFF3E5]', rose: 'bg-[#FEE2DF]', butter: 'bg-[#FFE8A8]',
+};
+
+export type BentoScene = 'winter' | 'calm';
+/**
+ * Set by BentoShell: 'winter' draws every BentoCard as frosted glass (principal winter scene),
+ * 'calm' is the standard laptop look. Null (cards used on a phone) keeps the soft gradients.
+ */
+export const BentoSceneContext = createContext<BentoScene | null>(null);
+export const useCalmBento = () => useContext(BentoSceneContext) === 'calm';
 
 export function BentoCard({
   tone,
@@ -36,14 +46,19 @@ export function BentoCard({
   children: ReactNode;
 }) {
   const scene = useContext(BentoSceneContext);
-  const surface = scene === 'winter' ? 'pw-glass' : BENTO[tone];
-  return <section className={`${surface} rounded-[26px] p-6 flex flex-col min-w-0 ${className}`}>{children}</section>;
+  const surface = scene === 'calm' ? `${CALM_BENTO[tone]} rounded-[20px] px-6 py-5`
+    : `${scene === 'winter' ? 'pw-glass' : BENTO[tone]} rounded-[26px] p-6`;
+  return <section className={`${surface} flex flex-col min-w-0 ${className}`}>{children}</section>;
 }
 
+/** Card headings in the standard (non-winter) look. */
+const HEADING = "text-[20px] leading-[26px] font-['Baloo_2','DM_Sans',sans-serif]";
+
 export function BentoTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  const calm = useCalmBento();
   return (
     <div className="flex items-center justify-between gap-3 mb-4 min-h-9">
-      <h2 className="text-[18px] font-bold text-[#1B2A4E] tracking-tight m-0">{children}</h2>
+      <h2 className={`${calm ? HEADING : 'text-[18px] tracking-tight'} font-bold text-[#1B2A4E] m-0`}>{children}</h2>
       {right}
     </div>
   );
@@ -83,8 +98,8 @@ export function BentoShell({ rail, children, hideBanner = false, scene = null, d
   rail: ReactNode;
   children: ReactNode;
   hideBanner?: boolean;
-  /** 'winter': frosted cards on an icy page (the page adds its own art, see `decor`). */
-  scene?: 'winter' | null;
+  /** 'winter': frosted cards on an icy page (the page adds its own art, see `decor`). 'calm': flat cards. */
+  scene?: BentoScene | null;
   /** Page-level extras drawn with the shell (e.g. snowfall), desktop only like the shell. */
   decor?: ReactNode;
 }) {
@@ -95,11 +110,11 @@ export function BentoShell({ rail, children, hideBanner = false, scene = null, d
       <div
         data-bento-shell
         data-principal-winter={scene === 'winter' ? '' : undefined}
-        className={`hidden lg:flex flex-1 min-h-0 w-full font-['DM_Sans','Plus_Jakarta_Sans',sans-serif] ${scene === 'winter' ? 'pw-winter' : 'bg-white'}`}
+        className={`hidden lg:flex flex-1 min-h-0 w-full font-['DM_Sans','Plus_Jakarta_Sans',sans-serif] ${scene === 'winter' ? 'pw-winter' : scene === 'calm' ? 'bg-[#FAF9FE]' : 'bg-white'}`}
       >
         {decor}
         {rail}
-        <div className="flex-1 min-w-0 pr-6 xl:pr-8 pl-2 py-6 space-y-6 max-w-[1500px] mx-auto">
+        <div className={`flex-1 min-w-0 ${scene === 'calm' ? 'px-6 pb-6 flex flex-col gap-4' : 'pr-6 xl:pr-8 pl-2 py-6 space-y-6 max-w-[1500px] mx-auto'}`}>
           {bannerShown && <WinterBanner firstName={user?.firstName ?? ''} inline />}
           {children}
         </div>
@@ -293,7 +308,10 @@ export function PresenceFace({
   onClick?: () => void;
   bg?: string;
 }) {
+  const calm = useCalmBento();
   const s = STATE_STYLE[person.state];
+  // The standard look rings only the people who are not here, so they stand out.
+  const ring = !calm || person.state === 'absent' || person.state === 'on_leave' ? s.ring : 'ring-white';
   const first = person.fullName.split(' ')[0];
   const detail = person.checkInTime ? `${s.label} · since ${person.checkInTime}` : `${s.label} · due ${person.shiftStart}`;
   return (
@@ -303,7 +321,7 @@ export function PresenceFace({
       title={`${person.fullName} — ${detail}`}
       className="group flex flex-col items-center gap-1.5 min-w-0 cursor-pointer"
     >
-      <span className={`relative rounded-full ring-[3px] ${s.ring} ring-offset-2 transition-transform group-hover:-translate-y-0.5`} style={{ ['--tw-ring-offset-color' as string]: bg }}>
+      <span className={`relative rounded-full ring-[3px] ${ring} ${calm ? 'ring-offset-0' : 'ring-offset-2'} transition-transform group-hover:-translate-y-0.5`} style={{ ['--tw-ring-offset-color' as string]: bg }}>
         <StaffAvatar
           preset={person.avatarPreset}
           photoUrl={person.photoUrl}
@@ -353,6 +371,7 @@ export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent, decoration }:
   /** Background art drawn behind the calendar (winter scene). */
   decoration?: ReactNode;
 }) {
+  const calm = useCalmBento();
   const { data: upcoming = [] } = useUpcomingEvents({ limit: 20 });
   const now = new Date();
   const year = now.getFullYear();
@@ -387,7 +406,7 @@ export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent, decoration }:
   return (
     <BentoCard tone="sky" className="h-full">
       {decoration}
-      <button type="button" onClick={onOpenCalendar} className="self-start text-[18px] font-bold text-[#1B2A4E] hover:underline cursor-pointer mb-4">
+      <button type="button" onClick={onOpenCalendar} className={`self-start font-bold text-[#1B2A4E] hover:underline cursor-pointer ${calm ? `${HEADING} mb-3` : 'text-[18px] mb-4'}`}>
         {monthLabel}
       </button>
       <div className="grid grid-cols-7 text-center text-[12.5px] font-medium text-[#55607A] mb-1">
@@ -421,7 +440,7 @@ export function DesktopCalendarCard({ onOpenCalendar, onOpenEvent, decoration }:
           );
         })}
       </div>
-      <div className="mt-auto pt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-[#1B2A4E]">
+      <div className={`mt-auto flex text-[#1B2A4E] ${calm ? 'pt-3 flex-col items-start gap-1 text-[14px] border-t border-[#BCDFEE]' : 'pt-4 flex-wrap gap-x-4 gap-y-1.5 text-[13px]'}`}>
         {thisMonth.slice(0, 4).map((ev) => (
           <button key={ev._id} type="button" onClick={() => (onOpenEvent ? onOpenEvent(ev._id) : onOpenCalendar())}
             className="inline-flex items-center gap-1.5 max-w-[220px] cursor-pointer hover:underline">
@@ -519,6 +538,7 @@ const AUDIENCE_LABEL: Record<Audience, string> = {
 
 /** WhatsApp or voice-call notice to a group of parents. Always asks for confirmation before sending. */
 export function DesktopMessageParentsCard() {
+  const calm = useCalmBento();
   const [channel, setChannel] = useState<'whatsapp' | 'voice'>('whatsapp');
   const [audience, setAudience] = useState<Audience>('all_parents');
   const [message, setMessage] = useState('');
@@ -568,7 +588,7 @@ export function DesktopMessageParentsCard() {
   return (
     <BentoCard tone="butter" className="h-full">
       <BentoTitle>Message parents</BentoTitle>
-      <div role="tablist" className="grid grid-cols-2 bg-[#F5D77E]/60 rounded-2xl p-1 gap-1 mb-4">
+      <div role="tablist" className={`grid grid-cols-2 rounded-2xl p-1 gap-1 ${calm ? 'bg-[#F0CB61] mb-3' : 'bg-[#F5D77E]/60 mb-4'}`}>
         {tab('whatsapp', <MessageCircle className="w-4 h-4" />, 'WhatsApp')}
         {tab('voice', <Mic className="w-4 h-4" />, 'Voice message')}
       </div>
@@ -581,7 +601,7 @@ export function DesktopMessageParentsCard() {
         placeholder={channel === 'whatsapp' ? 'e.g. School will open at 9:30 am tomorrow because of fog.' : 'Type what the call should say…'}
         className="w-full flex-1 min-h-[110px] rounded-2xl bg-white px-4 py-3 text-[15px] text-[#1B2A4E] placeholder:text-[#ADB5BD] border border-transparent focus:border-[#1B2A4E]/20 focus:outline-none resize-none"
       />
-      <div className="flex items-center gap-3 mt-4">
+      <div className={`flex items-center gap-3 ${calm ? 'mt-3' : 'mt-4'}`}>
         <select
           value={audience}
           onChange={(e) => setAudience(e.target.value as Audience)}
@@ -594,8 +614,8 @@ export function DesktopMessageParentsCard() {
           type="button"
           disabled={busy || !text}
           onClick={() => void send()}
-          className={`h-12 px-5 rounded-full text-white text-[15px] font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer shrink-0 transition-colors ${
-            confirming ? 'bg-[#E8590C] hover:bg-[#D9480F]' : 'bg-[#1E6B3A] hover:bg-[#185A30]'
+          className={`h-12 px-5 ${calm ? 'rounded-[13px]' : 'rounded-full'} text-white text-[15px] font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer shrink-0 transition-colors ${
+            confirming ? 'bg-[#E8590C] hover:bg-[#D9480F]' : calm ? 'bg-[#13713F] hover:bg-[#0E5C32]' : 'bg-[#1E6B3A] hover:bg-[#185A30]'
           }`}
         >
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}

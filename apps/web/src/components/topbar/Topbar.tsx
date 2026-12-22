@@ -19,6 +19,8 @@ import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSet
 import { getHomePathForRole } from '@/features/auth/utils/roleHome';
 import { goBackOrFallback } from '@/lib/navigation';
 import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
+import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
+import { DeskHeader } from '@/components/dashboard/shell/DeskHeader';
 import { openFeedback } from '@/features/feedback/openFeedback';
 import fnicLogo from '@/assets/illustrations/fnic-logo.jpg';
 
@@ -31,6 +33,11 @@ const WORKSPACE_LABELS: Record<string, string> = {
   '/settings': 'Settings',
   '/accountant': 'Accountant Workspace',
   '/principal': 'Principal Dashboard',
+};
+
+/** Shown beside the avatar in the standard (non-winter) laptop header. */
+const CALM_ROLE_LABELS: Record<string, string> = {
+  principal: 'Principal', incharge: 'Incharge', reception: 'Receptionist', accountant: 'Accountant',
 };
 
 const getLabel = (pathname: string, schoolName?: string): string => {
@@ -325,6 +332,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
   const isReception = user?.role === 'reception';
   // Ops Centre "new-dashboard-ui" flag: off = reception/accountant laptops get the previous top bar.
   const newUi = useNewDashboardUi();
+  const calm = useCalmDashboardUi();
   // 'incharge' mirrors 'principal' 1:1 today — same topbar behavior.
   const isPrincipal = user?.role === 'principal' || user?.role === 'incharge';
   // Reception, Administration, and any other role landing on this generic
@@ -394,21 +402,27 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
   // Chrome-like Topbar & Mobile Header (used by Principal, Admin, Reception, Coordinator, Teacher, Accountant, etc.)
   if (useChromeTopbar) {
     const desktopAccount = (
-      <div className="relative" data-profile-menu>
+      <div className={cn('relative', calm && 'flex items-center gap-2.5')} data-profile-menu>
         <button
           type="button"
           onClick={() => setProfileMenuOpen((v) => !v)}
           aria-label="Open account menu"
           aria-expanded={profileMenuOpen}
           className={cn(
-            isReception || isAccountant ? 'w-11 h-11' : 'w-[42px] h-[42px]',
+            calm || isReception || isAccountant ? 'w-11 h-11' : 'w-[42px] h-[42px]',
             'rounded-full font-bold text-[13px] flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-[#D9822B]/40 transition-all select-none',
             user?.avatarPreset ? 'bg-transparent' : 'bg-[#1B2A4E] text-[#F5B332]',
           )}
           title={`${displayName} · ${ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}`}
         >
-          {user?.avatarPreset ? <MyAvatar size={isReception || isAccountant ? 44 : 42} /> : initials}
+          {user?.avatarPreset ? <MyAvatar size={calm || isReception || isAccountant ? 44 : 42} /> : initials}
         </button>
+        {calm && (
+          <button type="button" tabIndex={-1} onClick={() => setProfileMenuOpen((v) => !v)} className="max-w-[120px] text-left text-[14px] leading-[18px] cursor-pointer">
+            <span className="block truncate font-semibold text-[#1B2A4E]">{user?.firstName}</span>
+            <span className="block truncate text-[#55607A]">{CALM_ROLE_LABELS[user?.role ?? ''] ?? 'Staff'}</span>
+          </button>
+        )}
         {profileMenuOpen && (
           <ProfileMenu
             displayName={displayName}
@@ -423,11 +437,17 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
     return (
       <>
         {/* Reception and accounts swap this bar for a text menu on laptops; their left rail comes from AppLayout. */}
-        {isReception && newUi && <ReceptionTopNav account={desktopAccount} />}
-        {isAccountant && newUi && <AccountantTopNav account={desktopAccount} />}
+        {isReception && newUi && !calm && <ReceptionTopNav account={desktopAccount} />}
+        {isAccountant && newUi && !calm && <AccountantTopNav account={desktopAccount} />}
+        {calm && (
+          <>
+            <DeskHeader home={homePath} monthFirst={isAccountant} search={isPrincipal} account={desktopAccount} />
+            {isPrincipal && <AppLauncherModal isOpen={appLauncherOpen} onClose={() => setAppLauncherOpen(false)} />}
+          </>
+        )}
 
         {/* Desktop Top App Bar (Exact 76px Spec Match) */}
-        <header className={cn("hidden md:flex h-[76px] shrink-0 bg-white border-b border-[#E8E2D6] px-7 items-center justify-between sticky top-0 z-40 shadow-[0_1px_3px_rgba(27,42,78,0.03)] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]", (isReception || isAccountant) && newUi && 'lg:hidden')}>
+        {!calm && <header className={cn("hidden md:flex h-[76px] shrink-0 bg-white border-b border-[#E8E2D6] px-7 items-center justify-between sticky top-0 z-40 shadow-[0_1px_3px_rgba(27,42,78,0.03)] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]", (isReception || isAccountant) && newUi && 'lg:hidden')}>
           {/* Left: Back button (when on inner screen) + Logo + Title */}
           <div className="flex items-center gap-2.5 min-w-[230px] shrink-0">
             {!isAtHome && (
@@ -512,7 +532,7 @@ export const Topbar = ({ onMenuToggle }: TopbarProps) => {
             onClose={() => setAppLauncherOpen(false)}
             buttonRef={launcherBtnRef}
           />
-        </header>
+        </header>}
 
         {/* Mobile Top Header (Compact Height: 52px) */}
         <header className="flex md:hidden h-[52px] shrink-0 bg-[#FBF8F3] px-3.5 items-center justify-between border-b border-[#E8E2D6]/60 font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">

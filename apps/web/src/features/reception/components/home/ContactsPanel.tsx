@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import type { SchoolSettings } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
 import { useFrontOfficeContacts } from '../../hooks/useFrontOffice';
 import { CONTACT_FILTERS, filterContacts, formatPhone, telHref, type ContactFilter } from '../../lib';
 import { ContactDialog } from '../ContactDialog';
@@ -20,6 +21,7 @@ export function ContactsPanel({ settings, onNavigate }: { settings?: SchoolSetti
 
 function ContactsTab({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { data, isLoading, isError } = useFrontOfficeContacts();
+  const calm = useCalmDashboardUi();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ContactFilter>('all');
   const [adding, setAdding] = useState(false);
@@ -28,19 +30,19 @@ function ContactsTab({ onNavigate }: { onNavigate: (path: string) => void }) {
   return (
     <>
       <div className="flex gap-2 shrink-0">
-        <label className="flex-1 min-w-0 h-[42px] px-3.5 flex items-center gap-2.5 rounded-full bg-white focus-within:ring-2 focus-within:ring-[#C0722F]">
+        <label className={cn('flex-1 min-w-0 h-[42px] px-3.5 flex items-center gap-2.5 bg-white focus-within:ring-2 focus-within:ring-[#C0722F]', calm ? 'rounded-[12px] ring-inset' : 'rounded-full')}>
           <Search className="w-4 h-4 text-[#A85A18] shrink-0" strokeWidth={2.4} />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or work" aria-label="Search contacts by name or work"
             className="w-full min-w-0 bg-transparent text-[15px] text-[#1B2A4E] placeholder:text-[#5F6880] outline-none focus-visible:outline-none" />
         </label>
-        <button type="button" onClick={() => setAdding(true)} className={cn(primaryButton, 'h-[42px] px-3.5')}>
+        <button type="button" onClick={() => setAdding(true)} className={cn(primaryButton, 'h-[42px] px-3.5', calm && 'rounded-[12px]')}>
           <Plus className="w-4 h-4" strokeWidth={2.6} /> Add
         </button>
       </div>
-      <div className="mt-2 mb-2 flex gap-1 min-[1400px]:gap-1.5 shrink-0">
+      <div className={cn('mt-2 mb-2 flex gap-1 shrink-0', !calm && 'min-[1400px]:gap-1.5')}>
         {CONTACT_FILTERS.map((f) => (
           <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}
-            className={cn('h-[34px] px-2 min-[1400px]:px-[9px] rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap',
+            className={cn('h-[34px] text-[13px] font-semibold cursor-pointer whitespace-nowrap', calm ? 'px-[7px] rounded-[10px] max-[1399px]:px-[5px] max-[1399px]:text-[11.5px]' : 'px-2 min-[1400px]:px-[9px] rounded-full',
               filter === f.value ? 'bg-[#1B2A4E] text-white' : 'bg-white text-[#1B2A4E] hover:bg-[#FFF4E9]')}>
             {f.label}
           </button>
@@ -51,7 +53,7 @@ function ContactsTab({ onNavigate }: { onNavigate: (path: string) => void }) {
         : (
           <ul className="m-0 p-0 pr-1 list-none flex-1 min-h-0 overflow-y-auto">
             {rows.map((c) => (
-              <li key={c._id} className="min-h-[51px] py-1 flex items-center justify-between gap-2 border-t border-[#E9BB92]">
+              <li key={c._id} className={cn('min-h-[51px] py-1 flex items-center justify-between gap-2 border-t', calm ? 'border-[#F3D3B8]' : 'border-[#E9BB92]')}>
                 <button type="button" onClick={() => onNavigate('/reception/contacts')} className="min-w-0 text-left cursor-pointer">
                   <span className="block text-[15px] leading-[19px] font-semibold text-[#1B2A4E] truncate" title={c.name}>{c.name}</span>
                   {c.work && <span className="block text-[13px] leading-[16px] text-[#5C3D20] truncate" title={c.work}>{c.work}</span>}

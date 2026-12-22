@@ -14,16 +14,16 @@ import { ReceiptsCard } from './ReceiptsCard';
 const GRID = cn(
   'h-full grid gap-y-4 auto-rows-[410px] grid-cols-[1fr_16px_1fr]',
   "[grid-template-areas:'fees_fees_fees'_'inv_._def'_'money_._rec']",
-  'xl:auto-rows-auto xl:min-h-[748px] xl:grid-rows-[minmax(0,430fr)_minmax(0,352fr)]',
-  'xl:grid-cols-[minmax(0,526fr)_16px_minmax(0,308fr)_16px_minmax(0,92fr)_16px_minmax(0,308fr)]',
+  'xl:auto-rows-auto xl:min-h-[748px] xl:grid-rows-[minmax(0,440fr)_minmax(0,362fr)]',
+  'xl:grid-cols-[minmax(0,576fr)_16px_minmax(0,337fr)_16px_minmax(0,104fr)_16px_minmax(0,338fr)]',
   "xl:[grid-template-areas:'fees_fees_fees_._inv_inv_inv'_'def_._money_money_money_._rec']",
 );
 // With the purple card hidden, the fee cards take the whole top row.
 const GRID_WIDE = cn(
   'h-full grid gap-y-4 auto-rows-[410px] grid-cols-[1fr_16px_1fr]',
   "[grid-template-areas:'inv_inv_inv'_'def_._money'_'rec_rec_rec']",
-  'xl:auto-rows-auto xl:min-h-[748px] xl:grid-rows-[minmax(0,430fr)_minmax(0,352fr)]',
-  'xl:grid-cols-[minmax(0,526fr)_16px_minmax(0,308fr)_16px_minmax(0,92fr)_16px_minmax(0,308fr)]',
+  'xl:auto-rows-auto xl:min-h-[748px] xl:grid-rows-[minmax(0,440fr)_minmax(0,362fr)]',
+  'xl:grid-cols-[minmax(0,576fr)_16px_minmax(0,337fr)_16px_minmax(0,104fr)_16px_minmax(0,338fr)]',
   "xl:[grid-template-areas:'inv_inv_inv_inv_inv_inv_inv'_'def_._money_money_money_._rec']",
 );
 const COLLAPSE_KEY = 'schoolos.accountantHome.feesCollapsed';
@@ -32,8 +32,8 @@ let nextSlot = 1;
 interface Slot { id: number; student?: InvoiceStudent | null }
 
 const CARDS = [
-  { area: 'fees', bg: '#E3D2FC' }, { area: 'inv', bg: '#FFE8A8' }, { area: 'def', bg: '#FACECD' },
-  { area: 'money', bg: '#D6EFDC' }, { area: 'rec', bg: '#BAE5F5' },
+  { area: 'fees', bg: '#E3D2FC' }, { area: 'inv', bg: '#FFE8A8' }, { area: 'def', bg: '#FEE2DF' },
+  { area: 'money', bg: '#DFF3E5' }, { area: 'rec', bg: '#D9EEF8' },
 ];
 
 /** The accountant's home page on a laptop. Phones keep their own layout in AccountantDashboard. */
@@ -89,7 +89,7 @@ export function AccountantHome() {
     <div className="h-full min-h-0 flex gap-4">
       {collapsed && (
         <button type="button" onClick={() => setCollapsed(false)} title="Show fees by class" aria-label="Show fees by class"
-          className="w-14 shrink-0 rounded-[32px] bg-[#E3D2FC] hover:bg-[#D8C2FA] text-[#1B2A4E] flex flex-col items-center pt-5 gap-3 cursor-pointer">
+          className="w-14 shrink-0 rounded-[20px] bg-[#E3D2FC] hover:bg-[#D8C2FA] text-[#1B2A4E] flex flex-col items-center pt-5 gap-3 cursor-pointer">
           <PanelTopOpen className="w-5 h-5" />
           <span className="[writing-mode:vertical-rl] rotate-180 text-[15px] font-semibold">Fees by class</span>
         </button>
@@ -122,7 +122,7 @@ export function AccountantHome() {
       <div className={collapsed ? GRID_WIDE : GRID} aria-busy={!home}>
         {CARDS.filter(({ area }) => !(collapsed && area === 'fees')).map(({ area, bg }) => (
           <div key={area} style={{ gridArea: area }} className="min-w-0 min-h-0">
-            {cards ? cards[area as keyof typeof cards] : <div className="h-full rounded-[32px] animate-pulse" style={{ backgroundColor: bg }} />}
+            {cards ? cards[area as keyof typeof cards] : <div className="h-full rounded-[20px] animate-pulse" style={{ backgroundColor: bg }} />}
           </div>
         ))}
       </div>

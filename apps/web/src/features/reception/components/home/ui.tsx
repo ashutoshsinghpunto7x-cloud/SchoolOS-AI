@@ -1,12 +1,20 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
 import { HEADING_FONT } from '../../lib';
+
+/** The softer card and switch colours of the standard (non-winter) look, by the colour they replace. */
+const CALM_COLOR: Record<string, string> = {
+  '#FBCDCD': '#FEE2DF', '#D3F0DC': '#DFF3E5', '#FEE9A8': '#FFF1CB', '#FFDFC0': '#FFEAD8', '#BAE5F5': '#D9EEF8',
+  '#A6D7BA': '#B5DDC3', '#F3BE92': '#F5CFAE', '#8CCDE3': '#A9D8EB',
+};
 
 /** One flat colour block of the reception dashboard. */
 export function Panel({ color, className, children, label }: { color: string; className?: string; children: ReactNode; label: string }) {
+  const calm = useCalmDashboardUi();
   return (
-    <section aria-label={label} style={{ backgroundColor: color }} className={cn('rounded-[24px] min-w-0 min-h-0 flex flex-col overflow-hidden', className)}>
+    <section aria-label={label} style={{ backgroundColor: (calm && CALM_COLOR[color]) || color }} className={cn('min-w-0 min-h-0 flex flex-col overflow-hidden', calm ? 'rounded-[20px]' : 'rounded-[24px]', className)}>
       {children}
     </section>
   );
@@ -31,8 +39,9 @@ export function Segmented<T extends string>({
   label: string;
   className?: string;
 }) {
+  const calm = useCalmDashboardUi();
   return (
-    <div role="group" aria-label={label} style={{ backgroundColor: trackColor }} className={cn('flex rounded-[14px] p-[3px]', className)}>
+    <div role="group" aria-label={label} style={{ backgroundColor: (calm && CALM_COLOR[trackColor]) || trackColor }} className={cn('flex rounded-[14px] p-[3px]', className)}>
       {options.map((o) => (
         <button
           key={o.value}

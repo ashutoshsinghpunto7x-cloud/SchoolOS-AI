@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlarmClock, Check, EyeOff, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { localDateString } from '@/lib/date';
-import { BentoCard, BentoTitle, type BentoTodoItem } from '@/components/dashboard/DesktopBentoBlocks';
+import { BentoCard, BentoTitle, useCalmBento, type BentoTodoItem } from '@/components/dashboard/DesktopBentoBlocks';
 import { formatTime12 } from '@/features/reminders/reminders.storage';
 import {
   TASKS_CHANGED, addTask, deleteTask, loadTasks, readTicks, registerAutoTodos, restoreTask, tasksForToday, updateTask, writeTick,
@@ -87,6 +87,7 @@ function TaskForm({
 }
 
 export function PrincipalTodoCard({ items, storageKey, loading }: { items: BentoTodoItem[]; storageKey: string; loading?: boolean }) {
+  const calm = useCalmBento();
   const [tasks, setTasks] = useState<PersonalTask[]>(() => loadTasks());
   const [ticks, setTicks] = useState<Record<string, boolean>>(() => readTicks(storageKey));
   const [adding, setAdding] = useState(false);
@@ -140,7 +141,7 @@ export function PrincipalTodoCard({ items, storageKey, loading }: { items: Bento
               aria-label={adding ? 'Close new task' : 'Add a task'}
               aria-expanded={adding}
               title="Add a task"
-              className="w-10 h-10 rounded-full bg-[#1B2A4E] hover:bg-[#2C4177] text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className={`w-10 h-10 ${calm ? 'rounded-[12px]' : 'rounded-full'} bg-[#1B2A4E] hover:bg-[#2C4177] text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors`}
             >
               {adding ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" strokeWidth={2.6} />}
             </button>
@@ -215,7 +216,7 @@ export function PrincipalTodoCard({ items, storageKey, loading }: { items: Bento
               >
                 {it.label}
               </button>
-              {it.note && <span className="text-[13px] text-[#55607A] shrink-0">{it.note}</span>}
+              {it.note && <span className={`text-[13px] shrink-0 ${calm && it.note === 'Now' && !done ? 'font-bold text-[#A8201A]' : 'text-[#55607A]'}`}>{it.note}</span>}
               <span className="shrink-0 opacity-60 group-hover:opacity-100 focus-within:opacity-100">
                 <IconBtn
                   label={hidden ? `Show "${it.label}" again` : `Hide "${it.label}" for today`}
@@ -251,14 +252,15 @@ export function PrincipalTodoCard({ items, storageKey, loading }: { items: Bento
 }
 
 function TickBox({ done, label, onToggle }: { done: boolean; label: string; onToggle: () => void }) {
+  const calm = useCalmBento();
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-label={done ? `Mark "${label}" not done` : `Mark "${label}" done`}
       aria-pressed={done}
-      className={`w-[22px] h-[22px] rounded-md flex items-center justify-center shrink-0 border-2 cursor-pointer transition-colors ${
-        done ? 'bg-[#2B8A3E] border-[#2B8A3E] text-white' : 'bg-white border-[#ADB5BD] hover:border-[#1B2A4E]'
+      className={`w-[22px] h-[22px] ${calm ? 'rounded-[6px]' : 'rounded-md'} flex items-center justify-center shrink-0 border-2 cursor-pointer transition-colors ${
+        done ? `${calm ? 'bg-[#1B2A4E] border-[#1B2A4E]' : 'bg-[#2B8A3E] border-[#2B8A3E]'} text-white` : 'bg-white border-[#ADB5BD] hover:border-[#1B2A4E]'
       }`}
     >
       {done && <Check className="w-3.5 h-3.5" strokeWidth={3} />}

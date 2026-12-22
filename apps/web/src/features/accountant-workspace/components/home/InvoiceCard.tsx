@@ -27,7 +27,9 @@ export function InvoiceCard({ home, picked, onPick, onClear, onAdd, onRemove, ac
   useEffect(() => { if (picked) setTab('fee'); }, [picked]);
 
   return (
-    <section className={cn('h-full min-h-0 rounded-[32px] bg-[#FFE8A8] px-[22px] pt-4 pb-[17px] flex flex-col gap-2.5',
+    <section className={cn('h-full min-h-0 rounded-[20px] bg-[#FFE8A8] px-[22px] pt-5 pb-5 flex flex-col gap-2.5',
+      // The search box, vendor form and buttons in here are also used elsewhere with round ends.
+      '[&_.rounded-full]:!rounded-[13px]',
       active && 'ring-[3px] ring-[#C49B2B]')}>
       <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0">
@@ -290,8 +292,8 @@ function FeeBill({ student, monthEnd, onNext }: { student: InvoiceStudent; month
           </button>
           <button type="button" onClick={() => void save()} disabled={saving || isLoading || isError || chosen.length === 0}
             className="flex-1 min-w-0 h-[46px] rounded-full bg-[#1B294E] hover:bg-[#24479B] text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
-            <span className="truncate">{chosen.length ? 'Save & print' : 'Tick the months paid'}</span>
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : chosen.length > 0 && <Printer className="w-4 h-4 shrink-0" />}
+            <span className="truncate">{chosen.length ? 'Save & print' : 'Tick months'}</span>
           </button>
         </div>
       )}

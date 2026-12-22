@@ -25,29 +25,31 @@ export function DefaultersCard({ home, onOpen }: { home: AccountantHomeData; onO
     setTicked((cur) => { const next = new Set(cur); if (on) next.add(id); else next.delete(id); return next; });
 
   return (
-    <section className="h-full min-h-0 rounded-[32px] bg-[#FACECD] px-6 pt-4 pb-[18px] flex flex-col">
+    <section className="h-full min-h-0 rounded-[20px] bg-[#FEE2DF] px-6 pt-3.5 pb-[18px] flex flex-col">
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 flex items-baseline gap-2">
-          <h2 className={cn(HEADING, 'text-[20px] leading-[43px]')}>Defaulters</h2>
-          <span className="truncate text-[14.5px] text-[#4A3340]">{plural(families, 'family', 'families')}, 2 months or more</span>
+        <div className="min-w-0">
+          <h2 className={cn(HEADING, 'text-[20px] leading-[25px]')}>Defaulters</h2>
+          <span className="block truncate text-[14px] leading-[18px] text-[#5A4048]">{plural(families, 'family', 'families')}, 2 months or more</span>
         </div>
-        <Segmented<Tab> label="Defaulters view" track="#EEB0B1" ink="#5A2327" value={tab} onChange={setTab}
+        <Segmented<Tab> label="Defaulters view" track="#F5BFBC" ink="#5A2327" value={tab} onChange={setTab}
           options={[{ value: 'list', label: 'List' }, { value: 'message', label: 'Message' }]} />
       </div>
 
       {rows.length === 0 ? (
         <Empty>No family owes two months or more.</Empty>
       ) : tab === 'list' ? (
-        <ul className={cn(SCROLL, 'mt-2 flex-1 min-h-0 divide-y divide-[#E3A5A6] border-b border-[#E3A5A6]')}>
+        <ul className={cn(SCROLL, 'mt-2 flex-1 min-h-0 divide-y divide-[#F3CBC8] border-t border-[#F3CBC8]')}>
           {rows.map((r) => (
-            <li key={r.studentId} className="h-[42px] flex items-center gap-3">
-              <Tick checked={ticked.has(r.studentId) && r.hasPhone} disabled={!r.hasPhone} color="#BB2C1E"
+            <li key={r.studentId} className="h-[44px] flex items-center gap-3">
+              <Tick checked={ticked.has(r.studentId) && r.hasPhone} disabled={!r.hasPhone} color="#1B2A4E"
                 label={`Choose ${r.studentName}`} onChange={(on) => toggle(r.studentId, on)} />
-              <span className="min-w-[40px] h-[26px] px-1.5 rounded-[9px] bg-white flex items-center justify-center text-[14px] font-semibold text-[#1B2A4E] whitespace-nowrap">{r.classLabel}</span>
               <button type="button" title="Show this student's bill"
                 onClick={() => onOpen({ studentId: r.studentId, name: r.studentName, classLabel: r.classLabel })}
-                className="flex-1 min-w-0 truncate text-left text-[16px] font-medium text-[#1B2A4E] hover:underline cursor-pointer">{r.studentName}</button>
-              <span className="text-[15px] text-[#4A3340] whitespace-nowrap">{r.hasPhone ? `${r.months} months` : 'No phone'}</span>
+                className="group flex-1 min-w-0 truncate text-left text-[15.5px] text-[#1B2A4E] cursor-pointer">
+                <span className="font-semibold group-hover:underline">{r.studentName}</span>
+                <span className="ml-2 text-[14.5px] text-[#5A4048]">Class {r.classLabel}</span>
+              </button>
+              <span className={cn('text-[14.5px] whitespace-nowrap', r.hasPhone && r.months >= 3 ? 'font-semibold text-[#A8201A]' : 'text-[#5A4048]')}>{r.hasPhone ? `${r.months} months` : 'No phone'}</span>
               <span className="min-w-[78px] text-right text-[16px] font-semibold text-[#1B2A4E] tabular-nums">{inr(r.amount)}</span>
             </li>
           ))}
@@ -64,7 +66,7 @@ export function DefaultersCard({ home, onOpen }: { home: AccountantHomeData; onO
             </span>
           ) : (
             <button type="button" disabled={reachable.length === 0} onClick={() => setTicked(new Set(reachable.map((r) => r.studentId)))}
-              className="h-11 px-5 rounded-full bg-white/70 hover:bg-white text-[14.5px] font-semibold text-[#1B2A4E] cursor-pointer disabled:opacity-50">Select all</button>
+              className="h-11 px-5 rounded-[12px] bg-white/70 hover:bg-white text-[14.5px] font-semibold text-[#1B2A4E] cursor-pointer disabled:opacity-50">Select all</button>
           )}
           <ConfirmButton
             label="Send on WhatsApp"

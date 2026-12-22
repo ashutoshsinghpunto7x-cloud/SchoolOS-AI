@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -60,7 +60,7 @@ function greeting(): string {
 
 export const PrincipalWorkspace = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const bannerShown = useAmbientWinter(user?.role).active;
   // Ops Centre "new-dashboard-ui" flag: off = laptops get the previous (pre-bento) dashboard.
@@ -68,6 +68,13 @@ export const PrincipalWorkspace = () => {
   const newUi = flags[NEW_DASHBOARD_UI_FLAG] !== false;
   const [showMoreLinks, setShowMoreLinks] = useState(false);
   const [halfDayOpen, setHalfDayOpen] = useState(false);
+  // The left menu opens the half-day tool from any page through this address.
+  const wantsHalfDay = searchParams.get('half-day') === '1';
+  useEffect(() => {
+    if (!wantsHalfDay) return;
+    setHalfDayOpen(true);
+    setSearchParams({}, { replace: true });
+  }, [wantsHalfDay, setSearchParams]);
   // Upper-deck icons can be dragged into the principal's own order; the first
   // 11 are always visible, so dragging a "More" icon up promotes it.
   const quick = useDragReorder(`schoolos:principal:quicklinks:${user?.userId ?? 'anon'}`, QUICK_LINK_IDS);

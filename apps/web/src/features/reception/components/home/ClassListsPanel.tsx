@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { ClassAttendanceOverviewRow, Student } from '@schoolos/types';
 import { cn } from '@/lib/utils';
+import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
 import { useStudentsPaginated } from '@/features/students/hooks/useStudents';
 import { useTeachersPaginated } from '@/features/teachers/hooks/useTeachers';
 import { formatPhone, compareStudents } from '../../lib';
 import { PrintTable } from './PrintTable';
 import { Note, Panel, PanelTitle, Segmented } from './ui';
 
+const CALM_PRINT = 'rounded-[12px] bg-white hover:bg-[#F2FBF4] text-[#1B2A4E]';
 const greenButton = 'mt-2.5 w-full h-11 shrink-0 rounded-full bg-[#14603A] hover:bg-[#0F4C2D] text-white text-[14px] font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors';
 
 interface ClassListsProps {
@@ -36,6 +38,7 @@ export function ClassListsPanel(props: ClassListsProps) {
 const classKey = (c: ClassAttendanceOverviewRow) => `${c.class}|${c.section}`;
 
 function StudentsTab({ classes, classesLoading, classLabel, school, onPickStudent }: ClassListsProps) {
+  const calm = useCalmDashboardUi();
   const [chosen, setChosen] = useState<string | null>(null);
   const current = classes.find((c) => classKey(c) === chosen) ?? classes[0];
 
@@ -49,8 +52,9 @@ function StudentsTab({ classes, classesLoading, classLabel, school, onPickStuden
           const on = c === current;
           return (
             <button key={classKey(c)} type="button" aria-pressed={on} aria-label={`Class ${text}`} title={`Class ${text}`} onClick={() => setChosen(classKey(c))}
-              className={cn('h-[38px] px-1 rounded-[11px] text-[14px] font-bold truncate cursor-pointer transition-colors', text.length > 4 && 'col-span-2',
-                on ? 'bg-[#146039] text-white' : 'bg-white text-[#14512F] hover:bg-[#EEFAF2]')}>
+              className={cn('h-[38px] px-1 rounded-[11px] text-[14px] font-bold truncate cursor-pointer transition-colors', text.length > 4 && 'col-span-2', calm && 'max-[1399px]:text-[12px] max-[1399px]:px-0.5',
+                calm ? (on ? 'bg-[#1B2A4E] text-white' : 'bg-white text-[#1B2A4E] hover:bg-[#F2FBF4]')
+                  : on ? 'bg-[#146039] text-white' : 'bg-white text-[#14512F] hover:bg-[#EEFAF2]')}>
               {text}
             </button>
           );
@@ -64,6 +68,7 @@ function StudentsTab({ classes, classesLoading, classLabel, school, onPickStuden
 function ClassStudents({ row, label, school, onPick }: {
   row: ClassAttendanceOverviewRow; label: string; school: string; onPick: (s: Student) => void;
 }) {
+  const calm = useCalmDashboardUi();
   const [printing, setPrinting] = useState(false);
   const { data, isLoading, isError, isPlaceholderData } = useStudentsPaginated({ class: row.class, section: row.section, status: 'active', limit: 200 });
   const waiting = isLoading || isPlaceholderData;
@@ -95,7 +100,7 @@ function ClassStudents({ row, label, school, onPick }: {
             </ol>
           )}
       </div>
-      <button type="button" disabled={waiting || students.length === 0} onClick={() => setPrinting(true)} className={greenButton}>
+      <button type="button" disabled={waiting || students.length === 0} onClick={() => setPrinting(true)} className={cn(greenButton, calm && CALM_PRINT)}>
         <Printer className="w-4 h-4" /> {waiting || students.length === 0 ? 'Print class list' : `Print all ${students.length} students`}
       </button>
       {printing && (
@@ -114,6 +119,7 @@ function ClassStudents({ row, label, school, onPick }: {
 
 function TeachersTab({ school, onNavigate }: { school: string; onNavigate: (path: string) => void }) {
   const { data, isLoading, isError } = useTeachersPaginated({ status: 'active', limit: 100, sortBy: 'fullName', sortOrder: 'asc' });
+  const calm = useCalmDashboardUi();
   const [printing, setPrinting] = useState(false);
   const teachers = data?.data ?? [];
   return (
@@ -139,7 +145,7 @@ function TeachersTab({ school, onNavigate }: { school: string; onNavigate: (path
             </ul>
           )}
       </div>
-      <button type="button" disabled={teachers.length === 0} onClick={() => setPrinting(true)} className={greenButton}>
+      <button type="button" disabled={teachers.length === 0} onClick={() => setPrinting(true)} className={cn(greenButton, calm && CALM_PRINT)}>
         <Printer className="w-4 h-4" /> {teachers.length ? `Print all ${teachers.length} teachers` : 'Print teacher list'}
       </button>
       {printing && (

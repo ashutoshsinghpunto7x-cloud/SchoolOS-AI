@@ -19,7 +19,11 @@ import { WhatsNewPopup } from '@/features/feedback/WhatsNewPopup';
 import { GeoAutoCheckIn } from '@/features/employees/components/GeoAutoCheckIn';
 import { ReceptionRail } from '@/features/reception/components/shell/ReceptionRail';
 import { AccountantRail } from '@/features/accountant-workspace/components/shell/AccountantRail';
+import { ReceptionSidebar } from '@/features/reception/components/shell/ReceptionSidebar';
+import { AccountantSidebar } from '@/features/accountant-workspace/components/shell/AccountantSidebar';
+import { PrincipalSidebar } from '@/features/principal/components/PrincipalSidebar';
 import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
+import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
 import { MobileDock } from './MobileDock';
 import { SnowCanvas } from '@/features/teacher-workspace/winter/SnowCanvas';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
@@ -44,6 +48,8 @@ function AppLayoutInner() {
   const isAccountant = user?.role === 'accountant';
   // Ops Centre "new-dashboard-ui" flag: off = laptops get the previous UI (no rail).
   const newUi = useNewDashboardUi();
+  // Winter flag off = these three roles get the standard look, with the grouped left menu.
+  const calm = useCalmDashboardUi();
   const mainRef = useRef<HTMLElement>(null);
 
   // Read the shared theme — safe because this component is always wrapped in
@@ -123,8 +129,9 @@ function AppLayoutInner() {
 
       {/* Left sidebar removed — all workspace roles use the Chrome-like Topbar 9-dot launcher
           on desktop and the sticky bottom capsule dock on mobile. */}
-      {isReception && newUi && <ReceptionRail />}
-      {isAccountant && newUi && !winterHome && <AccountantRail />}
+      {calm && (isReception ? <ReceptionSidebar /> : isAccountant ? <AccountantSidebar /> : <PrincipalSidebar />)}
+      {isReception && newUi && !calm && <ReceptionRail />}
+      {isAccountant && newUi && !calm && !winterHome && <AccountantRail />}
       <div className="flex flex-1 flex-col min-h-0 min-w-0">
         {!isParentWorkspace && !isDriver && !winterHome && (
           <Topbar onMenuToggle={() => setSidebarOpen(prev => !prev)} />

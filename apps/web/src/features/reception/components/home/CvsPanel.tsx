@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
 import { useCandidates } from '../../hooks/useCandidates';
 import { HEADING_FONT } from '../../lib';
 import { Note, Panel, PanelTitle, primaryButton } from './ui';
@@ -9,6 +10,7 @@ const postName = (position: string) =>
   position.replace(/\b(teacher|faculty|coach|instructor)\b/gi, '').replace(/[()–-]/g, ' ').replace(/\s+/g, ' ').trim() || position;
 
 export function CvsPanel({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const calm = useCalmDashboardUi();
   const { data, isLoading, isError } = useCandidates({ status: 'new', limit: 200 });
   const posts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -42,7 +44,7 @@ export function CvsPanel({ onNavigate }: { onNavigate: (path: string) => void })
           )}
         </>
       )}
-      <button type="button" onClick={() => onNavigate('/reception/candidates')} className={cn(primaryButton, 'mt-2.5 w-full shrink-0')}>See CVs</button>
+      <button type="button" onClick={() => onNavigate('/reception/candidates')} className={cn(primaryButton, 'mt-2.5 w-full shrink-0', calm && 'rounded-[12px] bg-white hover:bg-[#FFFAEB] text-[#1B2A4E]')}>See CVs</button>
     </Panel>
   );
 }

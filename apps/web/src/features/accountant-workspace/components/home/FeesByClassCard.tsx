@@ -8,12 +8,7 @@ import { Empty, HEADING, inr, plural } from './ui';
 
 const LOW = 70;
 
-function greeting(): string {
-  const hour = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }));
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-}
-
-/** Greeting, this month's two totals, and how many students in each class have paid. */
+/** This month's collection so far, and how many students in each class have paid. */
 export function FeesByClassCard({ home, onCollapse }: { home: AccountantHomeData; onCollapse: () => void }) {
   const { fees, today, monthEnd } = home;
   const [chosen, setChosen] = useState<string | null>(null);
@@ -28,38 +23,37 @@ export function FeesByClassCard({ home, onCollapse }: { home: AccountantHomeData
   const unpaid = shown?.unpaidStudentIds.length ?? 0;
 
   return (
-    <section className="h-full min-h-0 rounded-[32px] bg-[#E3D2FC] px-7 pt-5 pb-5 flex flex-col">
-      <div className="flex items-start justify-between gap-4">
-        <button type="button" onClick={onCollapse} title="Hide this to make room for fee collection" aria-label="Hide fees by class"
-          className="-ml-3 -mt-1 w-10 h-10 shrink-0 rounded-full bg-white/60 hover:bg-white text-[#1B2A4E] flex items-center justify-center cursor-pointer">
-          <PanelTopClose className="w-5 h-5" />
-        </button>
-        <div className="min-w-0 flex-1 pt-0.5">
-          <h1 className={cn(HEADING, 'text-[34px] leading-[38px] truncate')}>{greeting()}</h1>
-          <p className="text-[16px] leading-6 text-[#3B4368]">
-            {todayDate.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}
+    <section className="h-full min-h-0 rounded-[20px] bg-[#E3D2FC] px-6 pt-4 pb-5 flex flex-col">
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="m-0 text-[15px] leading-5 text-[#3B4368]">Collected so far</p>
+          <p className="m-0 flex items-baseline gap-3 whitespace-nowrap">
+            <span className={cn(HEADING, 'text-[38px] leading-[44px]')}>{inr(fees.collected)}</span>
+            <span className="truncate text-[15px] text-[#3B4368]">{fees.percent}% of {inr(fees.collected + fees.pending)}</span>
           </p>
         </div>
-        <div className="flex gap-2.5 shrink-0">
-          <div className="h-[70px] px-5 pt-[9px] rounded-[20px] bg-white">
-            <div className="text-[14px] leading-5 font-medium text-[#13713F]">Collected, {fees.percent}%</div>
-            <div className={cn(HEADING, 'text-[26px] leading-[30px]')}>{inr(fees.collected)}</div>
+        <div className="shrink-0 flex items-start gap-3">
+          <div className="text-right">
+            <p className="m-0 text-[15px] leading-5 text-[#3B4368]">Still pending, {plural(fees.pendingStudents, 'student', 'students')}</p>
+            <p className={cn(HEADING, 'm-0 text-[25px] leading-[36px]')}>{inr(fees.pending)}</p>
           </div>
-          <div className="h-[70px] px-5 pt-[9px] rounded-[20px] bg-[#1B294E]">
-            <div className="text-[14px] leading-5 font-medium text-[#FFB27A]">Pending, {plural(fees.pendingStudents, 'student', 'students')}</div>
-            <div className={cn(HEADING, 'text-[26px] leading-[30px] !text-white')}>{inr(fees.pending)}</div>
-          </div>
+          <button type="button" onClick={onCollapse} title="Hide this to make room for fee collection" aria-label="Hide fees by class"
+            className="w-9 h-9 shrink-0 rounded-[11px] bg-white/55 hover:bg-white text-[#1B2A4E] flex items-center justify-center cursor-pointer">
+            <PanelTopClose className="w-[18px] h-[18px]" />
+          </button>
         </div>
       </div>
+      <div role="progressbar" aria-label={`Collected for ${month}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={fees.percent}
+        className="mt-1.5 h-2 shrink-0 rounded-full bg-white/70 overflow-hidden">
+        <div className="h-full rounded-full bg-[#5B35AE] transition-[width] duration-500" style={{ width: `${fees.percent}%` }} />
+      </div>
 
-      <div className="mt-2 flex items-center justify-between gap-4">
-        <h2 className={cn(HEADING, 'text-[20px] leading-8')}>{month} fees by class</h2>
+      <div className="mt-2.5 flex items-center justify-between gap-4">
+        <h2 className={cn(HEADING, 'text-[19px] leading-7')}>Students paid, by class</h2>
         {fees.classes.length > 0 && (
-          <div className="flex items-center gap-[18px] text-[14.5px] text-[#1B2A4E]">
-            <span className="flex items-center gap-2"><i className="w-3 h-3 rounded-[3px] bg-[#6A4AB9]" />
-              {sizes.size === 1 ? `Students paid, out of ${[...sizes][0]}` : 'Students paid'}
-            </span>
-            <span className="flex items-center gap-2"><i className="w-3 h-3 rounded-[3px] bg-[#F08B3D]" />Under {LOW}% paid</span>
+          <div className="flex items-center gap-[18px] text-[14.5px] text-[#3B4368] whitespace-nowrap">
+            {sizes.size === 1 && <span>Each class has {plural([...sizes][0], 'student', 'students')}</span>}
+            <span className="flex items-center gap-2"><i className="w-3 h-3 rounded-[4px] bg-[#B4470B]" />Under {LOW}% paid</span>
           </div>
         )}
       </div>
@@ -77,21 +71,22 @@ export function FeesByClassCard({ home, onCollapse }: { home: AccountantHomeData
                   aria-label={`Class ${c.label}: ${c.paid} of ${c.total} have paid`}
                   title={`${c.paid} of ${c.total} have paid`}
                   className="group flex-1 min-w-[34px] h-full flex flex-col cursor-pointer outline-none">
-                  <span className={cn('relative block w-full flex-1 min-h-0 rounded-[13px] bg-[#F6F0FE] overflow-hidden group-hover:bg-white group-focus-visible:ring-2 ring-inset ring-[#1B2A4E]')}>
-                    <span style={{ height: `${percent}%`, minHeight: c.paid ? 40 : 0 }}
-                      className={cn('absolute inset-x-0 bottom-0 rounded-[13px] transition-[height] duration-500', percent < LOW ? 'bg-[#F08B3D]' : 'bg-[#6A4AB9]')} />
-                    <span className="absolute bottom-[7px] left-1/2 -translate-x-1/2 min-w-[30px] h-[26px] px-1 rounded-[9px] bg-[#222C50] text-white text-[15px] font-bold flex items-center justify-center tabular-nums">{c.paid}</span>
+                  <span className="relative block w-full flex-1 min-h-0 rounded-[10px] bg-[#F5EFFE] overflow-hidden group-hover:bg-white group-focus-visible:ring-2 ring-inset ring-[#1B2A4E]">
+                    <span style={{ height: `${percent}%`, minHeight: 30 }}
+                      className={cn('absolute inset-x-0 bottom-0 rounded-[10px] pt-1.5 text-center text-[15px] leading-5 font-semibold tabular-nums transition-[height] duration-500',
+                        !c.paid ? 'text-[#B4470B]' : percent < LOW ? 'bg-[#B4470B] text-white' : 'bg-[#A98FE6] text-[#1B2A4E]')}>{c.paid}</span>
                   </span>
-                  <span className={cn('block h-[30px] pt-1.5 text-center text-[14px] whitespace-nowrap text-[#1B2A4E]', on ? 'font-extrabold underline underline-offset-4 decoration-2' : 'font-semibold')}>{c.label}</span>
+                  <span className={cn('mt-1.5 self-center px-2.5 h-6 rounded-[8px] flex items-center text-[14px] font-semibold whitespace-nowrap',
+                    on ? 'bg-[#1B2A4E] text-white' : 'text-[#1B2A4E]')}>{c.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-2.5 min-h-[52px] pl-5 pr-1 rounded-full bg-white flex items-center justify-between gap-4">
+          <div className="mt-2.5 min-h-[52px] pl-4 pr-1 rounded-[14px] bg-white flex items-center justify-between gap-4">
             <p className="min-w-0 truncate text-[16px] text-[#1B2A4E]">
               {shown && unpaid > 0 ? (
-                <>{shown.key === most?.key && 'Most pending. '}<b>Class {shown.label}:</b> {shown.paid} of {shown.total} have paid. {inr(shown.pendingAmount)} is pending.</>
+                <><b>Class {shown.label}</b> {shown.key === most?.key ? 'has the most pending' : 'still pending'}: {plural(unpaid, 'student', 'students')}, {inr(shown.pendingAmount)}</>
               ) : shown ? <><b>Class {shown.label}:</b> everyone has paid.</> : `Every class has paid for ${month}.`}
             </p>
             {shown && unpaid > 0 && (
