@@ -2,14 +2,21 @@ import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode
 import { Link } from 'react-router-dom';
 import { ArrowRight, HelpCircle, Eye, EyeOff, GraduationCap, Loader2, Lock, ShieldCheck, User } from 'lucide-react';
 import { SUPPORT_PHONE } from '@/lib/support';
-import scene from '@/assets/winter/login-scene.webp';
+import { WindySnow } from '@/features/principal/winter/WindySnow';
+import scene from './winter-art/login-scene-full.webp';
+import branchArt from './winter-art/login-branch.webp';
+import treeLeftArt from './winter-art/login-tree-left.webp';
+import treeMidArt from './winter-art/login-tree-mid.webp';
+import pinesRightArt from './winter-art/login-pines-right.webp';
 
 /**
  * Winter "My Campus" sign-in for laptops and desktops (Ops Centre flag `winter-login-page`).
  *
- * The whole screen is a fixed 1108 x 620 stage (the size of the design picture), scaled to fit
- * the window, so every position below is in the design's own pixels. The snowy scene and the
- * frosted card come from the picture; all text, icons and controls are drawn here.
+ * Positions below are in the design picture's own pixels (it is 1108 x 620). The picture fills the
+ * whole window like a cover photo (a little of its edges is cut off on wide or tall windows, never
+ * the sign-in card or the welcome text). The snowy scene and the frosted card come from the picture;
+ * all text, icons and controls are drawn here. Light snow falls, and the pine branch and a few trees
+ * sway in the breeze (WindySnow moves anything marked data-pw-sway / data-pw-branch).
  */
 const W = 1108;
 const H = 620;
@@ -30,8 +37,13 @@ export interface WinterLoginProps {
   onSubmit: (e: FormEvent) => void;
 }
 
+/** Cover the window, but never so much that the card or the welcome text is cut off. */
 function useStageScale() {
-  const get = () => Math.min(window.innerWidth / W, window.innerHeight / H);
+  const get = () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    return Math.min(Math.max(w / W, h / H), w / 900, h / 480);
+  };
   const [scale, setScale] = useState(get);
   useEffect(() => {
     const on = () => setScale(get());
@@ -70,13 +82,31 @@ export function WinterLogin(p: WinterLoginProps) {
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#cfe0f5] font-['Google_Sans','DM_Sans',system-ui,sans-serif] [-webkit-font-smoothing:antialiased]">
-      {/* Window edges beyond the stage: the same scene, blurred, so there are no bars. */}
+      {/* Only seen on very wide or very tall windows, past the picture's edges: the same scene, blurred. */}
       <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center blur-2xl scale-110 opacity-90" style={{ backgroundImage: `url(${scene})` }} />
       <h1 className="sr-only">MY CAMPUS — Sign In</h1>
 
       <form onSubmit={p.onSubmit} noValidate
-        className="absolute left-1/2 top-1/2 overflow-hidden rounded-[16px]"
+        className="absolute left-1/2 top-1/2"
         style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})`, backgroundImage: `url(${scene})`, backgroundSize: `${W}px ${H}px` }}>
+
+        {/* On tall windows: the picture's own sky and snow, reflected, above and below it. */}
+        <div aria-hidden="true" className="absolute left-0 pointer-events-none" style={{ top: -H, width: W, height: H, transform: 'scaleY(-1)', filter: 'blur(1.5px)', backgroundImage: `url(${scene})`, backgroundSize: `${W}px ${H}px` }} />
+        <div aria-hidden="true" className="absolute left-0 pointer-events-none" style={{ top: H, width: W, height: H, transform: 'scaleY(-1)', filter: 'blur(1.5px)', backgroundImage: `url(${scene})`, backgroundSize: `${W}px ${H}px` }} />
+
+        {/* Pieces of the picture that sway in the breeze; they pivot at their base, so only their tops move. */}
+        <span aria-hidden="true" data-pw-branch className="absolute pointer-events-none" style={{ left: 0, top: 0, width: 372, height: 205, transformOrigin: '0 0', willChange: 'transform' }}>
+          <img src={branchArt} alt="" draggable={false} className="block w-full h-full" />
+        </span>
+        <span aria-hidden="true" data-pw-sway="0.35" data-pw-phase="0.8" className="absolute pointer-events-none" style={{ left: 0, top: 196, width: 168, height: 316, transformOrigin: '50% 100%', willChange: 'transform' }}>
+          <img src={treeLeftArt} alt="" draggable={false} className="block w-full h-full" />
+        </span>
+        <span aria-hidden="true" data-pw-sway="0.4" data-pw-phase="2.1" className="absolute pointer-events-none" style={{ left: 376, top: 352, width: 152, height: 176, transformOrigin: '50% 100%', willChange: 'transform' }}>
+          <img src={treeMidArt} alt="" draggable={false} className="block w-full h-full" />
+        </span>
+        <span aria-hidden="true" data-pw-sway="0.45" data-pw-phase="3.4" className="absolute pointer-events-none" style={{ left: 1012, top: 232, width: 96, height: 284, transformOrigin: '60% 100%', willChange: 'transform' }}>
+          <img src={pinesRightArt} alt="" draggable={false} className="block w-full h-full" />
+        </span>
 
         {/* Left: school name and welcome */}
         <BookMark />
@@ -150,6 +180,7 @@ export function WinterLogin(p: WinterLoginProps) {
           </div>
         )}
       </form>
+      <WindySnow density={0.4} windScale={0.5} />
     </div>
   );
 }

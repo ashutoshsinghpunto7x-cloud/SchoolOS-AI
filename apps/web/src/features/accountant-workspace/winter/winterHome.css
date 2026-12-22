@@ -50,3 +50,34 @@
   top: 14% !important; right: 14% !important; min-width: 0 !important; width: 26% !important; height: 26% !important; padding: 0 !important;
   font-size: 0 !important; background: #f08a24 !important; box-shadow: 0 0 0 1.5px #fff !important;
 }
+
+/* Pieces that used to be painted in the picture, drawn so they can stretch with the cards (colours sampled from it). */
+.wg-navtrack { background: linear-gradient(180deg, #e3f2fe, #d3e8fc); border: 1px solid rgba(255, 255, 255, .9); box-shadow: inset 0 1px 2px rgba(80, 120, 170, .12), 0 2px 6px rgba(70, 110, 160, .12); }
+.wg-navy { background: linear-gradient(180deg, #205386, #0e2c5f) !important; border: 1px solid rgba(255, 255, 255, .55); box-shadow: 0 4px 10px rgba(14, 44, 95, .28); }
+.wg-navy:hover:not(:disabled) { filter: brightness(1.08); }
+.wg-circle { background: linear-gradient(180deg, #ecf6ff, #dcecfc); border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 2px 6px rgba(70, 110, 160, .16); }
+.wg-avatar { background: radial-gradient(circle at 40% 35%, #1c4a86, #032458 70%); box-shadow: 0 0 0 1.5px #fff; }
+.wg-rail-on { background: linear-gradient(180deg, #d0e7fc, #b0d8fa); border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 3px 8px rgba(80, 140, 210, .25); }
+.wg-chip { background: linear-gradient(180deg, #f3f9fe, #eaf7fe 45%, #dbeafc); border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 4px 10px rgba(70, 110, 160, .16); }
+.wg-strip { background: linear-gradient(180deg, rgba(244, 249, 255, .95), rgba(232, 242, 254, .95)); border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 2px 6px rgba(70, 110, 160, .12); }
+.wg-bill { background: rgba(250, 253, 255, .78); border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 3px 10px rgba(70, 110, 160, .1); }
+.wg-main { background: linear-gradient(180deg, #2b6191, #052752) !important; border: 1px solid rgba(255, 255, 255, .45); box-shadow: 0 5px 12px rgba(5, 39, 82, .3); }
+.wg-main:hover:not(:disabled) { filter: brightness(1.1); }
+.wg-green { background: linear-gradient(180deg, #29805a, #086b35) !important; border: 1px solid rgba(255, 255, 255, .45); box-shadow: 0 5px 12px rgba(8, 107, 53, .28); }
+.wg-green:hover:not(:disabled) { filter: brightness(1.08); }
+.wg-green:disabled { opacity: .65; }
+.wg-tile { background: linear-gradient(180deg, #f7fcfa, #eef8f6); border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 3px 8px rgba(70, 140, 120, .12); padding: 0; }
+.wg-tile:hover { filter: brightness(1.02); box-shadow: 0 4px 12px rgba(70, 140, 120, .2); }
+
+.wg-track { border: 1px solid rgba(255, 255, 255, .9); }
+.wg-track-blue { background: #dfedfe; }
+.wg-track-rose { background: #e6e4ee; }
+.wg-track-mint { background: #d3ece6; }
+.wg-track-sky { background: #e2f0fe; }
+.wg-seg { background: transparent; border: 0; padding: 0; font-family: inherit; transition: background-color .15s; }
+.wg-seg:hover:not(.wg-seg-on) { background: rgba(255, 255, 255, .35); }
+.wg-seg:focus-visible { outline: 2px solid #2a6fd0; outline-offset: 1px; }
+.wg-seg-on { border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 2px 6px rgba(60, 90, 140, .18); }
+.wg-on-blue { background: linear-gradient(180deg, #b4dafc, #a7d2ff); }
+.wg-on-rose, .wg-on-mint { background: #fdfdff; }
+.wg-on-sky { background: linear-gradient(180deg, #d9edfe, #c9e4fd); }
