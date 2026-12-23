@@ -18,6 +18,8 @@ import { splitAmount } from './parent-text.util';
 interface Keys {
   keyId: string;
   keySecret: string;
+  /** Optional; only needed for the server-to-server webhook. */
+  webhookSecret?: string;
 }
 
 const createSchema = z.object({
@@ -44,11 +46,11 @@ async function keysFor(schoolId: string): Promise<Keys | null> {
   const row = enabled.find((i) => i.providerKey === 'razorpay');
   if (!row) return null;
   try {
-    const { keyId, keySecret } = credentialService.decryptObject(row.credentialsEncrypted) as Partial<Keys>;
+    const { keyId, keySecret, webhookSecret } = credentialService.decryptObject(row.credentialsEncrypted) as Partial<Keys>;
     if (!keyId || !keySecret) return null;
     // Test keys take no real money, so they must never mark a real fee as paid.
     if (process.env.NODE_ENV === 'production' && !keyId.startsWith('rzp_live_')) return null;
-    return { keyId, keySecret };
+    return { keyId, keySecret, webhookSecret: webhookSecret || undefined };
   } catch (err) {
     logger.error('[ParentPayment] Could not read the Razorpay keys', { schoolId, err });
     return null;
@@ -74,6 +76,15 @@ export function isValidSignature(orderId: string, paymentId: string, signature: 
   const given = Buffer.from(signature);
   return expected.length === given.length && crypto.timingSafeEqual(expected, given);
 }
+
+/** Razorpay webhook signature: HMAC-SHA256 of the raw request body with the webhook secret. */
+export function isValidWebhookSignature(rawBody: Buffer | string, signature: string, secret: string): boolean {
+  const expected = Buffer.from(crypto.createHmac('sha256', secret).update(rawBody).digest('hex'));
+  const given = Buffer.from(signature);
+  return expected.length === given.length && crypto.timingSafeEqual(expected, given);
+}
+
+const WEBHOOK_EVENTS = new Set(['payment.captured', 'order.paid']);
 
 /** Enters a received payment in the fee ledger. Safe to run twice for one payment. */
 async function settle(order: IParentPaymentOrder, payment: GatewayPayment, keys: Keys, ctx: AuthContext): Promise<void> {
@@ -173,6 +184,35 @@ export const parentPaymentService = {
     const rows = await Promise.all(order.shares.map((s) =>
       feePaymentRepository.findByIdempotencyKey(ctx.schoolId, `rzp:${input.razorpay_payment_id}:${s.feeRecordId}`)));
     return { amount: order.amount, paymentIds: rows.flatMap((p) => (p ? [String(p._id)] : [])) };
+  },
+
+  /**
+   * Razorpay → server notice that money arrived (F6). Covers the parent who
+   * paid and closed the app before it could confirm — the fee is entered
+   * within seconds instead of on their next visit. Signed with the school's
+   * webhook secret; settle() is idempotent, so a webhook racing the app's
+   * own confirm can never enter a payment twice.
+   */
+  async handleWebhook(schoolId: string, rawBody: Buffer | undefined, signature: string | undefined): Promise<{ handled: boolean; reason?: string }> {
+    if (!rawBody || !signature) throw new ValidationError('Missing webhook signature');
+    const keys = await keysFor(schoolId);
+    if (!keys?.webhookSecret) throw new ValidationError('Webhooks are not set up for this school');
+    if (!isValidWebhookSignature(rawBody, signature, keys.webhookSecret)) throw new ValidationError('Bad webhook signature');
+
+    let event: { event?: string; payload?: { payment?: { entity?: GatewayPayment } } };
+    try { event = JSON.parse(rawBody.toString('utf8')); } catch { throw new ValidationError('Bad webhook body'); }
+    if (!event.event || !WEBHOOK_EVENTS.has(event.event)) return { handled: false, reason: 'ignored event' };
+    const payment = event.payload?.payment?.entity;
+    if (!payment?.id || !payment.order_id) return { handled: false, reason: 'no payment' };
+
+    const order = await ParentPaymentOrder.findOne({ schoolId, gatewayOrderId: payment.order_id });
+    if (!order) return { handled: false, reason: 'not an app order' };
+    if (order.status !== 'created') return { handled: true, reason: 'already settled' };
+
+    const ctx: AuthContext = { userId: order.userId, schoolId, displayName: 'Online payment (Razorpay)', role: 'parent' };
+    await settle(order, payment, keys, ctx);
+    logger.info('[ParentPayment] Settled from webhook', { orderId: String(order._id), paymentId: payment.id });
+    return { handled: true };
   },
 
   /** Finds payments that went through but whose app closed before telling us. */

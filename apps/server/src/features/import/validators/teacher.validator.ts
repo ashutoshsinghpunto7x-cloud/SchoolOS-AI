@@ -77,7 +77,7 @@ export const teacherValidator: IValidator = {
     }
     // Default employmentStatus
     if (!processed.employmentStatus) {
-      processed.employmentStatus = 'applicant';
+      processed.employmentStatus = 'active';
     }
 
     // Sweep any unrecognized columns (Blood Group, Previous School, Aadhar No.,

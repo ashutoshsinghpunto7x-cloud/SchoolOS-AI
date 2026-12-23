@@ -39,7 +39,7 @@ do not invent an intent id that isn't in the list above.
 }
 
 /** Records OpenAI usage/cost for a router or formatting call, fire-and-forget. */
-export function recordUsage(usage: LLMCompletionOutput, schoolId: string): void {
+export function recordUsage(usage: LLMCompletionOutput, schoolId: string, feature = 'principal_assistant'): void {
   aiUsageRepository.record({
     provider: 'openai',
     aiModel: usage.model,
@@ -48,6 +48,7 @@ export function recordUsage(usage: LLMCompletionOutput, schoolId: string): void 
     totalTokens: usage.totalTokens,
     estimatedCostUsd: estimateCost(usage.model, usage.promptTokens, usage.completionTokens),
     durationMs: usage.durationMs,
+    feature,
     schoolId,
   });
 }

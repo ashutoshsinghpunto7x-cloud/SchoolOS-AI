@@ -499,16 +499,13 @@ const telHref = (phone?: string) => {
   return digits.length === 10 ? `tel:+91${digits}` : `tel:${digits}`;
 };
 
-// The reminder button is a one-shot per attendance day: once a send has gone
-// out for this class/section/date, it must stay disabled — across page
-// reloads, other devices/browsers, and even a send that was auto-fired by
-// the school's attendanceAutoNotify setting rather than clicked here — so an
-// absent-minded teacher can't double-tap it and re-notify parents. The lock
-// itself is enforced server-side (see attendance-notification.service.ts —
-// a second POST /communication/attendance/send for the same class/section/
-// date is rejected with 409); useAttendanceSendStatus below just reflects
-// that same truth into the UI up front, and unlocks on its own once the
-// attendance date moves to tomorrow.
+// Each parent is told once per change: the server remembers which parents
+// were messaged for this date, so after the first send the button stays
+// disabled until a later save marks more children absent (then it offers to
+// tell only those parents), and a child corrected to present gets a one-line
+// apology. The rule lives server-side (attendance-notification.service.ts);
+// useAttendanceSendStatus reflects it into the UI up front, across reloads
+// and devices, including sends fired automatically by attendanceAutoNotify.
 function AbsenteeOutreach({ absentees, date, cls, section }: { absentees: Absentee[]; date: string; cls: string; section: string }) {
   const { user } = useAuth();
   const whatsAppAllowed = isWhatsAppSendAllowed(user?.schoolId);
@@ -518,6 +515,10 @@ function AbsenteeOutreach({ absentees, date, cls, section }: { absentees: Absent
 
   const { data: sendStatus, refetch: refetchSendStatus } = useAttendanceSendStatus({ date, class: cls, section });
   const alreadySent = Boolean(sendStatus?.alreadySent);
+  // After an earlier send, only the parents not yet told are messaged.
+  const sentBefore = sendStatus?.jobId != null;
+  const toTell = sentBefore ? (sendStatus?.pendingNew ?? 0) : absentees.length;
+  const corrections = sendStatus?.pendingCorrections ?? 0;
 
   async function handleSend() {
     if (alreadySent) return;
@@ -586,7 +587,7 @@ function AbsenteeOutreach({ absentees, date, cls, section }: { absentees: Absent
       )}
       {!result && alreadySent && (
         <div className="text-xs font-medium mb-3 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700">
-          Reminder already sent for today
+          All parents told for today
         </div>
       )}
 
@@ -596,7 +597,7 @@ function AbsenteeOutreach({ absentees, date, cls, section }: { absentees: Absent
         disabled={isSending || isPolling || !whatsAppAllowed || alreadySent}
         title={
           alreadySent
-            ? 'Already sent for this attendance date — unlocks again once tomorrow\'s attendance is saved'
+            ? 'Every parent has been told for this date — this unlocks again if more children are marked absent'
             : whatsAppAllowed
               ? undefined
               : 'WhatsApp sending is in testing and only enabled on the demo workspace'
@@ -610,7 +611,9 @@ function AbsenteeOutreach({ absentees, date, cls, section }: { absentees: Absent
             ? 'Sending…'
             : alreadySent
               ? 'Reminder Sent'
-              : `Send WhatsApp Reminder (${absentees.length})`}
+              : sentBefore
+                ? `Tell ${toTell} more parent${toTell === 1 ? '' : 's'}${corrections ? ` · ${corrections} correction${corrections === 1 ? '' : 's'}` : ''}`
+                : `Send WhatsApp Reminder (${toTell})`}
       </button>
       {!whatsAppAllowed && (
         <p className="mt-2 text-xs text-center text-gray-400 dark:text-white/30">

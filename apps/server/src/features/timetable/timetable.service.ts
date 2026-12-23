@@ -29,6 +29,7 @@ import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { logger } from '../../lib/logger';
+import { isFirstPeriod } from '../attendance/attendance-access';
 
 export interface NeedsSubstituteEntry {
   class: string;
@@ -581,9 +582,13 @@ export const timetableService = {
     }[change];
     const subject = `${heading}: Class ${data.class}-${data.section}, ${slot?.name ?? dateLabel}`;
     const duty = `${data.subjectName} for Class ${data.class}-${data.section} on ${dateLabel}, ${period}`;
+    // Covering the first period means taking that class's attendance too.
+    const marksAttendance = change === 'assigned' &&
+      await isFirstPeriod(ctx.schoolId, data.slotId, data.date).catch(() => false);
     const body = {
       assigned: `You have been assigned to cover ${duty}` +
-        `${data.originalTeacherName ? `, in place of ${data.originalTeacherName}` : ''}.`,
+        `${data.originalTeacherName ? `, in place of ${data.originalTeacherName}` : ''}.` +
+        (marksAttendance ? ` This is the first period, so please also mark today's attendance for Class ${data.class}-${data.section}.` : ''),
       cancelled: `Your substitution to cover ${duty}, has been cancelled. You do not need to take this class.`,
       reassigned: `Your substitution to cover ${duty}, has been given to another teacher. ` +
         'You do not need to take this class.',
@@ -601,6 +606,21 @@ export const timetableService = {
         senderUserId: ctx.userId,
         senderName: ctx.displayName,
       }),
+      ...(marksAttendance ? [notificationRepository.create({
+        recipientUserId,
+        schoolId: ctx.schoolId,
+        type: 'attendance_reminder',
+        title: `Mark attendance: Class ${data.class}-${data.section}`,
+        body: `You are covering the first period of Class ${data.class}-${data.section} on ${dateLabel}. ` +
+          'You need to mark that class\'s attendance.',
+        priority: 'high',
+        payload: {
+          kind: 'first_period_substitute', class: data.class, section: data.section, date: data.date,
+          actionPath: `/teacher/attendance/${encodeURIComponent(data.class)}/${encodeURIComponent(data.section)}`,
+        },
+        senderUserId: ctx.userId,
+        senderName: ctx.displayName,
+      })] : []),
       internalMessageRepository.create({
         schoolId: ctx.schoolId,
         senderUserId: ctx.userId,
@@ -630,6 +650,17 @@ export const timetableService = {
       await alertRemovedSubstitute(existing, 'cancelled', ctx);
     } else if (data.substituteTeacherId !== undefined && data.substituteTeacherId !== existing.substituteTeacherId) {
       await alertRemovedSubstitute(existing, 'reassigned', ctx);
+      // The newly chosen teacher must hear about the duty too.
+      try {
+        const notified = await timetableService.notifySubstituteTeacher({
+          substituteTeacherId: data.substituteTeacherId, class: sub.class, section: sub.section,
+          date: new Date(sub.date).toISOString().slice(0, 10), slotId: sub.slotId, subjectName: sub.subjectName,
+          originalTeacherName: sub.originalTeacherName,
+        }, ctx);
+        await substituteRepository.update(id, ctx.schoolId, { teacherNotified: notified });
+      } catch (err) {
+        logger.error('[timetableService] New substitute alert failed', { schoolId: ctx.schoolId, substituteId: id, err });
+      }
     }
     return sub;
   },

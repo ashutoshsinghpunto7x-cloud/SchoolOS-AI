@@ -11,6 +11,7 @@ import { IStudentNote } from './student.note.model';
 import { NotFoundError, ValidationError, ForbiddenError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
+import { closeDuesOfRemovedStudent } from '../fees/removed-student-dues';
 import { User } from '../users/user.model';
 import { Teacher } from '../teachers/teacher.model';
 import { classTeacherRepository } from '../classes/class-teacher.repository';
@@ -301,6 +302,8 @@ export const studentService = {
 
     const deleted = await studentRepository.softDelete(id, ctx.schoolId, ctx.displayName);
     if (!deleted) throw new NotFoundError('Student');
+    // Their unpaid fees must not stay in the school's outstanding figures.
+    const dues = await closeDuesOfRemovedStudent(ctx.schoolId, id, ctx.displayName);
 
     auditService.log({
       userId: ctx.userId,
@@ -308,7 +311,12 @@ export const studentService = {
       action: 'student.deleted',
       resource: 'students',
       resourceId: id,
-      details: { fullName: student.fullName },
+      details: {
+        fullName: student.fullName,
+        ...(dues && (dues.cancel.length || dues.waive.length)
+          ? { feesCancelled: dues.cancel.length, feesWaived: dues.waive.length, duesClosed: dues.cancelledAmount + dues.waivedAmount }
+          : {}),
+      },
       ip: ctx.ip,
       schoolId: ctx.schoolId,
     });

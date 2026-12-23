@@ -7,3 +7,10 @@ export function normalizeAcademicYear(raw: string): string {
   if (full) return `${full[1]}-${full[2].slice(-2)}`;
   return trimmed;
 }
+
+/** Academic year (April–March) for a moment in IST, e.g. `2026-27`. */
+export function currentAcademicYear(now = new Date()): string {
+  const [y, m] = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).split('-').map(Number);
+  const start = m >= 4 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+}

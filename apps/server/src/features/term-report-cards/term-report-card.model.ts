@@ -102,6 +102,10 @@ export interface ITermReportCard extends Document {
   /** Set true when a marks record feeding either term block is deleted after
    *  this card was generated — see report-card.model.ts's isStale for why. */
   isStale: boolean;
+  publishedAt?: Date;
+  publishedByName?: string;
+  /** Set when a card was published with open "review" warnings. */
+  publishOverrideReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -206,6 +210,9 @@ const termReportCardSchema = new Schema<ITermReportCard>(
     generatedByName:     { type: String, required: true },
     generatedAt:         { type: Date, required: true },
     isStale:             { type: Boolean, default: false },
+    publishedAt:         { type: Date },
+    publishedByName:     { type: String, trim: true },
+    publishOverrideReason: { type: String, trim: true, maxlength: 500 },
   },
   { timestamps: true, versionKey: false },
 );

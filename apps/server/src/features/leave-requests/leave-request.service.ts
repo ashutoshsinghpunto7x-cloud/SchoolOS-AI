@@ -116,7 +116,7 @@ export const leaveRequestService = {
     if (request.status !== 'pending') throw new ValidationError('This request has already been reviewed.');
 
     const updated = await leaveRequestRepository.markApproved(id, ctx.displayName);
-    if (!updated) throw new NotFoundError('Leave request');
+    if (!updated) throw new ValidationError('This request has already been reviewed.');
 
     auditService.log({
       userId: ctx.userId,
@@ -151,7 +151,7 @@ export const leaveRequestService = {
     if (request.status !== 'pending') throw new ValidationError('This request has already been reviewed.');
 
     const updated = await leaveRequestRepository.markRejected(id, ctx.displayName, reviewNote);
-    if (!updated) throw new NotFoundError('Leave request');
+    if (!updated) throw new ValidationError('This request has already been reviewed.');
 
     auditService.log({
       userId: ctx.userId,

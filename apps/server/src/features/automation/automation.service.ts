@@ -210,6 +210,9 @@ export const automationService = {
     if (job.referenceType === 'communication' && job.referenceId) {
       await automationService.propagateToCommunication(job.referenceId, status, result);
     }
+    if (job.referenceType === 'campaign' && job.type === 'VOICE_CALL' && (status === 'COMPLETED' || status === 'FAILED')) {
+      await automationService.settleCampaignCalls(String(job.referenceId ?? ''), status, result);
+    }
 
     // Audit
     const auditAction =
@@ -228,6 +231,46 @@ export const automationService = {
     });
 
     return updated;
+  },
+
+  /**
+   * A voice broadcast finished. Calls n8n reported one by one keep what they
+   * were told; `result.calls` (per call: communicationId, status or outcome,
+   * durationSeconds, summary) fills in the rest. Calls still waiting after
+   * that are failed with the job when it failed, and otherwise marked as
+   * placed with no result reported, never as answered.
+   */
+  async settleCampaignCalls(campaignId: string, status: 'COMPLETED' | 'FAILED', result?: Record<string, unknown>): Promise<void> {
+    if (!campaignId) return;
+    try {
+      const calls = Array.isArray(result?.calls) ? (result!.calls as Array<Record<string, unknown>>) : [];
+      for (const c of calls) {
+        const id = typeof c.communicationId === 'string' ? c.communicationId : '';
+        if (!id) continue;
+        const outcome = typeof c.outcome === 'string' ? c.outcome : undefined;
+        const failed = c.status === 'FAILED' || (outcome !== undefined && !/^(answered|connected|completed)$/i.test(outcome));
+        await Communication.updateOne(
+          { _id: id, campaignId, type: 'call' },
+          {
+            $set: {
+              status: failed ? 'FAILED' : 'COMPLETED',
+              ...(typeof c.summary === 'string' && { summary: c.summary }),
+              ...(outcome && { 'metadata.outcome': outcome }),
+              ...(typeof c.durationSeconds === 'number' && { 'metadata.durationSeconds': c.durationSeconds }),
+              ...(typeof c.transcript === 'string' && { 'metadata.transcript': c.transcript }),
+            },
+          },
+        );
+      }
+      await Communication.updateMany(
+        { campaignId, type: 'call', status: { $in: ['QUEUED', 'PENDING', 'RUNNING', 'PROCESSING'] } },
+        status === 'FAILED'
+          ? { $set: { status: 'FAILED', summary: 'The call broadcast failed before this call was placed.' } }
+          : { $set: { status: 'COMPLETED', 'metadata.outcome': 'unknown' } },
+      );
+    } catch (err) {
+      logger.error('Failed to settle voice broadcast calls', { campaignId, err });
+    }
   },
 
   /** Propagates a terminal automation result back to the linked Communication document. */

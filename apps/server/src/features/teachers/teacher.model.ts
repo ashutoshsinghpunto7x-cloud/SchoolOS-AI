@@ -113,7 +113,7 @@ const teacherSchema = new Schema<ITeacher>(
     qualification:   { type: qualificationSchema },
     experienceYears: { type: Number, min: 0 },
     joiningDate:     { type: Date },
-    employmentStatus:{ type: String, enum: EMPLOYMENT_STATUSES, default: 'applicant' },
+    employmentStatus:{ type: String, enum: EMPLOYMENT_STATUSES, default: 'active' },
     tags:            { type: [String], default: [] },
     remarks:         { type: String, trim: true },
     customFields:    { type: Schema.Types.Mixed },

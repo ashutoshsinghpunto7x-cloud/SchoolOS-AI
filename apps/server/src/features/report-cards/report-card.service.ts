@@ -160,10 +160,10 @@ async function buildAiRemark(input: {
     rank: input.rank,
     classSize: input.classSize,
     promotionStatus: input.promotionStatus,
-  }, null, 2)}`;
+  })}`; // compact JSON: indentation is ~30% of the prompt's tokens
 
   try {
-    const result = await openaiProvider.complete({ systemPrompt, userPrompt, temperature: 0.6, maxTokens: 220 });
+    const result = await openaiProvider.complete({ systemPrompt, userPrompt, temperature: 0.6, maxTokens: 220, usage: { feature: 'report_card_remark' } });
     return { text: result.content.trim(), model: result.model };
   } catch (err) {
     logger.error('[ReportCard] AI remark generation failed, falling back to templated remark', { err });

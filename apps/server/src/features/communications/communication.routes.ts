@@ -18,6 +18,8 @@ const canAccessCommunications = authorize('admin', 'principal', 'reception');
 
 router.get('/credits', canAccessCommunications, communicationController.credits);
 router.get('/broadcast-jobs', canAccessCommunications, communicationController.broadcastJobs);
+router.get('/call-report', canAccessCommunications, communicationController.callReport);
+router.get('/broadcast-topics', canAccessCommunications, communicationController.broadcastTopics);
 router.get('/fee-defaulters', canAccessCommunications, communicationController.feeDefaulters);
 router.get('/absent-today', canAccessCommunications, communicationController.absentToday);
 router.get('/', canAccessCommunications, communicationController.list);

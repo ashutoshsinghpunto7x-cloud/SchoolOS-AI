@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlusCircle, IndianRupee, AlertTriangle, ChevronLeft, ChevronRight, Loader2, Phone, Mail, ChevronRight as ChevronRightIcon } from 'lucide-react';
+import { PlusCircle, IndianRupee, AlertTriangle, ChevronLeft, ChevronRight, Loader2, MessageCircle, ChevronRight as ChevronRightIcon } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, extractErrorMessage } from '@/services/api';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { isWhatsAppSendAllowed } from '@/lib/whatsapp-test-gate';
+import { useFeeAccess } from '../lib/feeAccess';
 import { useFeeList, useFeeSummary } from '../hooks/useFees';
 import { FeeCard } from '../components/FeeCard';
 import { FeeFilters } from '../components/FeeFilters';
@@ -43,10 +48,41 @@ function StatCard({ label, value, sub, accent }: { label: string; value: string;
   );
 }
 
+// ── WhatsApp fee reminders (POST /communication/fees/send) ──────────────────
+
+const todayIst = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
+/** One reminder per student, covering everything they owe that is already due. */
+async function sendFeeReminders(payload: { studentIds?: string[]; class?: string; dueBefore: string }): Promise<number> {
+  try {
+    const res = await apiClient.post('/communication/fees/send', payload);
+    return (res.data?.data?.totalStudents as number | undefined) ?? 0;
+  } catch (err) { throw new Error(extractErrorMessage(err)); }
+}
+
+function useFeeReminder() {
+  const { user } = useAuth();
+  const { canRemind } = useFeeAccess();
+  const [busy, setBusy] = useState<string | null>(null);
+  const enabled = canRemind && isWhatsAppSendAllowed(user?.schoolId);
+  const send = async (key: string, payload: { studentIds?: string[]; class?: string }) => {
+    setBusy(key);
+    try {
+      const n = await sendFeeReminders({ ...payload, dueBefore: todayIst() });
+      if (n) toast.success(`WhatsApp reminder sent to ${n} parent${n === 1 ? '' : 's'}`);
+      else toast.info('Nothing is due yet, so no reminder was sent');
+    } catch (err) {
+      toast.error('Could not send the reminder', { description: err instanceof Error ? err.message : undefined });
+    } finally { setBusy(null); }
+  };
+  return { enabled, busy, send };
+}
+
 // ── Fee records table (desktop) ─────────────────────────────────────────────
 
-function FeeTable({ fees, onRecordPayment }: { fees: FeeRecord[]; onRecordPayment: (fee: FeeRecord) => void }) {
+function FeeTable({ fees, onRecordPayment }: { fees: FeeRecord[]; onRecordPayment?: (fee: FeeRecord) => void }) {
   const navigate = useNavigate();
+  const reminder = useFeeReminder();
 
   return (
     <div className="hidden md:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -103,23 +139,18 @@ function FeeTable({ fees, onRecordPayment }: { fees: FeeRecord[]; onRecordPaymen
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        title="Calling isn't set up yet"
-                        disabled
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-300 cursor-not-allowed"
-                      >
-                        <Phone className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        title="Email reminders aren't set up yet"
-                        disabled
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-300 cursor-not-allowed"
-                      >
-                        <Mail className="w-4 h-4" />
-                      </button>
-                      {fee.status !== 'paid' && fee.status !== 'waived' && (
+                      {reminder.enabled && overdue && fee.balance > 0 && (
+                        <button
+                          type="button"
+                          title="Remind the parent on WhatsApp about everything due"
+                          disabled={reminder.busy !== null}
+                          onClick={() => reminder.send(fee._id, { studentIds: [fee.studentId] })}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 transition-colors"
+                        >
+                          {reminder.busy === fee._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
+                        </button>
+                      )}
+                      {onRecordPayment && fee.status !== 'paid' && fee.status !== 'waived' && (
                         <button
                           type="button"
                           onClick={() => onRecordPayment(fee)}
@@ -145,6 +176,8 @@ function FeeTable({ fees, onRecordPayment }: { fees: FeeRecord[]; onRecordPaymen
 
 export function FeeWorkspace() {
   const navigate = useNavigate();
+  const { canWrite } = useFeeAccess();
+  const reminder = useFeeReminder();
 
   const [filters,     setFilters]     = useState<FeeListOptions>({ page: 1, limit: PAGE_SIZE, sortBy: 'dueDate', sortOrder: 'asc' });
   const [searchInput, setSearchInput] = useState('');
@@ -171,7 +204,24 @@ export function FeeWorkspace() {
         title="Fee Management"
         subtitle={meta ? `${meta.total} fee record${meta.total !== 1 ? 's' : ''}` : 'Loading…'}
         action={
-          <button
+          <div className="flex items-center gap-2">
+          {reminder.enabled && (
+            <button
+              type="button"
+              disabled={reminder.busy !== null}
+              onClick={() => {
+                const scope = filters.class ? `class ${filters.class}` : 'the whole school';
+                if (window.confirm(`Send a WhatsApp reminder to every parent in ${scope} with fees already due?`)) {
+                  void reminder.send('all', { class: filters.class });
+                }
+              }}
+              className="h-12 px-4 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 flex items-center gap-2 text-sm font-bold text-emerald-700 transition-colors"
+            >
+              {reminder.busy === 'all' ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
+              Remind overdue
+            </button>
+          )}
+          {canWrite && <button
             onClick={() => navigate('/fees/new')}
             className="h-12 px-6 rounded-xl bg-[#1B2A4E] hover:bg-[#2C4177] active:bg-[#15223E]
                        flex items-center gap-2 text-sm font-bold text-white transition-colors"
@@ -179,7 +229,8 @@ export function FeeWorkspace() {
           >
             <PlusCircle className="w-5 h-5" />
             Assign Fee
-          </button>
+          </button>}
+          </div>
         }
       />
 
@@ -249,7 +300,7 @@ export function FeeWorkspace() {
           action={
             hasActiveFilters || filters.search
               ? { label: 'Clear all', onClick: () => { setSearchInput(''); setFilters({ page: 1, limit: PAGE_SIZE }); }, variant: 'secondary' as const }
-              : { label: 'Assign Fee', onClick: () => navigate('/fees/new') }
+              : canWrite ? { label: 'Assign Fee', onClick: () => navigate('/fees/new') } : undefined
           }
         />
       )}
@@ -263,12 +314,12 @@ export function FeeWorkspace() {
           )}
 
           <div className={`transition-opacity duration-150 ${isFetching ? 'opacity-60' : 'opacity-100'}`}>
-            <FeeTable fees={fees} onRecordPayment={setPayFee} />
+            <FeeTable fees={fees} onRecordPayment={canWrite ? setPayFee : undefined} />
 
             {/* Cards on mobile — the table needs more width than a phone gives it */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:hidden">
               {fees.map((fee) => (
-                <FeeCard key={fee._id} fee={fee} onRecordPayment={setPayFee} />
+                <FeeCard key={fee._id} fee={fee} onRecordPayment={canWrite ? setPayFee : undefined} />
               ))}
             </div>
           </div>

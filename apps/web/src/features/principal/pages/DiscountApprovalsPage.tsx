@@ -14,11 +14,14 @@ function DiscountCard({ request }: { request: FeeDiscountRequest }) {
   const { t } = useLanguage();
   const [showRejectNote, setShowRejectNote] = useState(false);
   const [reviewNote, setReviewNote] = useState('');
+  // Money changes on approval, so the first tap only shows what will change.
+  const [confirmApprove, setConfirmApprove] = useState(false);
   const approve = useApproveDiscountRequest();
   const reject = useRejectDiscountRequest();
   const isPending = approve.isPending || reject.isPending;
 
   async function handleApprove() {
+    if (!confirmApprove) { setConfirmApprove(true); setShowRejectNote(false); return; }
     try {
       await approve.mutateAsync({ id: request._id });
       toast.success(`Approved — ${request.studentName}'s discount has been applied.`);
@@ -51,6 +54,12 @@ function DiscountCard({ request }: { request: FeeDiscountRequest }) {
 
       <p className="text-sm text-gray-600 mb-4">{request.reason}</p>
 
+      {confirmApprove && (
+        <p className="mb-3 px-3 py-2 rounded-xl bg-emerald-50 text-xs text-emerald-800">
+          {fmt(request.requestedAmount)} off the monthly tuition fee for {request.studentName}: applied to unpaid tuition now and to every future month. Other fees are not changed. Tap Approve again to confirm.
+        </p>
+      )}
+
       {showRejectNote && (
         <textarea
           value={reviewNote}
@@ -69,11 +78,15 @@ function DiscountCard({ request }: { request: FeeDiscountRequest }) {
           className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
         >
           {approve.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-          {t('leaveApprovals.approve')}
+          {confirmApprove ? `${t('leaveApprovals.approve')} ${fmt(request.requestedAmount)}/month` : t('leaveApprovals.approve')}
         </button>
         <button
           type="button"
-          onClick={() => (showRejectNote ? handleReject() : setShowRejectNote(true))}
+          onClick={() => {
+            if (showRejectNote) { void handleReject(); return; }
+            setConfirmApprove(false);
+            setShowRejectNote(true);
+          }}
           disabled={isPending}
           className="flex-1 h-10 rounded-xl bg-red-50 hover:bg-red-100 disabled:opacity-50 text-red-600 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
         >

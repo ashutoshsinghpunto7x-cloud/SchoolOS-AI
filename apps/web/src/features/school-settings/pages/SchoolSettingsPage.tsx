@@ -11,6 +11,7 @@ import { SchoolGeofencePanel } from '../components/SchoolGeofencePanel';
 import { StaffShiftsPanel } from '../components/StaffShiftsPanel';
 import { BehaviorSettingsPanel } from '../components/BehaviorSettingsPanel';
 import { AttendanceEditCutoffPanel } from '../components/AttendanceEditCutoffPanel';
+import { ParentMessagingPanel } from '../components/ParentMessagingPanel';
 import { AcademicYearPanel } from '../components/AcademicYearPanel';
 import { SchoolNamePanel } from '../components/SchoolNamePanel';
 import { DARK_MODE_ENABLED, useTeacherTheme } from '@/features/teacher-workspace/context/TeacherThemeContext';
@@ -153,6 +154,7 @@ export function SchoolSettingsPage() {
       {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <BehaviorSettingsPanel />}
 
       {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <AttendanceEditCutoffPanel />}
+      {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <ParentMessagingPanel />}
       {(user?.role === 'admin' || isPrincipalRole(user?.role)) && <AcademicYearPanel />}
 
       {isPrincipalRole(user?.role) && (

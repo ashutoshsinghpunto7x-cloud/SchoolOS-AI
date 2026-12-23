@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Teacher } from '../teachers/teacher.model';
 import { User } from '../users/user.model';
+import { teacherLoginCandidates, pickLinkedUser } from '../teachers/teacher-user-link';
 import { Timetable } from '../timetable/timetable.model';
 import { AcademicPlan, IAcademicPlan } from './academic-plan.model';
 import { isoDate } from './academic-plan.util';
@@ -26,16 +27,16 @@ async function loadPublishedTimetables(schoolId: string) {
 
 /** Teacher._id → User._id (the two collections link only through email). */
 async function teacherToUserMap(schoolId: string): Promise<Map<string, string>> {
-  const teachers = await Teacher.find({ schoolId, isDeleted: false }).select('email').lean() as
-    unknown as { _id: unknown; email?: string }[];
-  const emails = teachers.filter((t) => t.email).map((t) => t.email as string);
+  const teachers = await Teacher.find({ schoolId, isDeleted: false }).select('email loginEmail').lean() as
+    unknown as { _id: unknown; email?: string; loginEmail?: string }[];
+  const emails = [...new Set(teachers.flatMap(teacherLoginCandidates))];
   if (emails.length === 0) return new Map();
   const users = await User.find({ schoolId, email: { $in: emails } }).select('_id email').lean() as
     unknown as { _id: unknown; email: string }[];
-  const userByEmail = new Map(users.map((u) => [u.email, String(u._id)]));
+  const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), String(u._id)]));
   const map = new Map<string, string>();
   for (const t of teachers) {
-    const userId = t.email ? userByEmail.get(t.email) : undefined;
+    const userId = pickLinkedUser(t, userByEmail);
     if (userId) map.set(String(t._id), userId);
   }
   return map;

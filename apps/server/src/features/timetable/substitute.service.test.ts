@@ -15,6 +15,7 @@ import { userRepository } from '../users/user.repository';
 import { notificationRepository } from '../notifications/notification.repository';
 import { internalMessageRepository } from '../internal-messages/internal-message.repository';
 import { staffAttendanceRepository } from '../staff-attendance/staff-attendance.repository';
+import { PeriodSlot } from './timetable.period.model';
 
 // Database reads are stubbed; the service logic runs for real.
 const FRIDAY = '2026-11-27';
@@ -90,6 +91,8 @@ describe('notifySubstituteTeacher', () => {
       email === accountEmail ? { _id: 'user1', schoolId: 'S', role: 'teacher' } : null) as never);
     vi.spyOn(periodSlotRepository, 'findById')
       .mockResolvedValue({ name: 'Period 1', startTime: '08:30', endTime: '09:15' } as never);
+    // p1 is the school's first period on Fridays.
+    vi.spyOn(PeriodSlot, 'find').mockReturnValue(query([{ _id: 'p1', orderIndex: 1 }, { _id: 'p2', orderIndex: 2 }]));
     return {
       bell: vi.spyOn(notificationRepository, 'create').mockResolvedValue({} as never),
       message: vi.spyOn(internalMessageRepository, 'create').mockResolvedValue({} as never),
@@ -113,6 +116,23 @@ describe('notifySubstituteTeacher', () => {
     expect(message).toHaveBeenCalledWith(expect.objectContaining({
       priority: 'high', subject: expect.stringMatching(subject), body: expect.stringMatching(body),
     }));
+  });
+
+  it('tells a first-period substitute to mark the class attendance', async () => {
+    const { bell, message } = stubAccount('login@school.com');
+    await timetableService.notifySubstituteTeacher(data, ctx);
+    expect(bell).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'attendance_reminder', title: 'Mark attendance: Class 6-A',
+      payload: expect.objectContaining({ kind: 'first_period_substitute', actionPath: '/teacher/attendance/6/A' }),
+    }));
+    expect(message).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringMatching(/also mark today's attendance/) }));
+  });
+
+  it('sends no attendance duty for a later period', async () => {
+    const { bell } = stubAccount('login@school.com');
+    await timetableService.notifySubstituteTeacher({ ...data, slotId: 'p2' }, ctx);
+    expect(bell).toHaveBeenCalledTimes(1);
+    expect(bell).toHaveBeenCalledWith(expect.objectContaining({ type: 'substitution' }));
   });
 
   it('reports that nothing was sent when the teacher has no login', async () => {

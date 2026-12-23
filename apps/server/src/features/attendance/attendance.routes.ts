@@ -5,6 +5,12 @@ import { attendanceController } from './attendance.controller';
 import { remindUnmarkedAttendance } from './attendance-remind.service';
 import { buildAuthContext } from '../../lib/auth-context';
 import { sendSuccess } from '../../lib/response';
+import { attendanceMarkerService } from './attendance-marker.service';
+import type { Request, Response, NextFunction } from 'express';
+
+const ctxOf = (req: Request) => buildAuthContext(req.user!, req.ip ?? undefined);
+const wrap = (fn: (req: Request) => Promise<unknown>, status = 200) =>
+  (req: Request, res: Response, next: NextFunction) => { fn(req).then((r) => sendSuccess(res, r, undefined, status)).catch(next); };
 
 const router = Router();
 
@@ -30,6 +36,13 @@ router.post('/remind-unmarked', authorize('admin', 'principal', 'incharge'), (re
     .then((result) => sendSuccess(res, result))
     .catch(next);
 });
+// Who may mark which class: the principal appoints a teacher for a class (a
+// day or a run of days), first-period substitutes get access automatically.
+const canAppoint = authorize('admin', 'principal', 'incharge');
+router.get('/markers', canAppoint, wrap((req) => attendanceMarkerService.list(req.query, ctxOf(req))));
+router.post('/markers', canAppoint, wrap((req) => attendanceMarkerService.appoint(req.body, ctxOf(req)), 201));
+router.delete('/markers/:id', canAppoint, wrap((req) => attendanceMarkerService.revoke(String(req.params.id), ctxOf(req))));
+router.get('/my-duties', authorize('teacher'), wrap((req) => attendanceMarkerService.myDuties(req.query, ctxOf(req))));
 router.post('/half-day', authorize('admin', 'principal', 'teacher', 'reception'), attendanceController.markHalfDay);
 router.get('/summary',                           attendanceController.getSummary);
 router.get('/class-overview',                    attendanceController.getClassOverview);

@@ -2,11 +2,11 @@ import type { RemindUnmarkedResult } from '@schoolos/types';
 import { ChatMessage } from '../staff-chat/staff-chat.model';
 import { staffChatService, dmKey } from '../staff-chat/staff-chat.service';
 import { teacherRepository } from '../teachers/teacher.repository';
-import { userRepository } from '../users/user.repository';
+import { linkTeachersToUsers } from '../teachers/teacher-user-link';
 import { auditService } from '../audit/audit.service';
 import type { AuthContext } from '../../lib/auth-context';
 import { attendanceRepository } from './attendance.repository';
-import { findUnmarkedClasses } from './attendance-reminder.job';
+import { findUnmarkedClasses, isNonSchoolDay } from './attendance-reminder.job';
 
 /** A second tap within this window doesn't ping the same teacher again. */
 export const REMIND_COOLDOWN_MS = 10 * 60 * 1000;
@@ -35,8 +35,12 @@ export interface RemindTarget {
 
 export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(), target: RemindTarget = {}): Promise<RemindUnmarkedResult> {
   const date = attendanceRepository.todayString();
+  // Never ping teachers on a Sunday or a school holiday (A3).
+  if (await isNonSchoolDay(ctx.schoolId, date)) {
+    return { date, unmarked: [], reminded: [], recentlyReminded: [], noTeacher: [], nonSchoolDay: true };
+  }
   const found0 = await findUnmarkedClasses(ctx.schoolId, date);
-  const { teacherByClass, key } = found0;
+  const { markersByClass, key } = found0;
   const unmarked = target.class && target.section
     ? found0.unmarked.filter((c) => key(c.class, c.section) === key(target.class!, target.section!))
     : found0.unmarked;
@@ -45,15 +49,14 @@ export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(
   const perTeacher = new Map<string, { class: string; section: string }[]>();
   const noTeacher: string[] = [];
   for (const c of unmarked) {
-    const teacherId = teacherByClass.get(key(c.class, c.section));
-    if (!teacherId) { noTeacher.push(label(c)); continue; }
-    perTeacher.set(teacherId, [...(perTeacher.get(teacherId) ?? []), c]);
+    const markers = markersByClass.get(key(c.class, c.section)) ?? [];
+    if (!markers.length) { noTeacher.push(label(c)); continue; }
+    for (const teacherId of markers) perTeacher.set(teacherId, [...(perTeacher.get(teacherId) ?? []), c]);
   }
 
-  // Teacher record → login account (same email link the rest of the app uses).
+  // Teacher record → login account (loginEmail, then contact email).
   const teachers = await teacherRepository.findByIds([...perTeacher.keys()], ctx.schoolId);
-  const users = await userRepository.findByEmails(teachers.map((t) => t.email).filter((e): e is string => Boolean(e)));
-  const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
+  const userByTeacher = await linkTeachersToUsers(teachers, ctx.schoolId);
 
   const reminded: RemindUnmarkedResult['reminded'] = [];
   const recentlyReminded: string[] = [];
@@ -62,8 +65,8 @@ export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(
   for (const teacher of teachers) {
     const classes = perTeacher.get(String(teacher._id)) ?? [];
     if (!classes.length) continue; // not one of the classes being reminded
-    const user = teacher.email ? userByEmail.get(teacher.email.toLowerCase()) : undefined;
-    if (!user || user.schoolId !== ctx.schoolId || user.role !== 'teacher' || user.status !== 'active') {
+    const user = userByTeacher.get(String(teacher._id));
+    if (!user || user.role !== 'teacher' || user.status !== 'active') {
       noTeacher.push(...classes.map(label));
       continue;
     }

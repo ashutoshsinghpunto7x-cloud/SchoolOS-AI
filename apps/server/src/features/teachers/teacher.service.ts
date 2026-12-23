@@ -20,6 +20,7 @@ import { TeacherTimetable } from '../teacher-timetable/teacher-timetable.model';
 import { Timetable } from '../timetable/timetable.model';
 import { Employee } from '../employees/employee.model';
 import { employeeRepository } from '../employees/employee.repository';
+import { employeeStatusForTeacher } from './teacher-staff-status';
 import { employeeIdCounterKey, seedEmployeeIdSequence } from '../employees/employee-id.util';
 
 const LOGIN_SALT_ROUNDS = 12;
@@ -118,7 +119,7 @@ export const teacherService = {
       department: data.department,
       joiningDate: data.joiningDate,
       role: 'teacher' as const,
-      status: data.employmentStatus === 'active' ? 'active' as const : 'inactive' as const,
+      status: employeeStatusForTeacher(data.employmentStatus),
       teacherId: teacher._id.toString(),
       schoolId: ctx.schoolId,
       createdBy: ctx.displayName,
@@ -242,6 +243,12 @@ export const teacherService = {
 
     const teacher = await teacherRepository.changeStatus(id, ctx.schoolId, status, ctx.displayName);
     if (!teacher) throw new NotFoundError('Teacher');
+    // Keep the HR record in step, so a teacher who leaves drops off staff
+    // check-in and one who returns is back on it.
+    await Employee.updateOne(
+      { schoolId: ctx.schoolId, teacherId: id, isDeleted: false },
+      { $set: { status: employeeStatusForTeacher(status), updatedBy: ctx.displayName } },
+    );
 
     auditService.log({
       userId: ctx.userId,

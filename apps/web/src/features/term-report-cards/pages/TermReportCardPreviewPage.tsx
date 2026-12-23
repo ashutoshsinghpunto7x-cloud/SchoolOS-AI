@@ -9,7 +9,7 @@ import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSet
 import { useReportCardTemplateByClassYear } from '@/features/report-card-templates/hooks/useReportCardTemplate';
 import {
   useTermReportCardByStudentYear, useGenerateTermReportCard, useTermReportCardQr,
-  useUpdateTermReportCard, useUpdateTermReportCardSkills, usePublishTermReportCard,
+  useUpdateTermReportCard, useUpdateTermReportCardSkills, usePublishTermReportCard, useReopenTermReportCard,
 } from '../hooks/useTermReportCard';
 import { TermReportCardDocument } from '../components/TermReportCardDocument';
 import { TermReportCardWithPersonality } from '../components/PersonalitySheet';
@@ -40,6 +40,30 @@ export function TermReportCardPreviewPage() {
   const updateCard = useUpdateTermReportCard(card?._id ?? '');
   const updateSkills = useUpdateTermReportCardSkills(card?._id ?? '');
   const publish = usePublishTermReportCard(card?._id ?? '');
+  const reopen = useReopenTermReportCard(card?._id ?? '');
+
+  // Publishing a card that still has items to review needs a reason; a stale
+  // card must be regenerated first (the server enforces both).
+  const handlePublish = () => {
+    const current = card ?? generate.data;
+    if (!current) return;
+    if (current.isStale) {
+      window.alert('Marks changed since this card was made. Regenerate it before publishing.');
+      return;
+    }
+    if (current.warnings.length > 0) {
+      const reason = window.prompt(`This card still has ${current.warnings.length} item(s) to review. Publish anyway? Give a reason:`);
+      if (!reason || reason.trim().length < 3) return;
+      publish.mutate({ acknowledgeWarnings: true, reason: reason.trim() });
+      return;
+    }
+    publish.mutate();
+  };
+  const handleReopen = () => {
+    const reason = window.prompt('Reopen this published card for changes? Parents will not see it until you publish it again. Reason:');
+    if (!reason || reason.trim().length < 3) return;
+    reopen.mutate(reason.trim());
+  };
 
   useEffect(() => {
     if (isFetched && !existingCard && !generate.isPending && !generate.isSuccess) {
@@ -105,7 +129,7 @@ export function TermReportCardPreviewPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-        {(resolvedCard.status === 'draft' || resolvedCard.isStale) && (
+        {resolvedCard.status === 'draft' && (
           <button
             type="button"
             onClick={() => generate.mutate({ studentId, academicYear })}
@@ -125,7 +149,7 @@ export function TermReportCardPreviewPage() {
         )}
         {resolvedCard.status === 'draft' && canPublish && (
           <button
-            type="button" onClick={() => publish.mutate()} disabled={publish.isPending}
+            type="button" onClick={handlePublish} disabled={publish.isPending}
             className="h-9 px-3.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
           >
             <Send className="w-3.5 h-3.5" /> {publish.isPending ? 'Publishing…' : 'Publish'}
@@ -133,8 +157,19 @@ export function TermReportCardPreviewPage() {
         )}
         {resolvedCard.status === 'published' && (
           <span className="h-9 px-3 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Published
+            <CheckCircle2 className="w-3.5 h-3.5" /> Published{resolvedCard.isStale ? ' · marks changed since' : ''}
           </span>
+        )}
+        {resolvedCard.status === 'published' && canPublish && (
+          <button
+            type="button" onClick={handleReopen} disabled={reopen.isPending}
+            className="h-9 px-3.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 flex items-center gap-1.5 disabled:opacity-60"
+          >
+            <Pencil className="w-3.5 h-3.5" /> {reopen.isPending ? 'Reopening…' : 'Reopen to edit'}
+          </button>
+        )}
+        {(publish.error || reopen.error || updateCard.error || updateSkills.error) && (
+          <span className="text-xs text-red-600">{(publish.error ?? reopen.error ?? updateCard.error ?? updateSkills.error)?.message}</span>
         )}
         </div>
       </div>

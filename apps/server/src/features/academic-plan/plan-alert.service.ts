@@ -1,5 +1,6 @@
 import { Teacher } from '../teachers/teacher.model';
 import { User } from '../users/user.model';
+import { teacherLoginCandidates } from '../teachers/teacher-user-link';
 import { SchoolSettings } from '../school-settings/school-settings.model';
 import { academicPlanRepository } from './academic-plan.repository';
 import { academicYearRepository } from '../academic-year/academic-year.repository';
@@ -64,18 +65,22 @@ export function detectRevisionAtRisk(plan: IAcademicPlan, today: Date, todayKey:
  *  same email-join Teacher↔User pattern used throughout this feature.
  *  Resolved once per school per run rather than per-alert. */
 async function buildTeacherNameMap(schoolId: string): Promise<Map<string, string>> {
-  const teachers = await Teacher.find({ schoolId, isDeleted: false }).select('fullName email').lean() as
-    { fullName: string; email?: string }[];
-  const emails = teachers.filter((t) => t.email).map((t) => t.email as string);
+  const teachers = await Teacher.find({ schoolId, isDeleted: false }).select('fullName email loginEmail').lean() as
+    { _id: unknown; fullName: string; email?: string; loginEmail?: string }[];
+  const emails = [...new Set(teachers.flatMap(teacherLoginCandidates))];
   if (emails.length === 0) return new Map();
 
   const users = await User.find({ schoolId, email: { $in: emails } }).select('_id email').lean() as
     { _id: unknown; email: string }[];
-  const nameByEmail = new Map(teachers.filter((t) => t.email).map((t) => [t.email as string, t.fullName]));
+  // Each address → the teacher it belongs to (loginEmail wins over contact email).
+  const nameByEmail = new Map<string, string>();
+  for (const t of teachers) {
+    for (const e of [...teacherLoginCandidates(t)].reverse()) nameByEmail.set(e, t.fullName);
+  }
 
   const map = new Map<string, string>();
   for (const user of users) {
-    const name = nameByEmail.get(user.email);
+    const name = nameByEmail.get(user.email.toLowerCase());
     if (name) map.set(String(user._id), name);
   }
   return map;

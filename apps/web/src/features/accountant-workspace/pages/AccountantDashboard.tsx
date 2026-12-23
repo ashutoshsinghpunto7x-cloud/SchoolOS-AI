@@ -28,6 +28,7 @@ const ACCOUNTANT_QUICK_LINKS: { label: string; path: string; d: string }[] = [
   { label: 'Students', path: '/accountant/student-directory', d: 'M22 10v6M2 10l10-5 10 5-10 5zM6 12v5c3 3 9 3 12 0v-5' },
   { label: 'Employees', path: '/accountant/employees', d: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
   { label: 'Reports', path: '/accountant/reports', d: 'M3 3v18h18M7 16l4-4 4 4 5-6' },
+  { label: 'Balance Sheet', path: '/accountant/financial-reports', d: 'M12 3v18M5 21h14M3 8l4-4 4 4M13 8l4-4 4 4M3 8a4 4 0 0 0 8 0M13 8a4 4 0 0 0 8 0' },
 ];
 
 type DeskTab = 'overview' | 'invoice' | 'other-payment';

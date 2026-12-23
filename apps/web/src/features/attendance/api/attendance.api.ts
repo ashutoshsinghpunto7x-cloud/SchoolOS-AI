@@ -12,6 +12,8 @@ import type {
   ClassAttendanceOverview,
   RemindUnmarkedResult,
   TeacherAttendanceOverview,
+  ClassMarkers,
+  AppointMarkerPayload,
 } from '@schoolos/types';
 
 const BASE = '/attendance';
@@ -109,6 +111,28 @@ export const attendanceApi = {
   remindUnmarked: async (target?: { class: string; section: string; message?: string }): Promise<RemindUnmarkedResult> => {
     try {
       const res = await apiClient.post<{ data: RemindUnmarkedResult }>(`${BASE}/remind-unmarked`, target ?? {});
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  /** Who may mark each class today: class teacher, first-period cover, appointees. */
+  getMarkers: async (q: { class?: string; section?: string; date?: string } = {}): Promise<{ date: string; classes: ClassMarkers[] }> => {
+    try {
+      const res = await apiClient.get<{ data: { date: string; classes: ClassMarkers[] } }>(`${BASE}/markers`, { params: q });
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  appointMarker: async (payload: AppointMarkerPayload): Promise<unknown> => {
+    try {
+      const res = await apiClient.post<{ data: unknown }>(`${BASE}/markers`, payload);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  revokeMarker: async (id: string): Promise<unknown> => {
+    try {
+      const res = await apiClient.delete<{ data: unknown }>(`${BASE}/markers/${id}`);
       return res.data.data;
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },

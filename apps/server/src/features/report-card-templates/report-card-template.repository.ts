@@ -18,11 +18,13 @@ export interface CreateReportCardTemplateData {
   skillSections: ITemplateSkillSection[];
   gradingKey: ITemplateGradingKeyEntry[];
   examSlots: ITemplateExamSlots;
+  passPercent?: number;
+  subjectPassPercent?: number | null;
   createdBy?: string;
 }
 
 export type UpdateReportCardTemplateData = Partial<
-  Pick<CreateReportCardTemplateData, 'subjects' | 'skillSections' | 'gradingKey' | 'examSlots'>
+  Pick<CreateReportCardTemplateData, 'subjects' | 'skillSections' | 'gradingKey' | 'examSlots' | 'passPercent' | 'subjectPassPercent'>
 > & { updatedBy?: string };
 
 export interface FindReportCardTemplateOptions {

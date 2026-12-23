@@ -295,10 +295,18 @@ export const feeRepository = {
     if (opts.academicYear) match.academicYear = opts.academicYear;
     if (opts.dueOnOrBefore) match.dueDate = { $lte: opts.dueOnOrBefore };
 
+    // One definition of "overdue" for every screen and the assistant: still
+    // unpaid and due before today (Indian calendar), whatever the stored status
+    // says — so the figure never depends on when the hourly sweep last ran.
+    const startOfTodayIst = new Date(`${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}T00:00:00+05:30`);
+    const unpaid = { $in: ['$status', ['pending', 'partially_paid', 'overdue']] };
+
     const agg = await FeeRecord.aggregate<{
       _id: FeeStatus;
       totalCharged: number;
       totalPaid: number;
+      outstanding: number;
+      overdue: number;
       count: number;
     }>([
       { $match: match },
@@ -307,6 +315,10 @@ export const feeRepository = {
           _id: '$status',
           totalCharged: { $sum: '$totalAmount' },
           totalPaid:    { $sum: '$paidAmount' },
+          // What is actually still owed: the maintained balance, which already
+          // takes discounts, waivers and fines into account.
+          outstanding:  { $sum: { $cond: [unpaid, { $max: [0, { $ifNull: ['$balance', 0] }] }, 0] } },
+          overdue:      { $sum: { $cond: [{ $and: [unpaid, { $lt: ['$dueDate', startOfTodayIst] }, { $gt: ['$balance', 0] }] }, 1, 0] } },
           count:        { $sum: 1 },
         },
       },
@@ -314,20 +326,22 @@ export const feeRepository = {
 
     let totalCharged    = 0;
     let totalCollected  = 0;
+    let totalOutstanding = 0;
     let overdueCount    = 0;
     let pendingCount    = 0;
 
     for (const row of agg) {
       totalCharged   += row.totalCharged;
       totalCollected += row.totalPaid;
-      if (row._id === 'overdue')   overdueCount += row.count;
-      if (row._id === 'pending' || row._id === 'partially_paid') pendingCount += row.count;
+      totalOutstanding += row.outstanding;
+      overdueCount   += row.overdue;
+      if (row._id === 'pending' || row._id === 'partially_paid' || row._id === 'overdue') pendingCount += row.count - row.overdue;
     }
 
     return {
       totalCharged,
       totalCollected,
-      totalOutstanding: totalCharged - totalCollected,
+      totalOutstanding: Math.round(totalOutstanding * 100) / 100,
       overdueCount,
       pendingCount,
     };

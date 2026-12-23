@@ -220,6 +220,35 @@ export const attendanceRepository = {
   },
 
   /** Aggregate counts for summary stats. */
+  /** The student's earliest attendance date in the range (YYYY-MM-DD), if any. */
+  async firstDateFor(schoolId: string, studentId: string, dateFrom?: string, dateTo?: string): Promise<string | undefined> {
+    const match: Record<string, unknown> = { schoolId, studentId, isDeleted: false };
+    if (dateFrom || dateTo) {
+      const range: Record<string, string> = {};
+      if (dateFrom) range.$gte = dateFrom;
+      if (dateTo) range.$lte = dateTo;
+      match.date = range;
+    }
+    const row = await Attendance.findOne(match).sort({ date: 1 }).select('date').lean<{ date: string }>();
+    return row?.date;
+  },
+
+  /** Days the class's register was actually taken in the range — the
+   *  report card's "working days", the same for every child in the class. */
+  async countClassWorkingDays(
+    schoolId: string, cls: string, section: string, dateFrom?: string, dateTo?: string,
+  ): Promise<number> {
+    const match: Record<string, unknown> = { schoolId, class: cls, section, isDeleted: false };
+    if (dateFrom || dateTo) {
+      const range: Record<string, string> = {};
+      if (dateFrom) range.$gte = dateFrom;
+      if (dateTo) range.$lte = dateTo;
+      match.date = range;
+    }
+    const days = await Attendance.distinct('date', match);
+    return days.length;
+  },
+
   async getSummary(
     schoolId: string,
     opts: { studentId?: string; class?: string; section?: string; dateFrom?: string; dateTo?: string },

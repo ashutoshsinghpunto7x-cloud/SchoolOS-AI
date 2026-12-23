@@ -216,7 +216,7 @@ async function askModel(
     logger.error('[PlanAssistant] AI call failed', { schoolId, err: (err as Error).message });
     throw new AppError('The AI service is busy or unreachable right now. Please try again in a moment.', 503, 'AI_UNAVAILABLE');
   }
-  recordUsage(result, schoolId);
+  recordUsage(result, schoolId, 'academic_plan_assistant');
 
   try {
     return modelReplySchema.parse(JSON.parse(result.content));

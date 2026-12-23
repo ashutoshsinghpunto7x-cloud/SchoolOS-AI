@@ -66,6 +66,8 @@ export interface IAiUsage extends Document {
   durationMs?: number;
   communicationId?: string;
   conversationId?: string;
+  /** Which part of the app spent the tokens (assistant, translation, …). */
+  feature?: string;
   schoolId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -82,6 +84,7 @@ const aiUsageSchema = new Schema<IAiUsage>(
     durationMs: { type: Number },
     communicationId: { type: String },
     conversationId: { type: String },
+    feature: { type: String },
     schoolId: { type: String, required: true },
   },
   { timestamps: true, versionKey: false }

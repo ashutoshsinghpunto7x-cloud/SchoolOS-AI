@@ -2,6 +2,7 @@ import { AuthContext } from '../../lib/auth-context';
 import { logger } from '../../lib/logger';
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { User } from '../users/user.model';
+import { teacherLoginCandidates, pickLinkedUser } from '../teachers/teacher-user-link';
 import { Teacher } from '../teachers/teacher.model';
 import { chapterRepository } from '../question-bank/chapter.repository';
 import { examRepository } from '../exams/exam.repository';
@@ -500,12 +501,12 @@ export const academicPlanService = {
     // Everything is loaded in bulk — one query per teacher made this screen slow.
     const [teachers, ctAssignments, allPlans] = await Promise.all([
       Teacher.find({ schoolId: ctx.schoolId, isDeleted: false })
-        .select('fullName email photoUrl')
-        .lean() as unknown as Promise<{ _id: unknown; fullName: string; email?: string; photoUrl?: string }[]>,
+        .select('fullName email loginEmail photoUrl')
+        .lean() as unknown as Promise<{ _id: unknown; fullName: string; email?: string; loginEmail?: string; photoUrl?: string }[]>,
       classTeacherRepository.findAll(ctx.schoolId),
       academicPlanRepository.findSummaries(ctx.schoolId),
     ]);
-    const users = await User.find({ schoolId: ctx.schoolId, email: { $in: teachers.flatMap((t) => (t.email ? [t.email] : [])) } })
+    const users = await User.find({ schoolId: ctx.schoolId, email: { $in: [...new Set(teachers.flatMap(teacherLoginCandidates))] } })
       .select('_id email').lean() as unknown as { _id: unknown; email: string }[];
     const userIdByEmail = new Map(users.map((u) => [u.email.toLowerCase(), String(u._id)]));
     const plansByTeacher = new Map<string, typeof allPlans>();
@@ -534,8 +535,7 @@ export const academicPlanService = {
     const shownPlanIds = new Set<string>();
 
     for (const teacher of teachers) {
-      if (!teacher.email) continue;
-      const teacherId = userIdByEmail.get(teacher.email.trim().toLowerCase());
+      const teacherId = pickLinkedUser(teacher, userIdByEmail);
       if (!teacherId) continue;
       const who = { photoUrl: teacher.photoUrl, classTeacherOf: ctByTeacher.get(String(teacher._id)) ?? [] };
 

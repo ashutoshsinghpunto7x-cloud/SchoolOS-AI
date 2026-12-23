@@ -58,6 +58,16 @@ export const updateTermReportCardSkillsSchema = z.object({
   skills: z.array(skillUpdateEntrySchema).min(1, 'At least one skill grade is required'),
 });
 
+export const publishTermReportCardSchema = z.object({
+  /** Publishing a card with open "review" warnings needs this, plus a reason. */
+  acknowledgeWarnings: z.boolean().optional(),
+  reason: z.string().trim().max(500).optional(),
+}).default({});
+
+export const reopenTermReportCardSchema = z.object({
+  reason: z.string().trim().min(3, 'Say why the card is being reopened').max(500),
+});
+
 export const rosterQuerySchema = z.object({
   class:        z.string({ required_error: 'class is required' }).min(1),
   section:      z.string({ required_error: 'section is required' }).min(1),

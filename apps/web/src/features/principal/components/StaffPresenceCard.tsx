@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronDown, MapPin } from 'lucide-react';
-import type { StaffPresenceEntry, StaffPresenceGroup, StaffPresenceState } from '@schoolos/types';
+import type { StaffAttendanceStatus, StaffPresenceEntry, StaffPresenceGroup, StaffPresenceState } from '@schoolos/types';
 import { toast } from 'sonner';
-import { useAssignShift, useStaffPresence } from '@/features/employees/hooks/useStaffAttendance';
+import { useAssignShift, useMarkAttendanceManual, useStaffPresence } from '@/features/employees/hooks/useStaffAttendance';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +34,7 @@ const VIA_LABEL: Record<string, string> = {
   web: 'QR scan',
 };
 
-function time12(iso?: string): string {
+export function time12(iso?: string): string {
   if (!iso) return '';
   return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 }
@@ -46,6 +47,79 @@ function detail(p: StaffPresenceEntry): string {
   if (p.state === 'on_leave') return 'On approved leave';
   if (p.status === 'absent') return 'Marked absent';
   return p.state === 'expected' ? `Due by ${p.shiftStart}` : `Not arrived (due ${p.shiftStart})`;
+}
+
+const MARKS: Array<{ status: StaffAttendanceStatus; label: string; cls: string }> = [
+  { status: 'present', label: 'Present', cls: 'bg-emerald-600 text-white' },
+  { status: 'late', label: 'Late', cls: 'bg-amber-500 text-white' },
+  { status: 'half_day', label: 'Half day', cls: 'bg-sky-600 text-white' },
+  { status: 'absent', label: 'Absent', cls: 'bg-red-600 text-white' },
+];
+
+function istNow(): string {
+  return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' });
+}
+function istClock(iso?: string): string {
+  return iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }) : '';
+}
+
+/**
+ * The fallback when a phone is missing, GPS fails or a teacher is out of
+ * range: the principal marks them from this card (phone or PC), with the
+ * real arrival / leaving time and why it was done by hand.
+ */
+export function ManualStaffMark({ p }: { p: StaffPresenceEntry }) {
+  const mark = useMarkAttendanceManual();
+  const existingIn = istClock(p.checkInTime);
+  const [inTime, setInTime] = useState(existingIn || istNow());
+  const [outTime, setOutTime] = useState('');
+  const [reason, setReason] = useState('');
+
+  const send = (status: StaffAttendanceStatus) => {
+    mark.mutate(
+      {
+        employeeId: p.employeeId,
+        status,
+        // Keep a real (location / QR) check-in unless the principal changed the time.
+        ...(status !== 'absent' && inTime && inTime !== existingIn ? { checkInTime: inTime } : {}),
+        ...(status !== 'absent' && outTime ? { checkOutTime: outTime } : {}),
+        ...(reason.trim() ? { reason: reason.trim() } : {}),
+      },
+      {
+        onSuccess: () => toast.success(`${p.fullName}: ${MARKS.find((m) => m.status === status)?.label}${status !== 'absent' && inTime ? ` from ${inTime}` : ''}`),
+        onError: (err) => toast.error((err as Error).message),
+      },
+    );
+  };
+
+  return (
+    <div className="w-full mt-1 rounded-lg border border-[#E8E2D6] bg-white p-2.5 space-y-2">
+      <div className="text-[12px] font-semibold text-[#1B2A4E]">Mark attendance by hand</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1">
+          Arrived
+          <input type="time" value={inTime} onChange={(e) => setInTime(e.target.value)} aria-label={`Arrival time for ${p.fullName}`}
+            className="h-8 rounded-lg border border-[#E8E2D6] px-2 text-[12px] text-[#1B2A4E]" />
+        </label>
+        <label className="flex items-center gap-1">
+          Left
+          <input type="time" value={outTime} onChange={(e) => setOutTime(e.target.value)} aria-label={`Leaving time for ${p.fullName}`}
+            className="h-8 rounded-lg border border-[#E8E2D6] px-2 text-[12px] text-[#1B2A4E]" />
+        </label>
+        <input type="text" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Reason (e.g. phone not working)"
+          aria-label={`Reason for marking ${p.fullName} by hand`}
+          className="h-8 flex-1 min-w-[160px] rounded-lg border border-[#E8E2D6] px-2 text-[12px] text-[#1B2A4E]" />
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {MARKS.map((m) => (
+          <button key={m.status} type="button" disabled={mark.isPending} onClick={() => send(m.status)}
+            className={cn('h-8 px-3 rounded-lg text-[12px] font-semibold disabled:opacity-50', m.cls, p.status === m.status && 'ring-2 ring-offset-1 ring-[#1B2A4E]')}>
+            {mark.isPending && mark.variables?.status === m.status ? 'Saving…' : m.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -81,6 +155,7 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
   const { user } = useAuth();
   const assign = useAssignShift();
   const canAssign = user?.role === 'principal' || user?.role === 'incharge' || user?.role === 'admin';
+  const canMark = canAssign || user?.role === 'operations_manager';
   const [selected, setSelected] = useState<string | null>(null);
   // Dropdown sections — Teachers open by default, the rest collapsed.
   // All groups open — the board is meant to be read at a glance; collapse one if it's long.
@@ -105,11 +180,16 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
           <div className="text-[16px] font-bold text-[#1B2A4E]">Teachers &amp; staff — who's in school</div>
           <LiveStamp updatedAt={dataUpdatedAt} fetching={isFetching} failed={isError} />
         </div>
-        {data && !data.geofenceEnabled && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D9822B] shrink-0" title="Set the school location in Settings to turn on automatic check-in">
-            <MapPin className="w-3.5 h-3.5" /> Auto check-in off
-          </span>
-        )}
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          <Link to={user?.role === 'admin' ? '/admin/staff-register' : '/principal/staff-register'} className="text-[11px] font-semibold text-[#254A9A] hover:underline">
+            Monthly register →
+          </Link>
+          {data && !data.geofenceEnabled && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D9822B]" title="Set the school location in Settings to turn on automatic check-in">
+              <MapPin className="w-3.5 h-3.5" /> Auto check-in off
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Legend + counts — tap one to show only those people */}
@@ -226,6 +306,7 @@ export function StaffPresenceCard({ className = '', listMaxHeight = 'max-h-[320p
                                     ))}
                                   </select>
                                 )}
+                                {canMark && p.state !== 'on_leave' && <ManualStaffMark p={p} />}
                               </div>
                             )}
                           </li>

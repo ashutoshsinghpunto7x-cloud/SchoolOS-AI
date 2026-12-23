@@ -4,6 +4,7 @@ import {
   createNoteSchema,
   sendWhatsAppSchema,
   bulkWhatsAppSchema,
+  callReportQuerySchema,
   bulkCallSchema,
   webhookCallbackSchema,
   updateCommunicationSchema,
@@ -19,6 +20,26 @@ import { logger } from '../../lib/logger';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { automationService } from '../automation/automation.service';
+import { communicationEngineService } from '../communication/communication-engine.service';
+import { attendanceNotificationService } from '../communication/attendance-notification.service';
+import { feeNotificationService } from '../communication/fee-notification.service';
+import { assertWhatsAppSendAllowed } from '../../lib/whatsapp-test-gate';
+import { planBroadcast } from './parent-broadcast';
+import { buildCallReport, CallReport } from './call-report';
+import { Communication } from './communication.model';
+import { Types } from 'mongoose';
+
+export interface BulkWhatsAppResult {
+  /** The WhatsApp engine's bulk job — poll GET /communication/jobs/:id for sent/failed/skipped. */
+  jobId: string | null;
+  totalRecipients: number;
+  provider: string;
+  delivery: 'template' | 'text';
+  templateName?: string;
+  note: string;
+  /** Absent alert only: parents left out because they were told today already. */
+  alreadyTold?: number;
+}
 import { aiService } from '../ai/ai.service';
 import { twilioWhatsAppProvider, isTwilioConfigured } from './providers/twilio-whatsapp.provider';
 import { whatsAppCloudLegacyProvider, isWhatsAppCloudConfigured } from './providers/whatsapp-cloud.provider';
@@ -79,6 +100,9 @@ export const communicationService = {
 
     const useDirectVapi = aiService.isVapiActive();
     const provider = useDirectVapi || env.N8N_WEBHOOK_URL ? 'vapi' : 'mock';
+    if (provider === 'mock' && env.NODE_ENV === 'production') {
+      throw new ValidationError('Voice calls are not connected yet: no calling service is set up for this school, so no call was placed.');
+    }
 
     // 1. Create the communication record immediately so the UI has something to show
     const communication = await communicationRepository.create({
@@ -176,7 +200,8 @@ export const communicationService = {
         ...(summary !== undefined && { summary }),
         ...(recommendation !== undefined && { recommendation }),
         ...(nextFollowUp !== undefined && { nextFollowUp }),
-        ...(metadata !== undefined && { metadata }),
+        // Merged, so a per-call update keeps the phone and audience written at dial time.
+        ...(metadata !== undefined && { metadata: { ...(existing.metadata ?? {}), ...metadata } }),
       },
       existing.schoolId
     );
@@ -369,8 +394,30 @@ export const communicationService = {
     return students.filter((s) => Boolean(s.parentPhone || s.alternatePhone));
   },
 
-  async bulkWhatsApp(rawInput: unknown, ctx: AuthContext): Promise<{ jobId: string; totalRecipients: number; provider: string }> {
+  /**
+   * The card's "Send WhatsApp". Goes through the WhatsApp engine (Meta Cloud
+   * API, per-parent logs, working hours and daily limit), not the automation
+   * webhook, which sent nothing when n8n was not set up. The topic decides the
+   * template — see parent-broadcast.ts#planBroadcast.
+   */
+  async bulkWhatsApp(rawInput: unknown, ctx: AuthContext): Promise<BulkWhatsAppResult> {
+    assertWhatsAppSendAllowed(ctx.schoolId);
     const input = bulkWhatsAppSchema.parse(rawInput);
+    const plan = planBroadcast(input.topic, input.audience, input.useTemplate);
+    const base = { provider: 'whatsapp_cloud', delivery: plan.delivery, templateName: plan.templateName, note: plan.note };
+
+    if (plan.path === 'absent_alert') {
+      const r = await attendanceNotificationService.sendAbsentToStudents(input.studentIds, ctx);
+      return { ...base, jobId: r.jobId, totalRecipients: r.totalStudents, alreadyTold: r.alreadyTold };
+    }
+    if (plan.path === 'fee_reminder') {
+      const r = await feeNotificationService.sendFeeReminders(
+        { studentIds: input.studentIds, dueBefore: attendanceRepository.todayString() },
+        ctx,
+      );
+      return { ...base, jobId: r.jobId, totalRecipients: r.totalStudents };
+    }
+
     const students = await this.resolveBroadcastStudents(
       ctx.schoolId,
       input.audience,
@@ -378,7 +425,76 @@ export const communicationService = {
       input.section,
       input.studentIds,
     );
+    if (students.length === 0) return { ...base, jobId: null, totalRecipients: 0 };
+    const { jobId, totalRecipients } = await communicationEngineService.sendBulk({
+      schoolId: ctx.schoolId,
+      notificationType: plan.notificationType,
+      channel: 'whatsapp',
+      recipients: students.map((s) => ({
+        studentId: String(s._id),
+        recipientName: s.fullName,
+        parentName: s.fatherName || s.motherName,
+        phone: s.parentPhone || s.alternatePhone,
+        templateData: { student_name: s.fullName, class: s.class, section: s.section },
+      })),
+      createdBy: ctx.displayName,
+      createdByUserId: ctx.userId,
+      ip: ctx.ip,
+      overrideBody: input.message,
+    });
+    auditService.log({
+      userId: ctx.userId,
+      userDisplayName: ctx.displayName,
+      action: 'notification.bulk_sent',
+      resource: 'notification_log',
+      resourceId: jobId,
+      details: { notificationType: plan.notificationType, audience: input.audience, topic: input.topic, delivery: plan.delivery, totalRecipients },
+      ip: ctx.ip,
+      schoolId: ctx.schoolId,
+    });
+    return { ...base, jobId, totalRecipients };
+  },
+
+  /**
+   * The card's "Voice Call". One call record per parent is written up front,
+   * so the call report shows who was called and what happened to each call
+   * (n8n reports each call back on POST /communications/webhook with that
+   * record's communicationId, or all of them on the job's completion). In
+   * production nothing is faked: without a calling provider this refuses.
+   */
+  async bulkCall(rawInput: unknown, ctx: AuthContext): Promise<{ jobId: string; totalRecipients: number; provider: string }> {
+    const input = bulkCallSchema.parse(rawInput);
+    if (!env.N8N_WEBHOOK_URL && env.NODE_ENV === 'production') {
+      throw new ValidationError('Voice calls are not connected yet: no calling service is set up for this school, so no call was placed.');
+    }
+    const students = await this.resolveBroadcastStudents(
+      ctx.schoolId,
+      input.audience,
+      input.className,
+      input.section,
+      input.studentIds,
+    );
+    const campaignId = new Types.ObjectId().toString();
+    const provider = env.N8N_WEBHOOK_URL ? 'vapi' : 'mock';
+    const comms = students.length
+      ? await Communication.insertMany(students.map((s) => ({
+          studentId: s._id,
+          campaignId,
+          type: 'call',
+          status: 'PENDING',
+          provider,
+          direction: 'outbound',
+          title: `Voice broadcast — ${s.fatherName || s.motherName || 'Parent'}`,
+          message: input.script,
+          summary: '',
+          metadata: { phone: s.parentPhone || s.alternatePhone || '', audience: input.audience },
+          schoolId: ctx.schoolId,
+          createdBy: ctx.displayName,
+        })))
+      : [];
+    const commByStudent = new Map(comms.map((c) => [String(c.studentId), String(c._id)]));
     const recipients = students.map((s) => ({
+      communicationId: commByStudent.get(String(s._id)),
       studentId: String(s._id),
       studentName: s.fullName,
       parentName: s.fatherName || s.motherName || 'Parent',
@@ -388,17 +504,21 @@ export const communicationService = {
     }));
 
     const job = await automationService.dispatch({
-      type: 'WHATSAPP',
+      type: 'VOICE_CALL',
       payload: {
-        mode: 'bulk_whatsapp',
+        mode: 'bulk_voice_call',
+        campaignId,
         audience: input.audience,
         className: input.className,
         section: input.section,
-        message: input.message,
+        script: input.script,
+        voiceUrl: input.voiceUrl,
+        voiceId: input.voiceId,
         totalRecipients: recipients.length,
         recipients,
         triggeredByName: ctx.displayName,
       },
+      referenceId: campaignId,
       referenceType: 'campaign',
       triggeredBy: ctx.userId,
       schoolId: ctx.schoolId,
@@ -412,48 +532,12 @@ export const communicationService = {
     };
   },
 
-  async bulkCall(rawInput: unknown, ctx: AuthContext): Promise<{ jobId: string; totalRecipients: number; provider: string }> {
-    const input = bulkCallSchema.parse(rawInput);
-    const students = await this.resolveBroadcastStudents(
-      ctx.schoolId,
-      input.audience,
-      input.className,
-      input.section,
-      input.studentIds,
-    );
-    const recipients = students.map((s) => ({
-      studentId: String(s._id),
-      studentName: s.fullName,
-      parentName: s.fatherName || s.motherName || 'Parent',
-      parentPhone: s.parentPhone || s.alternatePhone || '',
-      className: s.class,
-      section: s.section,
-    }));
-
-    const job = await automationService.dispatch({
-      type: 'VOICE_CALL',
-      payload: {
-        mode: 'bulk_voice_call',
-        audience: input.audience,
-        className: input.className,
-        section: input.section,
-        script: input.script,
-        voiceUrl: input.voiceUrl,
-        voiceId: input.voiceId,
-        totalRecipients: recipients.length,
-        recipients,
-        triggeredByName: ctx.displayName,
-      },
-      referenceType: 'campaign',
-      triggeredBy: ctx.userId,
-      schoolId: ctx.schoolId,
-      schoolName: env.SCHOOL_NAME,
-    });
-
-    return {
-      jobId: job._id.toString(),
-      totalRecipients: recipients.length,
-      provider: job.provider,
-    };
+  /** GET /communications/call-report — who was called and what happened, for a date range. */
+  async callReport(rawQuery: unknown, ctx: AuthContext): Promise<CallReport> {
+    const q = callReportQuerySchema.parse(rawQuery);
+    const today = attendanceRepository.todayString();
+    const to = q.to ?? today;
+    const from = q.from ?? new Date(new Date(`${to}T12:00:00+05:30`).getTime() - 6 * 86_400_000).toISOString().slice(0, 10);
+    return buildCallReport(ctx.schoolId, { from, to, outcome: q.outcome });
   },
 };

@@ -78,7 +78,13 @@ notificationLogSchema.index({ schoolId: 1, studentId: 1, createdAt: -1 });
 notificationLogSchema.index({ bulkJobId: 1 });
 notificationLogSchema.index({ metaMessageId: 1 }); // webhook status-update lookups
 // Idempotency guard — at most one log per (schoolId, notificationType, sourceId).
-// Sparse: types that don't set sourceId (bulk broadcasts etc.) are unaffected.
-notificationLogSchema.index({ schoolId: 1, notificationType: 1, sourceId: 1 }, { unique: true, sparse: true });
+// Partial, not sparse: on a compound index `sparse` still indexes every log
+// (schoolId is always set), so all logs without a sourceId collided and every
+// broadcast send after the first failed with E11000. Only logs that carry a
+// sourceId (fee receipts) are held to one each.
+notificationLogSchema.index(
+  { schoolId: 1, notificationType: 1, sourceId: 1 },
+  { unique: true, partialFilterExpression: { sourceId: { $type: 'string' } }, name: 'one_log_per_source' },
+);
 
 export const NotificationLog = mongoose.model<INotificationLog>('NotificationLog', notificationLogSchema);

@@ -3,7 +3,7 @@ import { notificationLogRepository } from './notification-log.repository';
 import { isWhatsAppRecipientAllowed } from '../../lib/whatsapp-test-gate';
 import { messageTemplateRepository } from './message-template.repository';
 import { getProvider } from './providers/provider-registry';
-import { META_TEMPLATE_MAP } from './providers/meta-template-map';
+import { META_TEMPLATE_MAP, whatsappTemplateFor } from './providers/meta-template-map';
 import { templateBodyParams } from './providers/template-params';
 import { renderTemplate } from './templates/template-engine';
 import { INotificationLog } from './notification-log.model';
@@ -203,6 +203,7 @@ export async function sendOne(input: SendOneInput): Promise<INotificationLog> {
   }
 
   const templateData: Record<string, string | number | undefined> = { school_name: settings.schoolName, ...recipient.templateData };
+  if (input.overrideBody && templateData.message === undefined) templateData.message = input.overrideBody;
 
   let templateId: string | undefined;
   let rawBody: string;
@@ -226,9 +227,9 @@ export async function sendOne(input: SendOneInput): Promise<INotificationLog> {
     });
   }
 
-  // Ad-hoc overrides (broadcasts where the admin typed custom text) always send
-  // as plain text — a Meta-approved template's wording can't be swapped per-send.
-  const metaTemplate = channel === 'whatsapp' && !input.overrideBody ? META_TEMPLATE_MAP[notificationType] : undefined;
+  // Typed text goes inside an approved template only when that template takes
+  // the text as its `message` parameter; otherwise it is plain text.
+  const metaTemplate = channel === 'whatsapp' ? whatsappTemplateFor(notificationType, input.overrideBody) : undefined;
 
   let result: { success: boolean; errorMessage?: string; providerMessageId?: string };
   let mediaId: string | undefined;

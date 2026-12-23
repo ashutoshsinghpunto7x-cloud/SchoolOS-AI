@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banknote, BarChart3, FilePlus2, ScrollText, Wallet } from 'lucide-react';
+import { Banknote, BarChart3, FilePlus2, Scale, ScrollText, Wallet } from 'lucide-react';
 import { DeskSidebar, type DeskLink, type DeskLinkGroup } from '@/components/dashboard/shell/DeskSidebar';
 import { DownloadMenu } from './AccountantRail';
 import { ConcessionDialog } from './ConcessionDialog';
@@ -22,6 +22,7 @@ const GROUPS: DeskLinkGroup[] = [
   ] },
   { title: 'Office', links: [
     { label: 'Reports', icon: BarChart3, path: '/accountant/reports' },
+    { label: 'Financial reports', icon: Scale, path: '/accountant/financial-reports' },
     ...rail('Messages', 'Download'),
   ] },
 ];

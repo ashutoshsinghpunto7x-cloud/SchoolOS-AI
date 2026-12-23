@@ -63,8 +63,30 @@ export const termReportCardController = {
   async publish(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
-      const card = await termReportCardService.publish(req.params.id, ctx);
+      const card = await termReportCardService.publish(req.params.id, req.body, ctx);
       sendSuccess(res, card, 'Term report card published');
+    } catch (err) { next(err); }
+  },
+
+  async generateClass(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      sendSuccess(res, await termReportCardService.generateClass(req.body, ctx), 'Class report cards generated');
+    } catch (err) { next(err); }
+  },
+
+  async publishClass(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      sendSuccess(res, await termReportCardService.publishClass(req.body, ctx), 'Class report cards published');
+    } catch (err) { next(err); }
+  },
+
+  async reopen(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      const card = await termReportCardService.reopen(req.params.id, req.body, ctx);
+      sendSuccess(res, card, 'Term report card reopened');
     } catch (err) { next(err); }
   },
 

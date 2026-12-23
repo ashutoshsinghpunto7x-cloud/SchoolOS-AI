@@ -1,5 +1,8 @@
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { principalRepository } from '../principal/principal.repository';
+import { Student } from '../students/student.model';
+import { FeeRecord } from '../fees/fee.model';
+import { SchoolClass } from '../school-classes/school-class.model';
 
 // ── Data-consistency checks ──────────────────────────────────────────────────
 // A registry of "two numbers that should always agree" cross-checks, run
@@ -84,6 +87,34 @@ const CHECKS: ConsistencyCheck[] = [
         bLabel: 'Active roster size',
         b: active,
       };
+    },
+  },
+  // ── Data-health checks (found on the live school, Dec 2026) ─────────────
+  // Each returns "problems found" vs 0; any count above zero is an alert.
+  {
+    id: 'fees_owed_by_deleted_students',
+    label: 'Unpaid fees on deleted students',
+    // Deleted students' unpaid fees inflate outstanding/overdue on every
+    // dashboard (all ₹10 L outstanding on the live school was this).
+    // Student deletion now closes them; this catches any other path
+    // (scripts, imports). Fix: scripts/close-removed-student-dues.ts.
+    async run(schoolId) {
+      const ids = (await Student.find({ schoolId, isDeleted: true }).select('_id').lean<{ _id: unknown }[]>()).map((s) => String(s._id));
+      if (!ids.length) return null;
+      const n = await FeeRecord.countDocuments({ schoolId, isDeleted: false, studentId: { $in: ids }, balance: { $gt: 0 } });
+      return n ? { aLabel: 'Unpaid fee entries of deleted students', a: n, bLabel: 'expected', b: 0 } : null;
+    },
+  },
+  {
+    id: 'students_in_unknown_class',
+    label: 'Active students in a class that is not in the class list',
+    // e.g. "Montessori" left over after the class was renamed "Mont": those
+    // children drop out of class-wise attendance, fees and report cards.
+    async run(schoolId) {
+      const names = (await SchoolClass.find({ schoolId }).select('name').lean<{ name: string }[]>()).map((c) => c.name);
+      if (!names.length) return null;
+      const n = await Student.countDocuments({ schoolId, isDeleted: false, admissionStatus: 'active', class: { $nin: names } });
+      return n ? { aLabel: 'Active students in an unlisted class', a: n, bLabel: 'expected', b: 0 } : null;
     },
   },
 ];

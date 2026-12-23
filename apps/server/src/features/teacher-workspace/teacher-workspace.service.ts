@@ -1,12 +1,11 @@
-import { User } from '../users/user.model';
-import { Teacher, ITeacher } from '../teachers/teacher.model';
+import { ITeacher } from '../teachers/teacher.model';
+import { attendanceRepository } from '../attendance/attendance.repository';
+import { dutiesForTeacher, teacherForUser } from '../attendance/attendance-access';
 import { timetableRepository } from '../timetable/timetable.repository';
 import { PeriodSlot, IPeriodSlot } from '../timetable/timetable.period.model';
 import { Attendance } from '../attendance/attendance.model';
 import { Student } from '../students/student.model';
-import { ClassTeacherAssignment } from '../classes/class-teacher.model';
-import { TimetableSubstitute } from '../timetable/timetable.substitute.model';
-import { ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
+import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { z } from 'zod';
 import { teacherRepository } from '../teachers/teacher.repository';
 import { Employee } from '../employees/employee.model';
@@ -15,36 +14,17 @@ import { auditService } from '../audit/audit.service';
 import { AuthContext } from '../../lib/auth-context';
 import type { TeacherWorkspaceData, TodayClass, TeacherWeekEntry } from '@schoolos/types';
 
-const classSectionKey = (cls: string, section: string) => `${cls}||${section}`;
+const classSectionKey = (cls: string, section: string) => `${cls.trim().toLowerCase()}||${section.trim().toLowerCase()}`;
 
-// Resolve User → Teacher via email (JWT has userId = User._id)
+// Resolve User → Teacher via the login email (loginEmail, then contact email).
 async function resolveTeacher(ctx: AuthContext): Promise<ITeacher & { _id: { toString(): string } }> {
-  const user = await User.findById(ctx.userId).select('email').lean() as { email?: string } | null;
-  if (!user?.email) {
-    throw new ForbiddenError('Your user account has no email — cannot link to a teacher profile');
-  }
-
-  const teacher = await Teacher.findOne({
-    schoolId: ctx.schoolId,
-    email: user.email,
-    isDeleted: false,
-  }).lean() as unknown as (ITeacher & { _id: { toString(): string } }) | null;
-
+  const teacher = await teacherForUser(ctx);
   if (!teacher) {
     throw new NotFoundError(
-      'Teacher profile not found. Ask your administrator to set your email on the teacher record.',
+      'Teacher profile not found. Ask your administrator to set your login email on the teacher record.',
     );
   }
   return teacher;
-}
-
-// Local time YYYY-MM-DD (avoids UTC midnight shift in IST and similar UTC+ zones)
-function todayLocalStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 // JS getDay() is 0=Sun. Convert to 1=Mon … 6=Sat, 7=Sun
@@ -109,37 +89,29 @@ export const teacherWorkspaceService = {
     const teacherId = String(teacher._id);
 
     // Step 2: Today metadata
-    const todayStr        = todayLocalStr();
-    const todayDayOfWeek  = jsDayToSchoolDay(new Date().getDay());
+    // School calendar day (IST), not the server clock: on a UTC host the
+    // server's local date is still yesterday until 05:30 IST.
+    const todayStr        = attendanceRepository.todayString();
+    const todayDayOfWeek  = jsDayToSchoolDay(new Date(`${todayStr}T00:00:00Z`).getUTCDay());
 
     // Step 3: Parallel — timetables + period slots + who this teacher may mark
     // attendance for today (class-teacher assignments + active substitutions),
     // mirroring attendance.service.ts's assertTeacherCanMarkClass exactly so
     // the dashboard never shows a "Mark Attendance" affordance the save would
     // then reject — teaching a subject period there is not enough on its own.
-    const [timetables, rawSlots, classTeacherAssignments, activeSubstitutionsToday] = await Promise.all([
+    const [timetables, rawSlots, duties] = await Promise.all([
       timetableRepository.getTeacherSchedule(ctx.schoolId, teacherId),
       PeriodSlot.find({ schoolId: ctx.schoolId, isDeleted: false })
         .sort({ orderIndex: 1 })
         .lean<IPeriodSlot[]>(),
-      ClassTeacherAssignment.find({ schoolId: ctx.schoolId, teacherId }).lean<{ class: string; section: string }[]>(),
-      TimetableSubstitute.find({
-        schoolId: ctx.schoolId,
-        substituteTeacherId: teacherId,
-        status: 'active',
-        isDeleted: false,
-        date: new Date(todayStr),
-      }).lean<{ class: string; section: string }[]>(),
+      dutiesForTeacher(ctx.schoolId, teacherId, todayStr),
     ]);
 
     const slots = rawSlots as unknown as (IPeriodSlot & { _id: { toString(): string } })[];
     const slotMap = new Map(slots.map((s) => [String(s._id), s]));
 
-    const classTeacherOf = classTeacherAssignments.map((a) => ({ class: a.class, section: a.section }));
-    const canMarkSet = new Set([
-      ...classTeacherOf.map((a) => classSectionKey(a.class, a.section)),
-      ...activeSubstitutionsToday.map((s) => classSectionKey(s.class, s.section)),
-    ]);
+    const classTeacherOf = duties.filter((d) => d.reason === 'class_teacher').map((d) => ({ class: d.class, section: d.section }));
+    const canMarkSet = new Set(duties.map((d) => classSectionKey(d.class, d.section)));
 
     // Step 4: Build today's classes with attendance counts.
     //
@@ -173,6 +145,7 @@ export const teacherWorkspaceService = {
       }
     }
 
+    for (const d of duties) distinctPairs.set(classSectionKey(d.class, d.section), { class: d.class, section: d.section });
     const pairList = Array.from(distinctPairs.values());
     const [attendanceCounts, studentCounts] = pairList.length === 0
       ? [[], []]
@@ -264,6 +237,11 @@ export const teacherWorkspaceService = {
         totalClassesToday:  todayClasses.length,
       },
       classTeacherOf,
+      attendanceDuties: duties.map((d) => {
+        const key = classSectionKey(d.class, d.section);
+        const attendanceCount = attendanceCountMap.get(key) ?? 0;
+        return { ...d, attendanceMarked: attendanceCount > 0, attendanceCount, totalStudents: studentCountMap.get(key) ?? 0 };
+      }),
       generatedAt: new Date().toISOString(),
     };
   },

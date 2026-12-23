@@ -88,6 +88,7 @@ async function translateBatch(items: Translatable[]): Promise<(TextTranslation |
     temperature: 0.1,
     maxTokens: Math.min(8000, 300 + chars * 3),
     tier: 'reasoning',
+    usage: { feature: 'translation_messages' },
   });
   const reply = replySchema.parse(JSON.parse(res.content));
   const byIndex = new Map(reply.items.map((r) => [r.i, r]));
@@ -131,7 +132,10 @@ async function fillLabels(kind: IHindiText['kind'], missing: string[], found: Ma
       jsonResponse: true,
       temperature: 0,
       maxTokens: 200 + missing.join('').length * 6,
-      tier: 'reasoning',
+      // Transliterating a name word or a fee label is a lookup-sized task;
+      // the small model does it well and costs ~1/16th. Results are cached forever.
+      tier: 'fast',
+      usage: { feature: 'translation_labels' },
     });
     const { items } = z.object({ items: z.array(z.string()) }).parse(JSON.parse(res.content));
     if (items.length !== missing.length) return;

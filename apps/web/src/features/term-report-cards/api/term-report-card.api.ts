@@ -53,9 +53,31 @@ export const termReportCardApi = {
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },
 
-  publish: async (id: string): Promise<TermReportCard> => {
+  publish: async (id: string, body: { acknowledgeWarnings?: boolean; reason?: string } = {}): Promise<TermReportCard> => {
     try {
-      const res = await apiClient.post<{ data: TermReportCard }>(`${BASE}/${id}/publish`);
+      const res = await apiClient.post<{ data: TermReportCard }>(`${BASE}/${id}/publish`, body);
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  generateClass: async (body: { class: string; section: string; academicYear: string }): Promise<{ generated: number; skippedPublished: number; withWarnings: number; failed: Array<{ studentId: string; fullName: string; error: string }> }> => {
+    try {
+      const res = await apiClient.post(`${BASE}/generate-class`, body, { timeout: 180_000 });
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  publishClass: async (body: { class: string; section: string; academicYear: string; acknowledgeWarnings?: boolean; reason?: string }): Promise<{ published: number; skipped: Array<{ studentId: string; reason: string }> }> => {
+    try {
+      const res = await apiClient.post(`${BASE}/publish-class`, body, { timeout: 120_000 });
+      return res.data.data;
+    } catch (err) { throw new Error(extractErrorMessage(err)); }
+  },
+
+  /** A published card is locked; this takes it back to draft (audited). */
+  reopen: async (id: string, reason: string): Promise<TermReportCard> => {
+    try {
+      const res = await apiClient.post<{ data: TermReportCard }>(`${BASE}/${id}/reopen`, { reason });
       return res.data.data;
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },

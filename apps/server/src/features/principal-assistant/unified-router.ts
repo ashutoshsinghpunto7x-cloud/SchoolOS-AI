@@ -2,13 +2,15 @@ import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { LLMCompletionOutput } from '../ai/providers/llm/llm-provider.interface';
 import { agentSelector } from './agents/agent-selector';
 import type { AgentMatch } from './agents/agent.types';
+import { routeLocally, LocalRoute } from './nlu/local-router';
+import { attendanceRepository } from '../attendance/attendance.repository';
 
-// ── Single-call message router ────────────────────────────────────────────────
-// Previously every chat message cost up to three sequential OpenAI calls
-// (action classifier → intent classifier → formatter). This collapses the first
-// two into ONE call that chooses between: open a screen, perform an action
-// (with preview/approve), answer a data question, or "unsupported". It also
-// understands Hindi / Hinglish, which is what voice input produces.
+// ── Tier 1: one small routing call ────────────────────────────────────────────
+// Reached only when the zero-token local router (nlu/local-router.ts) is unsure.
+// The model sees the local router's shortlist — usually 2-6 options with one-line
+// descriptions — instead of every screen, action and data question (~5,300 tokens
+// before). The same call also reads any person's name, so the data fetchers do not
+// pay for a second extraction call. No embedding call is made.
 
 export type RouteKind = 'navigate' | 'action' | 'intent' | 'unsupported';
 
@@ -28,101 +30,117 @@ export interface RouteOptions {
   intents: Option[];
 }
 
-function list(options: Option[]): string {
-  return options.map((o) => `- ${o.id}: ${o.description}`).join('\n');
-}
-
-function buildPrompt(opts: RouteOptions): string {
-  return `
-You route messages for the AI Copilot of a school ERP, used by the school Principal. The message may
-be typed or spoken, in English, Hindi, or Hinglish (Hindi written in English letters). Choose exactly
-ONE route:
-
-1. "navigate" — the Principal wants to OPEN / GO TO / SHOW a screen. Use for "open attendance",
-   "take me to leave requests", "fees page dikhao", "show timetable". Also use it when they ask about
-   something that has a matching screen but no data answer below (e.g. "show pending test approvals").
-${list(opts.navigation)}
-
-2. "action" — the Principal wants the assistant to DO something (create/change data):
-${list(opts.actions)}
-
-3. "intent" — the Principal asks a QUESTION that can be answered with live numbers:
-${list(opts.intents)}
-
-4. "unsupported" — greetings, chit-chat, or anything not covered above.
-
-Respond ONLY with JSON: {"kind": "navigate" | "action" | "intent" | "unsupported", "id": "<ID from the lists above, or null>"}.
-Never invent an id. If a question asks for a number (how many, kitne, total) prefer "intent" over "navigate".
-
-HOW TO READ THE MESSAGE — the Principal is not technical and may be speaking into a microphone:
-- Expect spelling mistakes, missing spaces, wrong or phonetic spellings ("attendence", "fess", "techer", "absnt", "kitne bache aaye"),
-  speech-to-text errors, half sentences, and mixed English/Hindi. Judge the MEANING, never the exact words.
-- Hindi in English letters (Hinglish) is normal. Common words: bachche/bache/baccho/students = students; kaksha/class = class;
-  shikshak/teacher/sir/madam/guruji = teacher; upasthiti/hazri/attendance = attendance; shulk/fees/fess = fees; baaki/pending/bakaya = pending/outstanding;
-  chhutti/chutti/avkash = leave or holiday; aaj = today; kal = tomorrow (or yesterday — use the verb tense); parso = day after tomorrow;
-  is hafte = this week; is mahine = this month; kitne/kitni/kul = how many/how much/total; batao/dikhao/bolo = tell/show;
-  bhejo/bhej do/karo/kar do/laga do/rakho = do it; kholo/khol do = open.
-- A message that mentions a teacher/staff NAME and wants something DONE (message, mark, approve, assign) is an "action".
-  A message that only wants information is an "intent". A request to open/see a page is "navigate".
-- If the topic clearly matches one of the options above, choose the closest option even when the wording is rough or incomplete.
-  Choose "unsupported" ONLY for greetings, thanks, general knowledge, or topics that nothing above covers.
-- Opening a page about the Principal's OWN account (e.g. "mera password badalna hai") is "navigate". Never route a destructive or
-  bulk request that is not in the lists (delete records, wipe data, fail everyone, change SOMEONE ELSE's password) — that is "unsupported".
-`.trim();
-}
-
 export interface RoutingResult {
   decision: RouteDecision;
   usage: LLMCompletionOutput;
   selectedAgents?: AgentMatch[];
+  /** Names the model read from the message (English letters), if any. */
+  names?: { studentName: string | null; teacherName: string | null };
+  /** How many options the model was shown — logged so prompt size stays visible. */
+  optionCount?: number;
+}
+
+const MAX_OPTIONS = 12;
+
+/** First clause of a description, at most ~90 characters: enough to tell options apart. */
+export function shortDescription(d: string): string {
+  const first = d.split(/\s+—\s+|\.\s|\s\(|;\s/)[0].trim();
+  return first.length > 90 ? `${first.slice(0, 87)}…` : first;
+}
+
+type Tagged = Option & { kind: Exclude<RouteKind, 'unsupported'> };
+
+async function buildShortlist(message: string, opts: RouteOptions, local: LocalRoute, contextHint?: string): Promise<{ list: Tagged[]; agents?: AgentMatch[] }> {
+  const all: Tagged[] = [
+    ...opts.navigation.map((o) => ({ ...o, kind: 'navigate' as const })),
+    ...opts.actions.map((o) => ({ ...o, kind: 'action' as const })),
+    ...opts.intents.map((o) => ({ ...o, kind: 'intent' as const })),
+  ];
+  const byId = new Map(all.map((o) => [o.id, o]));
+  const picked = new Map<string, Tagged>();
+  for (const c of local.candidates) {
+    const o = byId.get(c.id);
+    if (o) picked.set(o.id, o);
+  }
+
+  let agents: AgentMatch[] | undefined;
+  if (picked.size < 3) {
+    // Top up from the two best-matching areas (lexical only — no embedding call).
+    const { scopedOptions, selectedAgents } = await agentSelector.selectScopedOptions(message, opts, 2, contextHint, true);
+    agents = selectedAgents;
+    const scopedIntents = scopedOptions.intents.length < opts.intents.length ? scopedOptions.intents : [];
+    const scopedNav = scopedOptions.navigation.length < opts.navigation.length ? scopedOptions.navigation : [];
+    for (const o of [...scopedIntents, ...scopedNav]) {
+      if (picked.size >= MAX_OPTIONS) break;
+      const t = byId.get(o.id);
+      if (t) picked.set(t.id, t);
+    }
+  }
+  // A command must always be able to reach its action: when it looks like one and no action is listed, list them all.
+  const looksLikeCommand = ['SEND', 'REMIND', 'APPROVE', 'REJECT', 'MARK', 'ASSIGN', 'CREATE', 'CANCEL', 'EDIT', 'CALL', 'WHATSAPP', 'TASK']
+    .some((k) => local.concepts.has(k as never));
+  if (looksLikeCommand && ![...picked.values()].some((o) => o.kind === 'action')) {
+    for (const o of all.filter((x) => x.kind === 'action')) picked.set(o.id, o);
+  }
+  // Nothing to go on. With not one school word recognised (gibberish, a stray
+  // key, small talk the canned replies missed) no option can fit, and the full
+  // list costs ~2,400 tokens to learn that: answer "none" without a call.
+  // Otherwise every option, with one-line descriptions.
+  if (!picked.size && local.concepts.size === 0) return { list: [], agents };
+  if (!picked.size) for (const o of all) picked.set(o.id, o);
+  return { list: [...picked.values()], agents };
+}
+
+const KIND_LABEL: Record<Tagged['kind'], string> = { navigate: 'screen', action: 'do', intent: 'answer' };
+
+function buildPrompt(list: Tagged[]): string {
+  return [
+    "Route a school Principal's message to ONE option. It may be English, Hindi or Hinglish, typed or spoken, with spelling mistakes; judge the meaning.",
+    '"screen" opens a page, "do" changes data (it is previewed before anything happens), "answer" looks up live numbers.',
+    'Reply "none" for greetings, general knowledge, or anything no option covers — never for a request an option fits.',
+    'If a person is named, also give the name in English letters without titles; a name with sir/madam/ji is a teacher.',
+    'Options:',
+    ...list.map((o) => `${o.id} [${KIND_LABEL[o.kind]}]: ${shortDescription(o.description)}`),
+    'JSON only: {"id":"<option id or none>","student":null,"teacher":null}',
+  ].join('\n');
 }
 
 export async function routeMessage(
   message: string,
   opts: RouteOptions,
   contextHint?: string,
+  local?: LocalRoute,
 ): Promise<RoutingResult> {
-  const { scopedOptions, selectedAgents } = await agentSelector.selectScopedOptions(
-    message,
-    opts,
-    3,
-    contextHint,
-  );
-
-  const userPrompt = contextHint
-    ? `Active context: ${contextHint}\nUser message: ${message}`
-    : message;
+  const localRoute = local ?? routeLocally(message, attendanceRepository.todayString());
+  const { list, agents } = await buildShortlist(message, opts, localRoute, contextHint);
+  if (!list.length) {
+    return {
+      decision: { kind: 'unsupported', id: null }, selectedAgents: agents, optionCount: 0,
+      usage: { content: '', model: 'none', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 },
+    };
+  }
 
   const result = await openaiProvider.complete({
-    systemPrompt: buildPrompt(scopedOptions),
-    userPrompt,
+    systemPrompt: buildPrompt(list),
+    userPrompt: contextHint ? `Earlier context: ${contextHint}\nMessage: ${message}` : message,
     temperature: 0,
-    maxTokens: 50,
+    maxTokens: 40,
     jsonResponse: true,
   });
 
-  const valid: Record<Exclude<RouteKind, 'unsupported'>, Set<string>> = {
-    navigate: new Set(scopedOptions.navigation.map((o) => o.id)),
-    action: new Set(scopedOptions.actions.map((o) => o.id)),
-    intent: new Set(scopedOptions.intents.map((o) => o.id)),
-  };
-
+  const byId = new Map(list.map((o) => [o.id, o]));
   let decision: RouteDecision = { kind: 'unsupported', id: null };
+  let names: RoutingResult['names'];
   try {
-    const parsed = JSON.parse(result.content) as { kind?: string; id?: string | null };
-    const kind = parsed.kind as RouteKind | undefined;
-    if (kind && kind !== 'unsupported' && kind in valid && parsed.id && valid[kind].has(parsed.id)) {
-      decision = { kind, id: parsed.id };
-    } else if (kind !== 'unsupported' && parsed.id) {
-      // The model often names a real id but labels it with the wrong kind
-      // (e.g. "navigate" + a data intent). Ids are unique across all lists, so
-      // trust the id and take the kind from where it actually lives.
-      const real = (Object.keys(valid) as (keyof typeof valid)[]).find((k) => valid[k].has(parsed.id as string));
-      if (real) decision = { kind: real, id: parsed.id };
-    }
+    const parsed = JSON.parse(result.content) as { id?: string | null; kind?: string; student?: string | null; teacher?: string | null };
+    const hit = parsed.id ? byId.get(parsed.id) : undefined;
+    // The id decides the kind: ids are unique across screens, actions and answers.
+    if (hit) decision = { kind: hit.kind, id: hit.id };
+    const clean = (v: unknown) => (typeof v === 'string' && v.trim() && v.trim().toLowerCase() !== 'null' ? v.trim() : null);
+    names = { studentName: clean(parsed.student), teacherName: clean(parsed.teacher) };
   } catch {
     // Malformed JSON — treat as unsupported rather than guessing.
   }
 
-  return { decision, usage: result, selectedAgents };
+  return { decision, usage: result, selectedAgents: agents, names, optionCount: list.length };
 }

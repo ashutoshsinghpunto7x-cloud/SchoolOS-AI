@@ -20,7 +20,12 @@ export interface BulkSendJob {
 }
 
 export interface AttendanceSendStatus {
+  /** Every parent is up to date for this class and date. */
   alreadySent: boolean;
+  /** Absent children whose parents have not been told yet. */
+  pendingNew?: number;
+  /** Children told absent who are now marked present (an apology goes out). */
+  pendingCorrections?: number;
   jobId: string | null;
   status: 'PROCESSING' | 'COMPLETED' | null;
   sent: number;

@@ -152,7 +152,7 @@ export async function seedAcademics(world: World): Promise<void> {
       if (!s) return;
       try {
         const card = await termReportCardService.generate({ studentId: s._id, academicYear: ACADEMIC_YEAR }, principalCtx);
-        await termReportCardService.publish(card._id.toString(), principalCtx);
+        await termReportCardService.publish(card._id.toString(), { acknowledgeWarnings: true, reason: 'Demo data' }, principalCtx);
         generated++;
       } catch (err) {
         console.warn(`  ! term card failed for ${s.fullName}: ${(err as Error).message}`);

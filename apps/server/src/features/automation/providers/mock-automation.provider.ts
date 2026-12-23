@@ -3,35 +3,14 @@ import { AutomationJob, IAutomationJob } from '../automation.model';
 import { Communication } from '../../communications/communication.model';
 import { logger } from '../../../lib/logger';
 
-// ── Simulated call results ────────────────────────────────────────────────────
-
-interface MockCallResult {
-  summary: string;
-  recommendation: string;
-  nextFollowUp: string;
-}
-
-const makeCallResults = (
-  parentName: string,
-  studentName: string,
-  schoolName: string
-): MockCallResult[] => [
-  {
-    summary: `Connected with ${parentName}. Confirmed strong interest in admission for ${studentName}. Requested a campus tour this Saturday. Asked about transport availability.`,
-    recommendation: 'Schedule Campus Visit — this Saturday',
-    nextFollowUp: 'Saturday, 10:00 AM',
-  },
-  {
-    summary: `Spoke with ${parentName}. Comparing schools. Asked about fee structure and teaching methodology. ${schoolName}'s reputation was mentioned positively. Wants a brochure.`,
-    recommendation: 'Send fee structure + brochure via WhatsApp',
-    nextFollowUp: 'Tomorrow, 11:00 AM',
-  },
-  {
-    summary: `${parentName} is traveling and asked for a callback next week. Genuine interest in admission for ${studentName}. Requested WhatsApp highlights.`,
-    recommendation: 'Send WhatsApp with school highlights',
-    nextFollowUp: 'Monday, 10:00 AM',
-  },
-];
+// ── Test result ───────────────────────────────────────────────────────────────
+// No made-up conversation: a test call says plainly that nobody was called, so
+// it can never be mistaken for a parent's answer in the call report.
+const TEST_RESULT = {
+  summary: 'Test call: calling is not connected, so no real call was placed.',
+  recommendation: '',
+  nextFollowUp: '',
+};
 
 // ── Mock Provider ─────────────────────────────────────────────────────────────
 
@@ -53,10 +32,7 @@ export const mockAutomationProvider: IAutomationProvider = {
     setTimeout(() => {
       void (async () => {
         try {
-          const parentName = String(data.payload.parentName ?? 'Parent');
-          const studentName = String(data.payload.studentName ?? 'Student');
-          const results = makeCallResults(parentName, studentName, data.schoolName);
-          const result = results[Math.floor(Math.random() * results.length)];
+          const result = TEST_RESULT;
 
           const now = new Date();
 
@@ -77,13 +53,16 @@ export const mockAutomationProvider: IAutomationProvider = {
           const jobDoc = await AutomationJob.findById(data.jobId).lean();
           if (jobDoc?.referenceType === 'communication' && jobDoc.referenceId) {
             await Communication.findByIdAndUpdate(jobDoc.referenceId, {
-              $set: {
-                status: 'COMPLETED',
-                summary: result.summary,
-                recommendation: result.recommendation,
-                nextFollowUp: result.nextFollowUp,
-              },
+              $set: { status: 'COMPLETED', summary: result.summary },
             });
+          }
+
+          // A broadcast: every parent's call record gets the same test result.
+          if (jobDoc?.referenceType === 'campaign' && typeof data.payload.campaignId === 'string') {
+            await Communication.updateMany(
+              { campaignId: data.payload.campaignId, type: 'call', status: 'PENDING' },
+              { $set: { status: 'COMPLETED', summary: result.summary } },
+            );
           }
 
           logger.info('[MockAutomationProvider] Simulated job completed', { jobId: data.jobId });

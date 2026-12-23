@@ -14,16 +14,15 @@ import { NotFoundError, ValidationError, ForbiddenError } from '../../middleware
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { studentRepository } from '../students/student.repository';
-import { User } from '../users/user.model';
 import { Teacher } from '../teachers/teacher.model';
 import { Employee } from '../employees/employee.model';
-import { substituteRepository } from '../timetable/timetable.substitute.repository';
+import { markReason, teacherForUser } from './attendance-access';
 import { classTeacherRepository } from '../classes/class-teacher.repository';
 import { schoolClassRepository } from '../school-classes/school-class.repository';
 import { StaffAttendanceRecord, StaffAttendanceStatus } from '../staff-attendance/staff-attendance.model';
 import { schoolSettingsService } from '../school-settings/school-settings.service';
 import { attendanceNotificationService } from '../communication/attendance-notification.service';
-import { logger } from '../../lib/logger';
+import { isNonSchoolDay } from './attendance-reminder.job';
 import type { ClassAttendanceOverview, TeacherAttendanceOverview } from '@schoolos/types';
 
 // Teachers may only mark/edit attendance for the current day — past dates are
@@ -65,22 +64,14 @@ async function assertTeacherCanMarkClass(
   date: string,
 ): Promise<void> {
   if (ctx.role !== 'teacher') return;
-
-  const user = await User.findById(ctx.userId).select('email').lean() as { email?: string } | null;
-  if (!user?.email) throw new ForbiddenError('Your account has no email — cannot verify class assignment');
-
-  const teacher = await Teacher.findOne({ schoolId: ctx.schoolId, email: user.email, isDeleted: false })
-    .select('_id')
-    .lean() as { _id: unknown } | null;
-  if (!teacher) throw new ForbiddenError('Teacher profile not found');
-
-  const teacherId = String(teacher._id);
-
-  const assignment = await classTeacherRepository.findOne(ctx.schoolId, cls, section);
-  if (assignment && assignment.teacherId === teacherId) return;
-
-  const isSubstitute = await substituteRepository.isActiveSubstitute(ctx.schoolId, teacherId, cls, section, date);
-  if (!isSubstitute) throw new ForbiddenError('You are not the class teacher for this class — only the assigned class teacher (or an active substitute) can mark attendance');
+  const teacher = await teacherForUser(ctx);
+  if (!teacher) throw new ForbiddenError('Teacher profile not found for this login. Ask the office to set your login email on your teacher record.');
+  const reason = await markReason(ctx.schoolId, String(teacher._id), cls, section, date);
+  if (!reason) {
+    throw new ForbiddenError(
+      `You can't mark Class ${cls}-${section}: only its class teacher, the teacher covering its first period today, or a teacher the principal appointed can.`,
+    );
+  }
 }
 
 // ── Service ───────────────────────────────────────────────────────────────────
@@ -118,6 +109,8 @@ export const attendanceService = {
       ip:              ctx.ip,
       schoolId:        ctx.schoolId,
     });
+
+    void attendanceNotificationService.syncAfterChange(data.date, data.class, data.section, ctx);
 
     return record;
   },
@@ -168,19 +161,11 @@ export const attendanceService = {
       schoolId:        ctx.schoolId,
     });
 
-    // Auto Send (Communication Settings) — fire-and-forget so a slow/failed
-    // notification run never delays or fails the attendance submission itself.
-    schoolSettingsService.getSettings(ctx.schoolId)
-      .then((settings) => {
-        if (!settings.communicationSettings.attendanceAutoNotify) return;
-        return attendanceNotificationService.sendAbsentNotifications(
-          { date: data.date, class: data.class, section: data.section },
-          ctx,
-        );
-      })
-      .catch((err) => {
-        logger.error('Attendance auto-notify failed', { class: data.class, section: data.section, date: data.date, err });
-      });
+    // Parents are brought up to date per student (newly absent children, and
+    // an apology for any child told absent who is now present) when the school
+    // sends automatically or parents of this date were already messaged.
+    // Fire-and-forget: a slow or failed message never delays the save itself.
+    void attendanceNotificationService.syncAfterChange(data.date, data.class, data.section, ctx);
 
     return records;
   },
@@ -218,6 +203,10 @@ export const attendanceService = {
       ip:              ctx.ip,
       schoolId:        ctx.schoolId,
     });
+
+    if (data.status && data.status !== existing.status) {
+      void attendanceNotificationService.syncAfterChange(existing.date, existing.class, existing.section, ctx);
+    }
 
     return record;
   },
@@ -309,11 +298,12 @@ export const attendanceService = {
     const { date } = overviewSchema.parse(rawQuery);
     const targetDate = date ?? attendanceRepository.todayString();
 
-    const [classes, studentCounts, assignments, breakdown] = await Promise.all([
+    const [classes, studentCounts, assignments, breakdown, nonSchoolDay] = await Promise.all([
       schoolClassRepository.findAll(ctx.schoolId),
       studentRepository.getClassSectionCounts(ctx.schoolId),
       classTeacherRepository.findAll(ctx.schoolId),
       attendanceRepository.getClassBreakdown(ctx.schoolId, targetDate),
+      isNonSchoolDay(ctx.schoolId, targetDate),
     ]);
 
     const key = (cls: string, section: string) => `${cls.toLowerCase()}||${section.toLowerCase()}`;
@@ -351,7 +341,14 @@ export const attendanceService = {
       { totalClasses: 0, totalStudents: 0, totalPresent: 0, totalAbsent: 0 },
     );
 
-    return { date: targetDate, classes: rows, totals };
+    // Today's attendance %: the same formula as attendanceRepository.getSummary
+    // (present + late + half day over every record saved), so the laptop card,
+    // the phone home and the assistant all show one number (audit 1.4).
+    const records = breakdown.reduce((s, b) => s + b.total, 0);
+    const presentRecords = breakdown.reduce((s, b) => s + b.present, 0);
+    const attendanceRate = records > 0 ? Math.round((presentRecords / records) * 100) : null;
+
+    return { date: targetDate, classes: rows, totals: { ...totals, attendanceRate }, nonSchoolDay };
   },
 
   /** Principal/Admin Attendance page — Teachers tab. Every active teacher in

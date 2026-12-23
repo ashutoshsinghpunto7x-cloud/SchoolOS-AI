@@ -15,6 +15,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { MyChecklistCard } from '@/features/academic-plan/components/MyChecklistCard';
 import { UpcomingEventsWidget } from '@/features/events/components/UpcomingEventsWidget';
 import { MyAttendanceCard } from '../components/MyAttendanceCard';
+import { AttendanceDutiesCard } from '../components/AttendanceDutiesCard';
 import { ApplyLeaveModal } from '../components/ApplyLeaveModal';
 import { EmergencyHalfDayLeaveCard } from '@/features/attendance/components/EmergencyHalfDayLeaveCard';
 import { useMyLeaveRequests } from '@/features/leave-requests/hooks/useLeaveRequests';
@@ -530,9 +531,12 @@ export function TeacherDashboard() {
     // still be the assigned class teacher for one or more classes — that
     // alone is enough to mark attendance, so route straight there instead of
     // landing on an empty "no classes" list right after being assigned.
-    const classTeacherOf = data?.classTeacherOf ?? [];
-    if (classTeacherOf.length === 1) {
-      navigate(`/teacher/attendance/${classTeacherOf[0].class}/${classTeacherOf[0].section}`);
+    // Unmarked duties first (own class, first-period cover, appointed), then any duty.
+    const duties = data?.attendanceDuties ?? (data?.classTeacherOf ?? []).map((c) => ({ ...c, attendanceMarked: false }));
+    const open = duties.filter((d) => !d.attendanceMarked);
+    const pick = open.length === 1 ? open[0] : open.length === 0 && duties.length === 1 ? duties[0] : null;
+    if (pick) {
+      navigate(`/teacher/attendance/${encodeURIComponent(pick.class)}/${encodeURIComponent(pick.section)}`);
       return;
     }
     navigate('/teacher/classes');
@@ -671,6 +675,8 @@ export function TeacherDashboard() {
             </span>
           </button>
         </div>
+
+        {data?.attendanceDuties && <AttendanceDutiesCard duties={data.attendanceDuties} className={`${card} p-5`} />}
 
         <MyAttendanceCard className={`${card} p-5`} />
 

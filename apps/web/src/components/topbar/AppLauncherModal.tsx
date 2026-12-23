@@ -47,6 +47,7 @@ import {
   UserCheck,
   UserCog,
   UserPlus,
+  Scale,
   Users,
   Wallet,
   Wrench,
@@ -125,6 +126,7 @@ export const PRINCIPAL_SECTIONS: SubMenuGroup[] = [
     items: [
       { id: 'fee_collection', label: 'Fee Records', path: '/fees' },
       { id: 'discount_approvals', label: 'Fee Discount Approvals', path: '/principal/discount-approvals' },
+      { id: 'finance_reports', label: 'Financial Reports & Balance Sheet', path: '/principal/financial-reports' },
     ],
   },
   {
@@ -381,7 +383,8 @@ export const ACCOUNTANT_SECTIONS: SubMenuGroup[] = [
       { id: 'students_directory', label: 'Students Directory', path: '/accountant/student-directory' },
       { id: 'teachers', label: 'Teachers Directory', path: '/accountant/teachers' },
       { id: 'class_teachers', label: 'Employees Directory', path: '/accountant/employees' },
-      { id: 'attendance_reports', label: 'Financial Reports', path: '/accountant/reports' },
+      { id: 'finance_reports', label: 'Financial Reports & Balance Sheet', path: '/accountant/financial-reports' },
+      { id: 'attendance_reports', label: 'Fee, Salary & Expense Reports', path: '/accountant/reports' },
     ],
   },
   {
@@ -425,6 +428,7 @@ const ITEM_ICONS: Record<string, IconComp> = {
   attendance_scanner: ScanLine,
   teacher_attendance: UserCheck,
   attendance_reports: FileBarChart,
+  finance_reports: Scale,
   // Academics
   academic_plan: Target,
   lesson_planner: CalendarDays,

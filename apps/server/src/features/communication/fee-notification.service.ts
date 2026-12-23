@@ -55,7 +55,7 @@ export const feeNotificationService = {
    * the same student become a single "outstanding amount", not one message
    * per fee head), then hands the recipient list to CommunicationService.sendBulk().
    */
-  async sendFeeReminders(rawInput: unknown, ctx: AuthContext): Promise<BulkSendSummary> {
+  async sendFeeReminders(rawInput: unknown, ctx: AuthContext, contextDate?: string): Promise<BulkSendSummary> {
     const input = sendFeeReminderSchema.parse(rawInput);
 
     const defaulters = await findFeeDefaulters(ctx.schoolId, input);
@@ -63,7 +63,8 @@ export const feeNotificationService = {
       return { jobId: null, totalStudents: 0, sent: 0, failed: 0, skipped: 0, status: 'COMPLETED' };
     }
 
-    const students = await Student.find({ _id: { $in: defaulters.map((d) => d._id) }, schoolId: ctx.schoolId }).lean<IStudent[]>();
+    // Dues still on the books for a removed student are not chased.
+    const students = await Student.find({ _id: { $in: defaulters.map((d) => d._id) }, schoolId: ctx.schoolId, isDeleted: false }).lean<IStudent[]>();
     const studentById = new Map(students.map((s) => [String(s._id), s]));
 
     const recipients: SendRecipientInput[] = [];
@@ -93,6 +94,7 @@ export const feeNotificationService = {
       createdBy: ctx.displayName,
       createdByUserId: ctx.userId,
       ip: ctx.ip,
+      contextDate,
     });
 
     auditService.log({

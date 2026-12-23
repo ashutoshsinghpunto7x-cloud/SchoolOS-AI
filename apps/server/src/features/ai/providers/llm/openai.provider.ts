@@ -140,6 +140,18 @@ export const openaiProvider: ILLMProvider = {
         logger.warn('[OpenAIProvider] Completion truncated by maxTokens', { model, completionTokens });
       }
 
+      if (input.usage) {
+        // Lazy import: ai.repository → ai.model would otherwise load at provider import time.
+        void import('../../ai.repository').then(({ aiUsageRepository }) => aiUsageRepository.record({
+          provider: 'openai', aiModel: model, promptTokens, completionTokens,
+          totalTokens: promptTokens + completionTokens,
+          estimatedCostUsd: estimateCost(model, promptTokens, completionTokens),
+          durationMs: Date.now() - start,
+          feature: input.usage!.feature,
+          schoolId: input.usage!.schoolId ?? 'SHARED',
+        })).catch(() => {});
+      }
+
       return {
         content,
         promptTokens,

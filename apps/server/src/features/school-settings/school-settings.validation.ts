@@ -90,6 +90,7 @@ export const updateCommunicationSettingsSchema = z
     pushEnabled:           z.boolean(),
     attendanceAutoNotify:  z.boolean(),
     feeReminderAutoNotify: z.boolean(),
+    feeReminderDayOfMonth: z.coerce.number().int().min(1).max(28).default(5),
     workingHoursStart:     hhmm,
     workingHoursEnd:       hhmm,
     dailyLimit:            z.coerce.number().int().min(1).max(100000),

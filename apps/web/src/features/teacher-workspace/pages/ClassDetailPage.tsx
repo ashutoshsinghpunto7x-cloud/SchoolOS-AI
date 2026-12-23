@@ -18,6 +18,8 @@ export function ClassDetailPage() {
 
   const timetable = timetables?.data?.[0];
   const isClassTeacher = (workspace?.classTeacherOf ?? []).some((c) => c.class === cls && c.section === section);
+  // Also true for a first-period cover or a teacher the principal appointed today.
+  const canMark = isClassTeacher || (workspace?.attendanceDuties ?? []).some((c) => c.class === cls && c.section === section);
 
   // Subjects taught in this class, derived from the teacher's own week schedule (already loaded).
   // Still computed (not just display) — it drives which subjects show as chips above.
@@ -61,9 +63,9 @@ export function ClassDetailPage() {
             <p className="text-xs text-gray-500 dark:text-white/40">Subjects & timetable</p>
           </div>
         </div>
-        {(isClassTeacher || subjectsTaught.length > 0) && (
+        {(canMark || subjectsTaught.length > 0) && (
           <div className="flex items-center gap-2 flex-wrap">
-            {isClassTeacher && (
+            {canMark && (
               <button
                 onClick={() => navigate(`/teacher/attendance/${cls}/${section}`)}
                 className="flex-1 h-10 px-3 bg-[#1B2A4E] dark:bg-[#1B2A4E] text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[#2C4177] dark:hover:bg-[#2C4177] transition-colors"

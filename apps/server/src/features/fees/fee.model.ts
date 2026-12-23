@@ -74,6 +74,8 @@ export interface IFeeRecord extends Document {
   isDeleted: boolean;
   deletedAt?: Date;
   deletedBy?: string;
+  /** Why the entry was closed without payment, e.g. 'student_removed'. */
+  closedReason?: string;
 
   // Audit
   createdBy: string;
@@ -129,6 +131,7 @@ const feeRecordSchema = new Schema<IFeeRecord>(
     isDeleted:       { type: Boolean, default: false },
     deletedAt:       { type: Date },
     deletedBy:       { type: String },
+    closedReason:    { type: String },
 
     createdBy:       { type: String, required: true },
     updatedBy:       { type: String },

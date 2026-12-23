@@ -46,3 +46,21 @@ export const META_TEMPLATE_MAP: Partial<Record<NotificationType, MetaTemplateCon
     paramKeys: ['student_name', 'test_title', 'test_link'],
   },
 };
+
+/**
+ * Which approved template, if any, a WhatsApp send goes out as.
+ *  - No typed text: the type's approved template, filled from the recipient's data.
+ *  - Typed text: only a template that carries the text itself as a `message`
+ *    parameter (e.g. the general notice), since the wording of any other
+ *    approved template is fixed. Otherwise it goes as plain text, which Meta
+ *    only delivers to parents who messaged the school in the last 24 hours.
+ */
+export function whatsappTemplateFor(
+  notificationType: NotificationType,
+  customText?: string,
+): MetaTemplateConfig | undefined {
+  const t = META_TEMPLATE_MAP[notificationType];
+  if (!t) return undefined;
+  if (!customText) return t;
+  return t.paramKeys.includes('message') && !t.hasDocumentHeader ? t : undefined;
+}

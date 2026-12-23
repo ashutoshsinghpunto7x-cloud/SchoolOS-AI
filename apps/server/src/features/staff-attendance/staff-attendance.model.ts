@@ -19,6 +19,8 @@ export interface IStaffAttendancePunch {
   recordedBy: string;
   device?: string;
   location?: IStaffAttendancePunchLocation;
+  /** Why it was marked by hand (device === 'manual'), e.g. "phone not working". */
+  note?: string;
 }
 
 // ── Document Interface ────────────────────────────────────────────────────────
@@ -54,6 +56,7 @@ const staffAttendancePunchSchema = new Schema<IStaffAttendancePunch>(
     recordedBy: { type: String, required: true },
     device: { type: String, trim: true },
     location: { type: punchLocationSchema },
+    note: { type: String, trim: true, maxlength: 200 },
   },
   { _id: false }
 );

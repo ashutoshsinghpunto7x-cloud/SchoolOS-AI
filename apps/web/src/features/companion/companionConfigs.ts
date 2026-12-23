@@ -60,7 +60,7 @@ const TEACHER: CompanionConfig = {
     { path: '/teacher/question-bank', label: 'Question Bank', hint: 'Photograph a chapter, then build papers from it.' },
     { path: '/teacher/academic-plan', label: 'Academic Plan', hint: 'Your term plan, week by week.' },
     { path: '/teacher/worksheet-generator', label: 'Worksheets', hint: 'Make a worksheet for any chapter.' },
-    { path: '/teacher/report-cards', label: 'Report Cards', hint: 'Check and finish report cards for your class.' },
+    { path: '/term-report-cards', label: 'Report Cards', hint: 'Term report cards for your class: the ones parents see.' },
     { path: '/teacher/add-student', label: 'Add Student', hint: 'Add a new student to your class.' },
     { path: '/teacher/profile', label: 'My Profile', hint: 'Your details and password.' },
     { path: '/teacher/id-card', label: 'ID Card', hint: 'Your staff ID card.' },

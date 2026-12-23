@@ -90,7 +90,7 @@ export const communicationController = {
     try {
       const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
       const result = await communicationService.bulkWhatsApp(req.body, ctx);
-      sendCreated(res, result, `WhatsApp broadcast queued for ${result.totalRecipients} parents`);
+      sendCreated(res, result, `WhatsApp queued for ${result.totalRecipients} parents`);
     } catch (err) {
       next(err);
     }
@@ -101,6 +101,35 @@ export const communicationController = {
       const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
       const result = await communicationService.bulkCall(req.body, ctx);
       sendCreated(res, result, `Voice call broadcast queued for ${result.totalRecipients} parents`);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async callReport(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      sendSuccess(res, await communicationService.callReport(req.query, ctx));
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async broadcastTopics(_req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { describeTopics } = await import('./parent-broadcast');
+      const { WHATSAPP_TEMPLATE_CATALOG } = await import('../communication/providers/whatsapp-template-catalog');
+      const { NOTIFICATION_TYPES } = await import('../communication/notification-types');
+      sendSuccess(res, {
+        topics: describeTopics(),
+        // Every WhatsApp template the school uses and whether Meta has approved it.
+        templates: WHATSAPP_TEMPLATE_CATALOG.map((t) => ({
+          name: t.name,
+          notificationType: t.notificationType,
+          label: NOTIFICATION_TYPES[t.notificationType]?.label ?? t.notificationType,
+          approved: t.live,
+        })),
+      });
     } catch (err) {
       next(err);
     }
@@ -251,7 +280,9 @@ export const communicationController = {
       const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
       const { Attendance } = await import('../attendance/attendance.model');
       const { Student } = await import('../students/student.model');
-      const today = new Date().toISOString().slice(0, 10);
+      const { attendanceRepository } = await import('../attendance/attendance.repository');
+      // India calendar day: a UTC date is still yesterday until 05:30 IST.
+      const today = attendanceRepository.todayString();
 
       const absentRows = await Attendance.find({
         schoolId: ctx.schoolId,

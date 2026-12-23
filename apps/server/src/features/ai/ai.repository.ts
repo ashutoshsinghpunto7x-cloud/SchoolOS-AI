@@ -50,7 +50,7 @@ export const aiConversationRepository = {
 type CreateUsageData = Pick<
   IAiUsage,
   'provider' | 'aiModel' | 'promptTokens' | 'completionTokens' | 'totalTokens' | 'estimatedCostUsd' | 'schoolId'
-> & Partial<Pick<IAiUsage, 'durationMs' | 'communicationId' | 'conversationId'>>;
+> & Partial<Pick<IAiUsage, 'durationMs' | 'communicationId' | 'conversationId' | 'feature'>>;
 
 export const aiUsageRepository = {
   /** Fire-and-forget — never awaited by callers. */

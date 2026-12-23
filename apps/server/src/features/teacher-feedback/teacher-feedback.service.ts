@@ -19,12 +19,8 @@ const submitSchema = z.object({
   suggestion: z.string().max(1000).optional(),
 });
 
-/** Academic year (April–March) for today in IST, e.g. `2026-27`. */
-export function currentAcademicYear(now = new Date()): string {
-  const [y, m] = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).split('-').map(Number);
-  const start = m >= 4 ? y : y - 1;
-  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
-}
+import { currentAcademicYear } from '../../lib/academic-year';
+export { currentAcademicYear };
 
 async function assertOwnsChild(ctx: AuthContext, childId: string) {
   const user = await User.findOne({ _id: ctx.userId, schoolId: ctx.schoolId })
