@@ -1,4 +1,5 @@
 import { FeeDiscountRequest, IFeeDiscountRequest } from './fee-discount-request.model';
+import { eq } from '../../lib/mongo-eq';
 
 interface CreateInput {
   schoolId: string;
@@ -29,7 +30,7 @@ export const feeDiscountRequestRepository = {
   },
 
   async hasPending(schoolId: string, studentId: string): Promise<boolean> {
-    const count = await FeeDiscountRequest.countDocuments({ schoolId, studentId, status: 'pending' });
+    const count = await FeeDiscountRequest.countDocuments({ schoolId, studentId: eq(studentId), status: 'pending' });
     return count > 0;
   },
 

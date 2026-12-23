@@ -11,6 +11,7 @@ import { logger } from '../../lib/logger';
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { ParentPaymentOrder, IParentPaymentOrder } from './parent-payment.model';
 import { splitAmount } from './parent-text.util';
+import { eq } from '../../lib/mongo-eq';
 
 // Uses the Razorpay keys the school saved under Integrations. Card and UPI details
 // are typed on Razorpay's own page; they never reach this server.
@@ -169,7 +170,7 @@ export const parentPaymentService = {
   async verify(rawInput: unknown, ctx: AuthContext) {
     const input = verifySchema.parse(rawInput);
     const order = await ParentPaymentOrder.findOne({
-      schoolId: ctx.schoolId, userId: ctx.userId, gatewayOrderId: input.razorpay_order_id,
+      schoolId: ctx.schoolId, userId: ctx.userId, gatewayOrderId: eq(input.razorpay_order_id),
     });
     if (!order) throw new NotFoundError('Payment');
     const keys = await keysFor(ctx.schoolId);

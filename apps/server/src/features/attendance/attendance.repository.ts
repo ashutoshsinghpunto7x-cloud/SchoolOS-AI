@@ -1,4 +1,5 @@
 import { Attendance, IAttendance, AttendanceStatus } from './attendance.model';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -54,7 +55,7 @@ export const attendanceRepository = {
    */
   async upsert(data: UpsertAttendanceData): Promise<IAttendance> {
     return Attendance.findOneAndUpdate(
-      { schoolId: data.schoolId, studentId: data.studentId, date: data.date, isDeleted: false },
+      { schoolId: data.schoolId, studentId: eq(data.studentId), date: eq(data.date), isDeleted: false },
       {
         $set: {
           class:        data.class,
@@ -115,7 +116,7 @@ export const attendanceRepository = {
     const studentIds = records.map((r) => r.studentId);
     const schoolId = records[0].schoolId;
     const date = records[0].date;
-    const written = await Attendance.find({ schoolId, studentId: { $in: studentIds }, date, isDeleted: false }).lean<IAttendance[]>();
+    const written = await Attendance.find({ schoolId, studentId: { $in: studentIds.map(String) }, date: eq(date), isDeleted: false }).lean<IAttendance[]>();
     const byStudentId = new Map(written.map((doc) => [doc.studentId, doc]));
     return records.map((r) => byStudentId.get(r.studentId)).filter((doc): doc is IAttendance => !!doc);
   },
@@ -134,7 +135,7 @@ export const attendanceRepository = {
     data: { status?: AttendanceStatus; note?: string },
   ): Promise<IAttendance | null> {
     return Attendance.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: data },
       { new: true, runValidators: true }
     ).lean<IAttendance>();

@@ -1,5 +1,6 @@
 import { Employee, IEmployee, EmployeeRole, EmployeeStatus, IEmployeeQr } from './employee.model';
 import { UpdateEmployeeInput } from './employee.validation';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -88,7 +89,7 @@ export const employeeRepository = {
   },
 
   async findById(id: string, schoolId: string): Promise<IEmployee | null> {
-    return Employee.findOne({ _id: id, schoolId, isDeleted: false }).lean<IEmployee>();
+    return Employee.findOne({ _id: eq(id), schoolId, isDeleted: false }).lean<IEmployee>();
   },
 
   /** Minimal staff-picker lookup (name/designation/department only) — used by
@@ -109,7 +110,7 @@ export const employeeRepository = {
   },
 
   async findByEmployeeId(employeeId: string, schoolId: string): Promise<IEmployee | null> {
-    return Employee.findOne({ employeeId, schoolId, isDeleted: false }).lean<IEmployee>();
+    return Employee.findOne({ employeeId: eq(employeeId), schoolId, isDeleted: false }).lean<IEmployee>();
   },
 
   async findByUserId(userId: string, schoolId: string): Promise<IEmployee | null> {
@@ -131,7 +132,7 @@ export const employeeRepository = {
   /** Full (non-lean) document — needed when the service must call .save() directly,
    *  e.g. mutating the qr sub-document. */
   async findDocById(id: string, schoolId: string): Promise<IEmployee | null> {
-    return Employee.findOne({ _id: id, schoolId, isDeleted: false });
+    return Employee.findOne({ _id: eq(id), schoolId, isDeleted: false });
   },
 
   async update(

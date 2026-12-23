@@ -43,6 +43,7 @@ export interface BulkWhatsAppResult {
 import { aiService } from '../ai/ai.service';
 import { twilioWhatsAppProvider, isTwilioConfigured } from './providers/twilio-whatsapp.provider';
 import { whatsAppCloudLegacyProvider, isWhatsAppCloudConfigured } from './providers/whatsapp-cloud.provider';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Service ───────────────────────────────────────────────────────────────────
 
@@ -95,7 +96,7 @@ export const communicationService = {
     const { studentId } = initiateCallSchema.parse(rawInput);
 
     // Tenant isolation: a student id from another school must look like "not found".
-    const student = await Student.findOne({ _id: studentId, schoolId: ctx.schoolId }).lean<IStudent>();
+    const student = await Student.findOne({ _id: eq(studentId), schoolId: ctx.schoolId }).lean<IStudent>();
     if (!student) throw new NotFoundError('Student');
 
     const useDirectVapi = aiService.isVapiActive();
@@ -269,7 +270,7 @@ export const communicationService = {
     const { studentId, message } = sendWhatsAppSchema.parse(rawInput);
 
     // Tenant isolation: a student id from another school must look like "not found".
-    const student = await Student.findOne({ _id: studentId, schoolId: ctx.schoolId }).lean<IStudent>();
+    const student = await Student.findOne({ _id: eq(studentId), schoolId: ctx.schoolId }).lean<IStudent>();
     if (!student) throw new NotFoundError('Student');
 
     // Meta WhatsApp Cloud API or n8n webhook or Twilio

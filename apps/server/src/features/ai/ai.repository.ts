@@ -1,4 +1,5 @@
 import { AiConversation, AiUsage, IAiConversation, IAiUsage } from './ai.model';
+import { eq } from '../../lib/mongo-eq';
 
 // ── AiConversation ────────────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ export const aiConversationRepository = {
   },
 
   async findByConversationId(conversationId: string): Promise<IAiConversation | null> {
-    return AiConversation.findOne({ conversationId }).lean<IAiConversation>();
+    return AiConversation.findOne({ conversationId: eq(conversationId) }).lean<IAiConversation>();
   },
 
   async findByCommunicationId(communicationId: string): Promise<IAiConversation | null> {
@@ -38,7 +39,7 @@ export const aiConversationRepository = {
     data: UpdateConversationData
   ): Promise<IAiConversation | null> {
     return AiConversation.findOneAndUpdate(
-      { conversationId },
+      { conversationId: eq(conversationId) },
       { $set: data },
       { new: true }
     ).lean<IAiConversation>();

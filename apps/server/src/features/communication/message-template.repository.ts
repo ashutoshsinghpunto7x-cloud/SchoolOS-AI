@@ -1,6 +1,7 @@
 import { NotificationTemplate, INotificationTemplate } from './message-template.model';
 import { NotificationChannel, NotificationType } from './notification-types';
 import { DEFAULT_TEMPLATE_BODIES } from './templates/default-templates';
+import { eq } from '../../lib/mongo-eq';
 
 export const messageTemplateRepository = {
   async list(schoolId: string): Promise<INotificationTemplate[]> {
@@ -63,7 +64,7 @@ export const messageTemplateRepository = {
     updatedBy: string,
   ): Promise<INotificationTemplate | null> {
     return NotificationTemplate.findOneAndUpdate(
-      { _id: id, schoolId },
+      { _id: eq(id), schoolId },
       { $set: { ...data, updatedBy } },
       { new: true },
     );

@@ -10,6 +10,7 @@ import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { env } from '../../config/env';
 import { logger } from '../../lib/logger';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Provider registry ─────────────────────────────────────────────────────────
 
@@ -191,7 +192,7 @@ export const automationService = {
 
     const { jobId, status, result, errorMessage } = webhookCallbackSchema.parse(rawInput);
 
-    const job = await AutomationJob.findById(jobId);
+    const job = await AutomationJob.findOne({ _id: eq(jobId) });
     if (!job) throw new NotFoundError('Automation job');
 
     const now = new Date();
