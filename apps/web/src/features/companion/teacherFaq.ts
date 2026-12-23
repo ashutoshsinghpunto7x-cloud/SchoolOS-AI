@@ -76,8 +76,8 @@ export const TEACHER_FAQ: FaqItem[] = [
     category: 'Marks & Report Cards',
     question: 'How do I check and finish report cards?',
     answer:
-      "Report Cards shows your class's cards. Once marks for all subjects are in, open a student's card to review it. Anything missing shows what is still to be entered.",
-    path: '/teacher/report-cards',
+      "Term Report Cards are the cards parents see. Open your class, tap Generate all once marks are in, and check any card marked 'items to review'. The principal publishes them to parents.",
+    path: '/term-report-cards',
     pathLabel: 'Report Cards',
     keywords: ['report card', 'result card', 'term', 'grade', 'print'],
   },

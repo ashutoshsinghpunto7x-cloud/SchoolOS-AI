@@ -8,6 +8,11 @@ import { NotificationType } from '../notification-types';
  * school/type/channel.
  */
 export const DEFAULT_TEMPLATE_BODIES: Record<NotificationType, string> = {
+  ATTENDANCE_CORRECTION:
+    'Dear Parent,\n\n' +
+    'Please ignore our earlier message: {{student_name}} of Class {{class}}-{{section}} has been marked present on {{date}}. We are sorry for the confusion.\n\n' +
+    'Regards,\n{{school_name}}',
+
   ATTENDANCE_ABSENT:
     'Dear Parent,\n\n' +
     'This is to inform you that your child {{student_name}} of Class {{class}}-{{section}} was marked absent today.\n\n' +

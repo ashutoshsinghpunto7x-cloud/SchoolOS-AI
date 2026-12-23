@@ -61,7 +61,35 @@ export const useUpdateTermReportCardSkills = (id: string) => {
 export const usePublishTermReportCard = (id: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => termReportCardApi.publish(id),
+    mutationFn: (body: { acknowledgeWarnings?: boolean; reason?: string } | void) => termReportCardApi.publish(id, body ?? {}),
+    onSuccess: (data) => {
+      qc.setQueryData(termReportCardKeys.detail(id), data);
+      qc.setQueryData(termReportCardKeys.byStudentYear(data.studentId, data.academicYear), data);
+    },
+  });
+};
+
+/** Whole class at once; refreshes the roster and every card afterwards. */
+export const useGenerateClassTermReportCards = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: termReportCardApi.generateClass,
+    onSuccess: () => qc.invalidateQueries({ queryKey: termReportCardKeys.all }),
+  });
+};
+
+export const usePublishClassTermReportCards = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: termReportCardApi.publishClass,
+    onSuccess: () => qc.invalidateQueries({ queryKey: termReportCardKeys.all }),
+  });
+};
+
+export const useReopenTermReportCard = (id: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reason: string) => termReportCardApi.reopen(id, reason),
     onSuccess: (data) => {
       qc.setQueryData(termReportCardKeys.detail(id), data);
       qc.setQueryData(termReportCardKeys.byStudentYear(data.studentId, data.academicYear), data);

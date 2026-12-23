@@ -17,7 +17,7 @@ export const staffAttendanceController = {
   async selfPunch(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ctx    = buildAuthContext(req.user!);
-      const result = await staffAttendanceService.selfPunch(ctx);
+      const result = await staffAttendanceService.selfPunch(ctx, req.body);
       sendSuccess(res, result, 'Attendance recorded');
     } catch (err) { next(err); }
   },
@@ -28,6 +28,15 @@ export const staffAttendanceController = {
       const result = await staffAttendanceService.geoCheckIn(req.body, ctx);
       sendSuccess(res, result, result.action === 'check_in' ? 'Checked in automatically' : 'Location checked');
     } catch (err) { next(err); }
+  },
+
+  async register(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const ctx = buildAuthContext(req.user!, req.ip ?? undefined);
+      sendSuccess(res, await staffAttendanceService.monthlyRegister(req.query, ctx));
+    } catch (err) {
+      next(err);
+    }
   },
 
   async presence(req: Request, res: Response, next: NextFunction): Promise<void> {

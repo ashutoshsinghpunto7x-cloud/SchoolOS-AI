@@ -822,6 +822,18 @@ const AccountantReportsPage = lazyPage(
   () => import('@/features/accountant-workspace/pages/AccountantReportsPage'),
   'AccountantReportsPage',
 );
+const TeacherClassShortcutPage = lazyPage(
+  () => import('@/features/teacher-workspace/pages/TeacherClassShortcutPage'),
+  'TeacherClassShortcutPage',
+);
+const StaffAttendanceRegisterPage = lazyPage(
+  () => import('@/features/employees/pages/StaffAttendanceRegisterPage'),
+  'StaffAttendanceRegisterPage',
+);
+const FinancialReportsPage = lazyPage(
+  () => import('@/features/finance-reports/pages/FinancialReportsPage'),
+  'FinancialReportsPage',
+);
 const ReceiptsCenterPage = lazyPage(
   () => import('@/features/accountant-workspace/pages/ReceiptsCenterPage'),
   'ReceiptsCenterPage',
@@ -1150,7 +1162,9 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
                       { path: 'teacher/classes/:cls/:section/students',               element: <TeacherStudentListPage /> },
                       { path: 'teacher/add-student',                                      element: <TeacherAddStudentPage /> },
                       { path: 'teacher/classes/:cls/:section/add-student',            element: <TeacherAddStudentPage /> },
+                      { path: 'teacher/attendance',                                   element: <TeacherClassShortcutPage kind="attendance" /> },
                       { path: 'teacher/attendance/:cls/:section',                     element: <TeacherAttendancePage /> },
+                      { path: 'teacher/behavior',                                     element: <TeacherClassShortcutPage kind="behavior" /> },
                       { path: 'teacher/behavior/:cls/:section',                       element: <TeacherBehaviorPage /> },
                       { path: 'teacher/personality/:cls/:section',                    element: <TeacherPersonalityPage /> },
                       { path: 'teacher/marks',                                        element: <MarksHubPage /> },
@@ -1223,6 +1237,7 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
                       { path: 'accountant/vendors/:vendorId', element: <VendorProfilePage /> },
                       { path: 'accountant/facility-requests', element: <FacilityRequestsPage /> },
                       { path: 'accountant/reports',       element: <AccountantReportsPage /> },
+                      { path: 'accountant/financial-reports', element: <FinancialReportsPage /> },
                       { path: 'accountant/receipts',      element: <ReceiptsCenterPage /> },
                     ],
                   },
@@ -1241,6 +1256,8 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
                   { path: 'principal/teacher-feedback', element: <PrincipalTeacherFeedbackPage /> },
                   { path: 'principal/recruitment', element: <RecruitmentDashboardPage /> },
                   { path: 'principal/discount-approvals', element: <DiscountApprovalsPage /> },
+                  { path: 'principal/financial-reports', element: <FinancialReportsPage /> },
+                  { path: 'principal/staff-register', element: <StaffAttendanceRegisterPage /> },
                   { path: 'principal/test-approvals', element: <TestApprovalsPage /> },
                   { path: 'principal/class-teachers', element: <ClassTeachersPage backTo="/principal" backLabel="Principal Dashboard" /> },
                   { path: 'principal/change-password', element: <PrincipalChangePasswordPage /> },
@@ -1516,6 +1533,7 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
                   { path: 'admin/employees', element: <EmployeesPage /> },
                   { path: 'admin/employees/:id', element: <EmployeeProfilePage /> },
                   { path: 'admin/attendance-qr', element: <AttendanceOverviewPage /> },
+                  { path: 'admin/staff-register', element: <StaffAttendanceRegisterPage /> },
                   { path: 'admin/id-cards', element: <IdCardsPage /> },
                   { path: 'admin/qr-management', element: <QrManagementPage /> },
                   { path: 'admin/payroll', element: <PayrollPage /> },

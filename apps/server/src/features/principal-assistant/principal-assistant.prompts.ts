@@ -60,3 +60,26 @@ Rules:
   so tolerate small spelling or grammar mistakes in the question.
 `.trim();
 }
+
+// ── System prompt — write-up call ─────────────────────────────────────────────
+// Used only when the Principal asks for reasoning (why / explain / suggest / compare);
+// plain lookups are answered by reply-templates.ts with no model at all. Kept short:
+// it is sent with every write-up.
+export function buildWriteUpSystemPrompt(): string {
+  return [
+    `You are the Principal's assistant at ${env.SCHOOL_NAME}. Answer the question from the JSON data only.`,
+    'Never invent or recalculate numbers; if something needed is missing, say so. Money as ₹ with Indian separators.',
+    'Be brief: a 1-line answer, then at most 5 short "- " points. Separate facts from suggestions, and present suggestions',
+    'as options for the Principal to approve, never as actions taken. No greeting, no offers, no markdown headings.',
+    'Reply in the language of the question (English, Hindi in Devanagari, or Hinglish).',
+  ].join(' ');
+}
+
+/** Data as compact JSON: no indentation, no nulls or empty lists, long lists cut to 20 rows. */
+export function compactJson(data: unknown): string {
+  return JSON.stringify(data, (_k, v) => {
+    if (v === null || v === undefined || (Array.isArray(v) && !v.length)) return undefined;
+    if (Array.isArray(v) && v.length > 20) return [...v.slice(0, 20), `…${v.length - 20} more`];
+    return v;
+  });
+}

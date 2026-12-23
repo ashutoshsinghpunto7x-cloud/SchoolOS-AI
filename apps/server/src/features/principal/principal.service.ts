@@ -1,12 +1,11 @@
 import { principalRepository } from './principal.repository';
 import { feeRepository } from '../fees/fee.repository';
+import { feeService } from '../fees/fee.service';
+import { currentAcademicYear } from '../../lib/academic-year';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { leaveRequestRepository } from '../leave-requests/leave-request.repository';
-import { openaiProvider } from '../ai/providers/llm/openai.provider';
-import { recordUsage } from '../principal-assistant/intent-router';
 import { logger } from '../../lib/logger';
-import { AppError } from '../../middlewares/errorHandler';
-import type { PrincipalDashboardData, PrincipalAlert, TeachersSummaryData, PrincipalBriefingSummary } from '@schoolos/types';
+import type { PrincipalDashboardData, PrincipalAlert, TeachersSummaryData } from '@schoolos/types';
 
 // ── Thresholds ────────────────────────────────────────────────────────────────
 
@@ -89,8 +88,28 @@ function buildAlerts(data: Omit<PrincipalDashboardData, 'alerts' | 'generatedAt'
 
 // ── Service ───────────────────────────────────────────────────────────────────
 
+/** The home screen polls every 30 s from every open principal tab/device.
+ *  A 10 s per-school window (plus sharing an in-flight build) turns N tabs
+ *  into one set of eight aggregations, while a figure is never more than
+ *  10 s behind. */
+const DASHBOARD_TTL_MS = 10_000;
+const dashboardCache = new Map<string, { at: number; value: Promise<PrincipalDashboardData> }>();
+
+export function clearPrincipalDashboardCache(): void {
+  dashboardCache.clear();
+}
+
 export const principalService = {
-  async getDashboard(schoolId: string): Promise<PrincipalDashboardData> {
+  getDashboard(schoolId: string): Promise<PrincipalDashboardData> {
+    const hit = dashboardCache.get(schoolId);
+    if (hit && Date.now() - hit.at < DASHBOARD_TTL_MS) return hit.value;
+    const value = principalService.buildDashboard(schoolId);
+    dashboardCache.set(schoolId, { at: Date.now(), value });
+    value.catch(() => { if (dashboardCache.get(schoolId)?.value === value) dashboardCache.delete(schoolId); });
+    return value;
+  },
+
+  async buildDashboard(schoolId: string): Promise<PrincipalDashboardData> {
     const today = attendanceRepository.todayString();
 
     // Run all aggregations in parallel for performance
@@ -103,7 +122,9 @@ export const principalService = {
           dateFrom: attendanceRepository.daysAgoString(6),
           dateTo: today,
         }),
-        feeRepository.getSummary(schoolId),
+        // This academic year only, after the overdue sweep (F4): the same
+        // figures the fee screens and the accountant see.
+        feeService.ensureOverdueMarked().then(() => feeRepository.getSummary(schoolId, { academicYear: currentAcademicYear() })),
         principalRepository.getAdmissionStats(schoolId),
         principalRepository.getTimetableStats(schoolId),
         principalRepository.getUpcomingEvents(schoolId),
@@ -126,53 +147,6 @@ export const principalService = {
       alerts: buildAlerts(partial),
       generatedAt: new Date().toISOString(),
     };
-  },
-
-  /** On-demand only (never called on dashboard load) — turns the same
-   *  structured dashboard snapshot the stat-row already renders into a
-   *  short, descriptive recap. Re-fetches server-side rather than trusting
-   *  client-supplied numbers. Never invents a figure that isn't in the data. */
-  async getBriefingSummary(schoolId: string): Promise<PrincipalBriefingSummary> {
-    if (!openaiProvider.isAvailable()) {
-      throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
-    }
-
-    const [dashboard, teachers] = await Promise.all([
-      principalService.getDashboard(schoolId),
-      principalService.getTeachersSummary(schoolId),
-    ]);
-
-    const snapshot = {
-      // Must match the Daily Briefing stat tile's definition (total minus
-      // scanner-verified presentCount) — teachers.onLeave.length is a
-      // different concept (approved leave requests, not "didn't show up
-      // today") and using it here made the AI summary silently disagree
-      // with the number displayed right above it.
-      teachersAbsent: Math.max(0, teachers.total - teachers.presentCount),
-      teachersTotal: teachers.total,
-      attendanceRate: dashboard.attendance.today.attendanceRate,
-      pendingAdmissionFollowUps: dashboard.admissions.pendingFollowUp,
-      newAdmissionsThisMonth: dashboard.admissions.newThisMonth,
-      upcomingEvents: dashboard.upcomingEvents.slice(0, 3).map((e) => ({ title: e.title, startDate: e.startDate })),
-    };
-
-    const systemPrompt =
-      'You are summarizing today\'s school operations for the Principal. Given this JSON snapshot, ' +
-      'write 2-3 short sentences in a calm, executive tone. Only use numbers present in the data — ' +
-      'never speculate, predict, or invent a figure that is not in the JSON.';
-    const userPrompt = `Data (JSON):\n${JSON.stringify(snapshot, null, 2)}`;
-
-    const result = await openaiProvider.complete({
-      systemPrompt,
-      userPrompt,
-      temperature: 0.4,
-      maxTokens: 200,
-    });
-    recordUsage(result, schoolId);
-
-    logger.info('Principal briefing summary generated', { schoolId });
-
-    return { summary: result.content.trim(), generatedAt: new Date().toISOString() };
   },
 
   async getTeachersSummary(schoolId: string, date?: string): Promise<TeachersSummaryData> {

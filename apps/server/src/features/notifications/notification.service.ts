@@ -1,6 +1,7 @@
 import { notificationRepository } from './notification.repository';
 import { sendPushToUsers } from './push.sender';
 import { teacherRepository } from '../teachers/teacher.repository';
+import { linkTeachersToUsers } from '../teachers/teacher-user-link';
 import { userRepository } from '../users/user.repository';
 import { User } from '../users/user.model';
 import { NotFoundError } from '../../middlewares/errorHandler';
@@ -113,21 +114,14 @@ export const notificationService = {
     const teachers = await teacherRepository.findByIds(input.teacherIds, ctx.schoolId);
     const teachersById = new Map(teachers.map((t) => [String(t._id), t]));
 
-    const emails = teachers.map((t) => t.email).filter((e): e is string => Boolean(e));
-    const users = await userRepository.findByEmails(emails);
-    const usersByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
+    const userByTeacher = await linkTeachersToUsers(teachers, ctx.schoolId);
 
     const toCreate: Parameters<typeof notificationRepository.createMany>[0] = [];
 
     for (const teacherId of input.teacherIds) {
       const teacher = teachersById.get(teacherId);
-      if (!teacher?.email) {
-        skipped.push(teacherId);
-        continue;
-      }
-
-      const user = usersByEmail.get(teacher.email.toLowerCase());
-      if (!user || user.schoolId !== ctx.schoolId || user.role !== 'teacher') {
+      const user = teacher ? userByTeacher.get(teacherId) : undefined;
+      if (!user || user.role !== 'teacher') {
         skipped.push(teacherId);
         continue;
       }

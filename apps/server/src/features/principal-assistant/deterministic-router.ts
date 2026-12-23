@@ -1,5 +1,8 @@
 import { isIntentAllowed } from './intent-access';
 import type { RouteDecision } from './unified-router';
+import { routeLocally, LocalRoute } from './nlu/local-router';
+import { renderTemplate } from './reply-templates';
+import { attendanceRepository } from '../attendance/attendance.repository';
 
 const MUTATING_VERBS =
   /\b(assign|appoint|approve|reject|decline|deny|send|message|notify|broadcast|create|add|delete|remove|wipe|mark\s+(?:all|everyone|student|teacher)|update|change\s+(?:plan|topic|chapter|marks)|reschedule|move\s+lesson|bhejo|bhej\s+do|lagao|laga\s+do)\b|लगाओ|नियुक्त|भेजो|मंज़ूर/i;
@@ -239,10 +242,24 @@ export function matchCommand(message: string): RouteDecision | null {
   return hit ? { kind: 'action', id: hit.id } : null;
 }
 
-/** Fast deterministic router for database queries & screen navigation — zero LLM tokens or latency. */
-export function matchDeterministicRoute(message: string, role?: string): RouteDecision | null {
+/**
+ * Zero-token routing: the concept-scoring local router (nlu/local-router.ts) first, then the
+ * original hand-written patterns below as a second net. Null means "Tier 1 decides".
+ * Pass `local` when the caller already ran routeLocally for this message.
+ */
+export function matchDeterministicRoute(message: string, role?: string, local?: LocalRoute): RouteDecision | null {
   const clean = message.trim();
   if (!clean) return null;
+  const routed = local ?? routeLocally(clean, attendanceRepository.todayString());
+  const d = routed.decision;
+  if (d && d.kind !== 'unsupported' && d.id && (d.kind !== 'intent' || isIntentAllowed(d.id, role as never))) {
+    return { kind: d.kind, id: d.id };
+  }
+  return matchLegacyPatterns(clean, role);
+}
+
+/** The original hand-written patterns (kept as a second net behind the local router). */
+function matchLegacyPatterns(clean: string, role?: string): RouteDecision | null {
 
   // Navigation requests ("open leave requests", "go to attendance", "fees page kholo")
   const navMatch = NAV_PREFIX.exec(clean) ?? NAV_SUFFIX.exec(clean);
@@ -274,7 +291,7 @@ export function matchDeterministicRoute(message: string, role?: string): RouteDe
   return null;
 }
 
-/** Intents that benefit from the reasoning model (gpt-4o) when natural-language synthesis is needed. */
+/** Intents whose write-up (only when the Principal asks why / explain / suggest) uses the reasoning model. */
 export const REASONING_INTENTS = new Set<string>([
   'RESULTS_ANALYSIS',
   'SYLLABUS_PROGRESS',
@@ -284,7 +301,7 @@ export const REASONING_INTENTS = new Set<string>([
 ]);
 
 /** Fast zero-LLM formatter for simple, self-contained database results so common lookups return in <50ms. */
-export function formatDeterministicData(intentId: string, data: unknown, hindi: boolean): string | null {
+export function formatDeterministicData(intentId: string, data: unknown, hindi: boolean, question = ''): string | null {
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
 
@@ -297,7 +314,7 @@ export function formatDeterministicData(intentId: string, data: unknown, hindi: 
       ? `आज अभी तक किसी शिक्षक की हाज़िरी दर्ज नहीं हुई है (कुल ${d.teachersTotal} शिक्षक)।`
       : `No teacher has checked in yet today (${d.teachersTotal} on the roll), so I can't say who is absent.`;
   }
-  if (hindi) return null;
+  if (hindi) return renderTemplate(intentId, data, true, question);
 
   if (intentId === 'TEACHER_ATTENDANCE' && typeof d.teachersPresent === 'number' && typeof d.teachersTotal === 'number') {
     return `${d.teachersPresent} of ${d.teachersTotal} teachers are present today (${d.teachersAbsent ?? d.teachersTotal - d.teachersPresent} absent).`;
@@ -311,32 +328,10 @@ export function formatDeterministicData(intentId: string, data: unknown, hindi: 
   if (intentId === 'STUDENT_ABSENT_COUNT' && typeof d.studentsAbsent === 'number') {
     return `${d.studentsAbsent} ${d.studentsAbsent === 1 ? 'student is' : 'students are'} absent today.`;
   }
-  if (intentId === 'ABSENT_TEACHERS_LIST' && Array.isArray(d.absentTeachers)) {
-    const list = d.absentTeachers as Array<{ name?: string; fullName?: string; subject?: string }>;
-    if (list.length === 0) return 'All teachers are present today — no teachers are marked absent.';
-    const names = list.map((t) => t.name ?? t.fullName ?? 'Teacher').join(', ');
-    return `${list.length} ${list.length === 1 ? 'teacher is' : 'teachers are'} absent today: ${names}.`;
-  }
-  if (intentId === 'PENDING_LEAVE_REQUESTS' && Array.isArray(d.pendingLeaves)) {
-    const list = d.pendingLeaves as Array<{ teacherName?: string; staffName?: string; fromDate?: string; toDate?: string; leaveType?: string }>;
-    if (list.length === 0) return 'There are no pending leave requests waiting for approval.';
-    const items = list.slice(0, 8).map((l) => {
-      const who = l.teacherName ?? l.staffName ?? 'Staff';
-      const dates = l.fromDate ? ` (${l.fromDate}${l.toDate && l.toDate !== l.fromDate ? ` to ${l.toDate}` : ''})` : '';
-      return `• ${who}${dates}${l.leaveType ? ` — ${l.leaveType}` : ''}`;
-    });
-    return `${list.length} pending leave ${list.length === 1 ? 'request' : 'requests'}:\n${items.join('\n')}`;
-  }
-  if (intentId === 'BIRTHDAYS_TODAY' && Array.isArray(d.birthdays)) {
-    const list = d.birthdays as Array<{ name?: string; role?: string; class?: string; section?: string }>;
-    if (list.length === 0) return 'No student or staff birthdays are recorded for today.';
-    const items = list.map((b) => `${b.name ?? 'Person'}${b.class ? ` (Class ${b.class}${b.section ? `-${b.section}` : ''})` : b.role ? ` (${b.role})` : ''}`);
-    return `Today's birthdays (${list.length}): ${items.join(', ')}.`;
-  }
-  if (intentId === 'FEE_SUMMARY' && typeof d.totalCollected === 'number' && typeof d.totalOutstanding === 'number') {
-    const pct = typeof d.collectionPercentage === 'number' ? ` (${d.collectionPercentage}% collected)` : '';
-    return `Fee Summary: ₹${d.totalCollected.toLocaleString('en-IN')} collected, ₹${d.totalOutstanding.toLocaleString('en-IN')} outstanding${pct}.`;
-  }
+
+
+
+
   if (intentId === 'ACCOUNT_LOGS' && Array.isArray(d.recentAuditLogs)) {
     const logs = d.recentAuditLogs as Array<{ action?: string; user?: string; resource?: string; at?: string }>;
     const payments = Array.isArray(d.recentAccountPayments)
@@ -362,5 +357,5 @@ export function formatDeterministicData(intentId: string, data: unknown, hindi: 
     return lines.join('\n');
   }
 
-  return null;
+  return renderTemplate(intentId, data, false, question);
 }

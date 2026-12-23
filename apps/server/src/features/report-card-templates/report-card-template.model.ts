@@ -71,6 +71,10 @@ export interface IReportCardTemplate extends Document {
   skillSections: ITemplateSkillSection[];
   gradingKey: ITemplateGradingKeyEntry[];
   examSlots: ITemplateExamSlots;
+  /** Overall pass mark (grand average %) for promotion. Unset = 33. */
+  passPercent?: number;
+  /** Optional per-subject minimum (combined both-term %). Unset = no per-subject rule. */
+  subjectPassPercent?: number | null;
   createdBy?: string;
   updatedBy?: string;
   createdAt: Date;
@@ -148,6 +152,8 @@ const reportCardTemplateSchema = new Schema<IReportCardTemplate>(
     skillSections: { type: [templateSkillSectionSchema], default: [] },
     gradingKey:    { type: [templateGradingKeyEntrySchema], default: [] },
     examSlots:     { type: templateExamSlotsSchema, required: true, default: () => ({ firstTerm: {}, finalTerm: {} }) },
+    passPercent:        { type: Number, min: 0, max: 100 },
+    subjectPassPercent: { type: Number, min: 0, max: 100, default: null },
     createdBy:     { type: String },
     updatedBy:     { type: String },
   },

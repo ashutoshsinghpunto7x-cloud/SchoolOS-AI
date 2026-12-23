@@ -157,8 +157,8 @@ function makeAuditEntry(action: string, ctx: AuthContext, reason?: string, fromV
 
 // ── Report-card invalidation ────────────────────────────────────────────────────
 // Report cards and term report cards are generated snapshots (see their
-// repositories' upsert) — deleting a marks record that fed one doesn't rewrite
-// it, so without this the card would keep showing deleted students' old
+// repositories' upsert) — saving, changing or deleting a marks record that fed
+// one doesn't rewrite it, so without this the card would keep showing old
 // values forever. Flagging it stale instead of silently leaving it (or
 // auto-regenerating, which would also re-trigger AI remarks) lets staff see
 // it's out of date and choose to regenerate.
@@ -226,6 +226,9 @@ export const marksService = {
       ip: ctx.ip, schoolId: ctx.schoolId,
     });
 
+    // A card built from the old score is now out of date (R6).
+    await invalidateGeneratedCards(ctx.schoolId, data.examId, [data.studentId]);
+
     return record;
   },
 
@@ -285,6 +288,9 @@ export const marksService = {
       details: { class: data.class, section: data.section, examId: data.examId, subjectName: data.subjectName, count: records.length },
       ip: ctx.ip, schoolId: ctx.schoolId,
     });
+
+    // Cards built from the old scores are now out of date (R6).
+    await invalidateGeneratedCards(ctx.schoolId, data.examId, records.map((r) => r.studentId));
 
     return records;
   },

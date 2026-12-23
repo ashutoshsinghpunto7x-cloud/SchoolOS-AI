@@ -2010,16 +2010,23 @@ export interface RemindUnmarkedResult {
   recentlyReminded: string[];
   /** Unmarked classes with no class teacher (or whose teacher has no login). */
   noTeacher: string[];
+  /** Sunday or a school holiday: nobody was reminded. */
+  nonSchoolDay?: boolean;
 }
 
 export interface ClassAttendanceOverview {
   date: string;
+  /** Sunday or a school holiday: unmarked classes are expected, not late. */
+  nonSchoolDay?: boolean;
   classes: ClassAttendanceOverviewRow[];
   totals: {
     totalClasses: number;
     totalStudents: number;
     totalPresent: number;
     totalAbsent: number;
+    /** Today's attendance % on every screen: present + late + half day over
+     *  records saved (null before any class is marked). */
+    attendanceRate?: number | null;
   };
 }
 
@@ -2068,7 +2075,7 @@ export interface SendReceiptEmailPayload {
 
 // ── Notifications ─────────────────────────────────────────────────────────────
 
-export type NotificationType = 'defaulters_list' | 'message' | 'change_request' | 'leave_request' | 'substitution' | 'planner_reminder' | 'plan_alert' | 'attendance_reminder' | 'maintenance_scheduled' | 'maintenance_toggled';
+export type NotificationType = 'defaulters_list' | 'message' | 'change_request' | 'leave_request' | 'substitution' | 'planner_reminder' | 'plan_alert' | 'attendance_reminder' | 'maintenance_scheduled' | 'maintenance_toggled' | 'report_card_published';
 export type NotificationPriority = 'normal' | 'high';
 
 export interface AppNotification {
@@ -3917,7 +3924,40 @@ export interface TeacherWorkspaceData {
    *  teacher may teach a subject there, but shouldn't get attendance-taking or
    *  add-student actions for them. */
   classTeacherOf: Array<{ class: string; section: string }>;
+  /** Every class this teacher must mark today and why: their own class, a
+   *  class whose first period they are covering, or one the principal
+   *  appointed them to. Shown even when the class is not in their timetable. */
+  attendanceDuties?: AttendanceDuty[];
   generatedAt: string;
+}
+
+export type AttendanceDutyReason = 'class_teacher' | 'first_period_substitute' | 'appointed';
+
+/** Principal's view of who will mark one class today (GET /attendance/markers). */
+export interface ClassMarkers {
+  class: string;
+  section: string;
+  classTeacher: { teacherId: string; name: string } | null;
+  others: Array<{ teacherId: string; name: string; reason: AttendanceDutyReason; appointmentId?: string }>;
+}
+
+export interface AppointMarkerPayload {
+  class: string;
+  section: string;
+  teacherId: string;
+  /** YYYY-MM-DD, default today. */
+  dateFrom?: string;
+  dateTo?: string;
+  note?: string;
+}
+
+export interface AttendanceDuty {
+  class: string;
+  section: string;
+  reason: AttendanceDutyReason;
+  attendanceMarked: boolean;
+  attendanceCount: number;
+  totalStudents: number;
 }
 
 // ── Internal Messaging ──────────────────────────────────────────────────────
@@ -4175,6 +4215,12 @@ export interface ScanQrPayload {
 export interface ManualMarkPayload {
   employeeId: string;
   status: StaffAttendanceStatus;
+  /** Real arrival time, HH:mm IST (default: now, or the existing check-in). */
+  checkInTime?: string;
+  /** Leaving time, HH:mm IST. */
+  checkOutTime?: string;
+  /** Why it was marked by hand, e.g. "phone not working". */
+  reason?: string;
 }
 
 // ── Payroll (Smart QR Attendance & Payroll — Phase 2) ───────────────────────────
@@ -4760,6 +4806,10 @@ export interface ReportCardTemplate extends BaseEntity {
   skillSections: TemplateSkillSection[];
   gradingKey: TemplateGradingKeyEntry[];
   examSlots: TemplateExamSlots;
+  /** Overall pass mark (grand average %) for promotion. Unset = 33. */
+  passPercent?: number;
+  /** Optional per-subject minimum (combined both-term %). null/unset = off. */
+  subjectPassPercent?: number | null;
   createdBy?: string;
   updatedBy?: string;
 }
@@ -4771,6 +4821,8 @@ export interface CreateReportCardTemplatePayload {
   skillSections?: TemplateSkillSection[];
   gradingKey?: TemplateGradingKeyEntry[];
   examSlots?: TemplateExamSlots;
+  passPercent?: number;
+  subjectPassPercent?: number | null;
 }
 
 export type UpdateReportCardTemplatePayload = Partial<Omit<CreateReportCardTemplatePayload, 'class' | 'academicYear'>>;
@@ -4928,6 +4980,9 @@ export interface TermReportCardRosterRow {
   photoUrl?: string;
   hasReportCard: boolean;
   warningsCount: number;
+  status?: 'draft' | 'published';
+  /** Marks changed since the card was made: regenerate before publishing. */
+  isStale?: boolean;
 }
 
 export interface TermReportCardRoster {
@@ -6269,3 +6324,60 @@ export interface FrontOfficeBusRoute {
 
 export * from './personality';
 export * from './school-labels';
+
+// ── Financial statements (/finance-reports) ──────────────────────────────────
+
+export interface FinanceHeadTotal { head: string; amount: number; count: number }
+export interface FinanceGroupTotal { group: string; total: number; heads: FinanceHeadTotal[] }
+export interface FinanceSideTotal { total: number; cash: number; bank: number; groups: FinanceGroupTotal[] }
+export interface FinanceMonthTotal { month: string; label: string; income: number; expenditure: number; surplus: number }
+
+/** Revenue (income) and expenditure for a date range, with a month-by-month split. */
+export interface FinanceIncomeExpenditureReport {
+  school: string;
+  period: { from: string; to: string };
+  income: FinanceSideTotal;
+  expenditure: FinanceSideTotal;
+  /** Income minus expenditure: positive is a surplus, negative a deficit. */
+  surplus: number;
+  months: FinanceMonthTotal[];
+  /** Expenses entered but not yet approved: not counted above. */
+  pendingExpenses: { count: number; amount: number };
+  generatedAt: string;
+}
+
+export interface FinanceMonthlyReport extends FinanceIncomeExpenditureReport {
+  /** "2026-05" */
+  month: string;
+  label: string;
+  previous: { month: string; label: string; income: number; expenditure: number; surplus: number };
+  fees: {
+    billed: number;
+    billedCount: number;
+    collectedOnBilled: number;
+    collectionRate: number | null;
+    collectedInMonth: number;
+    outstandingAtMonthEnd: number;
+    outstandingCount: number;
+    topClasses: Array<{ className: string; outstanding: number; students: number }>;
+  };
+  salaries: { count: number; total: number; paid: number; unpaid: number; unpaidCount: number };
+}
+
+export interface FinanceSheetLine { label: string; amount: number; note?: string }
+
+export interface FinanceOpeningBalance { asOf: string; cash: number; bank: number }
+
+export interface FinanceBalanceSheetReport {
+  school: string;
+  asOf: string;
+  basis: 'opening' | 'records';
+  opening: FinanceOpeningBalance | null;
+  assets: { current: FinanceSheetLine[]; fixed: FinanceSheetLine[]; total: number };
+  liabilities: { lines: FinanceSheetLine[]; total: number };
+  /** Assets minus liabilities: the school's accumulated fund. */
+  netWorth: number;
+  yearToDate: { from: string; income: number; expenditure: number; surplus: number };
+  notes: string[];
+  generatedAt: string;
+}

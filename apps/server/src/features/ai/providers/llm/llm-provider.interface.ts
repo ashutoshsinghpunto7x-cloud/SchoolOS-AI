@@ -14,6 +14,9 @@ export interface LLMCompletionInput {
   /** Optional explicit model name or complexity tier ('fast' => gpt-4o-mini, 'reasoning' => gpt-4o). */
   model?: string;
   tier?: 'fast' | 'reasoning';
+  /** When given, the provider records this call's tokens and cost itself,
+   *  tagged with the feature, so no caller can forget to (four callers did). */
+  usage?: { schoolId?: string; feature: string };
 }
 
 export interface LLMCompletionOutput {

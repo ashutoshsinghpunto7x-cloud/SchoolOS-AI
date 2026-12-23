@@ -1,6 +1,7 @@
 import { NotificationTemplate, INotificationTemplate } from './message-template.model';
 import { NotificationChannel, NotificationType } from './notification-types';
 import { DEFAULT_TEMPLATE_BODIES } from './templates/default-templates';
+import { eq } from '../../lib/mongo-eq';
 
 export const messageTemplateRepository = {
   async list(schoolId: string): Promise<INotificationTemplate[]> {
@@ -22,19 +23,27 @@ export const messageTemplateRepository = {
     channel: NotificationChannel,
     createdBy: string,
   ): Promise<INotificationTemplate> {
-    const existing = await NotificationTemplate.findOne({ schoolId, notificationType, channel, isActive: true });
+    const existing = await NotificationTemplate.findOne({ schoolId, notificationType, channel, isActive: true }).sort({ updatedAt: -1 });
     if (existing) return existing;
 
-    return NotificationTemplate.create({
-      schoolId,
-      notificationType,
-      channel,
-      name: `${notificationType} (default)`,
-      body: DEFAULT_TEMPLATE_BODIES[notificationType],
-      isDefault: true,
-      isActive: true,
-      createdBy,
-    });
+    // An upsert, so a bulk send that starts many parallel sends seeds one
+    // default instead of one per send (live data had five copies).
+    return NotificationTemplate.findOneAndUpdate(
+      { schoolId, notificationType, channel, isActive: true },
+      {
+        $setOnInsert: {
+          schoolId,
+          notificationType,
+          channel,
+          name: `${notificationType} (default)`,
+          body: DEFAULT_TEMPLATE_BODIES[notificationType],
+          isDefault: true,
+          isActive: true,
+          createdBy,
+        },
+      },
+      { upsert: true, new: true },
+    ) as Promise<INotificationTemplate>;
   },
 
   async create(data: {
@@ -55,7 +64,7 @@ export const messageTemplateRepository = {
     updatedBy: string,
   ): Promise<INotificationTemplate | null> {
     return NotificationTemplate.findOneAndUpdate(
-      { _id: id, schoolId },
+      { _id: eq(id), schoolId },
       { $set: { ...data, updatedBy } },
       { new: true },
     );

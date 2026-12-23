@@ -68,6 +68,8 @@ export const reportCardTemplateService = {
       skillSections: mapSkillSections(data.skillSections),
       gradingKey: mapGradingKey(data.gradingKey),
       examSlots: mapExamSlots(data.examSlots),
+      passPercent: data.passPercent,
+      subjectPassPercent: data.subjectPassPercent ?? null,
       createdBy: ctx.displayName,
     });
 
@@ -109,6 +111,8 @@ export const reportCardTemplateService = {
     if (data.skillSections) update.skillSections = mapSkillSections(data.skillSections);
     if (data.gradingKey) update.gradingKey = mapGradingKey(data.gradingKey);
     if (data.examSlots) update.examSlots = mapExamSlots(data.examSlots);
+    if (data.passPercent !== undefined) update.passPercent = data.passPercent;
+    if (data.subjectPassPercent !== undefined) update.subjectPassPercent = data.subjectPassPercent;
 
     const template = await reportCardTemplateRepository.update(id, ctx.schoolId, update);
     if (!template) throw new NotFoundError('Report card template');
@@ -197,6 +201,8 @@ export const reportCardTemplateService = {
       })),
       gradingKey: source.gradingKey.map((g) => ({ label: g.label, description: g.description, order: g.order })),
       examSlots: { firstTerm: {}, finalTerm: {} },
+      passPercent: source.passPercent,
+      subjectPassPercent: source.subjectPassPercent ?? null,
       createdBy: ctx.displayName,
     });
 

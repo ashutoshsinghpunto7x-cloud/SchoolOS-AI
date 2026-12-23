@@ -16,6 +16,53 @@ const handle = async <T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T>
   }
 };
 
+export type BroadcastTopic = 'absent' | 'fees_due' | 'weather_holiday' | 'custom';
+
+export interface BulkWhatsAppResult {
+  /** The WhatsApp engine's job — poll with useBulkSendJob for sent/failed/skipped. */
+  jobId: string | null;
+  totalRecipients: number;
+  provider: string;
+  delivery: 'template' | 'text';
+  templateName?: string;
+  note: string;
+  alreadyTold?: number;
+}
+
+export interface BroadcastTopicPlan {
+  topic: BroadcastTopic;
+  delivery: 'template' | 'text';
+  templateName?: string;
+  note: string;
+}
+
+export type CallOutcome = 'answered' | 'not_reached' | 'pending' | 'test';
+
+export interface CallReportRow {
+  communicationId: string;
+  studentId: string;
+  studentName: string;
+  className: string;
+  parentName: string;
+  phone: string;
+  outcome: CallOutcome;
+  status: string;
+  durationSeconds?: number;
+  endedReason?: string;
+  summary: string;
+  hasTranscript: boolean;
+  campaignId?: string;
+  calledBy: string;
+  calledAt: string;
+}
+
+export interface CallReport {
+  from: string;
+  to: string;
+  totals: { placed: number; answered: number; notReached: number; pending: number; test: number };
+  rows: CallReportRow[];
+}
+
 export const communicationApi = {
   list: async (opts: CommunicationsQueryOptions = {}): Promise<PaginatedResponse<Communication>> => {
     try {
@@ -63,9 +110,11 @@ export const communicationApi = {
     section?: string;
     studentIds?: string[];
     message: string;
+    topic?: BroadcastTopic;
+    useTemplate?: boolean;
   }) =>
     handle(
-      apiClient.post<ApiResponse<{ jobId: string; totalRecipients: number; provider: string }>>(
+      apiClient.post<ApiResponse<BulkWhatsAppResult>>(
         '/communications/bulk-whatsapp',
         payload,
       ),
@@ -147,6 +196,12 @@ export const communicationApi = {
         }>
       >('/communications/credits'),
     ),
+
+  getBroadcastTopics: () =>
+    handle(apiClient.get<ApiResponse<{ topics: BroadcastTopicPlan[]; templates: Array<{ name: string; notificationType: string; label: string; approved: boolean }> }>>('/communications/broadcast-topics')),
+
+  getCallReport: (params: { from?: string; to?: string; outcome?: CallOutcome }) =>
+    handle(apiClient.get<ApiResponse<CallReport>>('/communications/call-report', { params })),
 
   getBroadcastJobs: () =>
     handle(

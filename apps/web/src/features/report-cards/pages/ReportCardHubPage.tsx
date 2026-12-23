@@ -105,6 +105,14 @@ export function ReportCardHubPage() {
 
         <h1 className="text-[28px] sm:text-[36px] font-bold text-gray-900 dark:text-white tracking-tight leading-none">Report Cards</h1>
         <p className="text-base text-gray-500 dark:text-white/40 mt-2">Pick a class to generate AI-assisted report cards.</p>
+        {/* Per-exam cards are for the teacher's own review; parents only ever see term report cards (R1). */}
+        <button
+          type="button" onClick={() => navigate('/term-report-cards')}
+          className="mt-4 w-full text-left bg-[#EEF1F8] rounded-2xl px-4 py-3 text-sm text-[#1B2A4E] flex items-center gap-2"
+        >
+          <span className="flex-1">These are per-exam cards for your own review. The report cards parents see are the <b>Term Report Cards</b>.</span>
+          <ChevronRight className="w-4 h-4 shrink-0" />
+        </button>
 
         <div className="flex flex-col gap-3 mt-6">
           {isLoading ? (

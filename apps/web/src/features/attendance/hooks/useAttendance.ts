@@ -12,6 +12,7 @@ import type {
   MarkAttendancePayload,
   BulkAttendancePayload,
   UpdateAttendancePayload,
+  AppointMarkerPayload,
 } from '@schoolos/types';
 
 // ── Query keys ────────────────────────────────────────────────────────────────
@@ -89,6 +90,28 @@ export const useRemindUnmarked = () => {
   return useMutation({
     mutationFn: (target?: { class: string; section: string; message?: string }) => attendanceApi.remindUnmarked(target),
     onSuccess: () => qc.invalidateQueries({ queryKey: attendanceKeys.classOverview() }),
+  });
+};
+
+export const useClassMarkers = (cls: string, section: string) =>
+  useQuery({
+    queryKey: [...attendanceKeys.all, 'markers', cls, section] as const,
+    queryFn:  () => attendanceApi.getMarkers({ class: cls, section }),
+  });
+
+export const useAppointMarker = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AppointMarkerPayload) => attendanceApi.appointMarker(payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...attendanceKeys.all, 'markers'] }),
+  });
+};
+
+export const useRevokeMarker = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => attendanceApi.revokeMarker(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...attendanceKeys.all, 'markers'] }),
   });
 };
 

@@ -1,5 +1,6 @@
 import { Marks, IMarks, IComponentScore, MarksWorkflowStatus, IMarksAuditEntry, ResultStatus } from './marks.model';
 import { ValidationError } from '../../middlewares/errorHandler';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -70,8 +71,8 @@ export const marksRepository = {
    */
   async upsert(data: UpsertMarksData): Promise<IMarks> {
     const existing = await Marks.findOne({
-      schoolId: data.schoolId, examId: data.examId, studentId: data.studentId,
-      subjectName: data.subjectName, isDeleted: false,
+      schoolId: data.schoolId, examId: eq(data.examId), studentId: eq(data.studentId),
+      subjectName: eq(data.subjectName), isDeleted: false,
     });
 
     if (existing) {
@@ -133,7 +134,7 @@ export const marksRepository = {
   /** Just the ownership fields of an existing record, if any — used to check
    *  the per-record edit lock before a save without fetching the full document. */
   async findExisting(schoolId: string, examId: string, studentId: string, subjectName: string): Promise<{ enteredById: string; enteredByName: string; enteredByRole?: string } | null> {
-    return Marks.findOne({ schoolId, examId, studentId, subjectName, isDeleted: false })
+    return Marks.findOne({ schoolId, examId: eq(examId), studentId: eq(studentId), subjectName: eq(subjectName), isDeleted: false })
       .select('enteredById enteredByName enteredByRole')
       .lean<{ enteredById: string; enteredByName: string; enteredByRole?: string }>();
   },
@@ -141,20 +142,20 @@ export const marksRepository = {
   /** Full entry table for one class+section+subject+exam. */
   async findByBatch(target: BatchTarget): Promise<IMarks[]> {
     return Marks.find({
-      schoolId: target.schoolId, examId: target.examId, class: target.class,
-      section: target.section, subjectName: target.subjectName, isDeleted: false,
+      schoolId: target.schoolId, examId: eq(target.examId), class: eq(target.class),
+      section: eq(target.section), subjectName: eq(target.subjectName), isDeleted: false,
     }).lean<IMarks[]>();
   },
 
   /** All subjects for one student in one exam — used by report-card generation. */
   async findByStudentExam(schoolId: string, examId: string, studentId: string): Promise<IMarks[]> {
-    return Marks.find({ schoolId, examId, studentId, isDeleted: false }).lean<IMarks[]>();
+    return Marks.find({ schoolId, examId: eq(examId), studentId: eq(studentId), isDeleted: false }).lean<IMarks[]>();
   },
 
   /** All subjects for every student in a class+section for one exam — one query
    *  instead of one findByStudentExam per student, used for class rank/average. */
   async findByClassExam(schoolId: string, examId: string, cls: string, section: string): Promise<IMarks[]> {
-    return Marks.find({ schoolId, examId, class: cls, section, isDeleted: false }).lean<IMarks[]>();
+    return Marks.find({ schoolId, examId: eq(examId), class: eq(cls), section: eq(section), isDeleted: false }).lean<IMarks[]>();
   },
 
   async findAll(schoolId: string, opts: FindMarksOptions): Promise<PaginatedMarks> {
@@ -191,8 +192,8 @@ export const marksRepository = {
     studentIds?: string[],
   ): Promise<number> {
     const query: Record<string, unknown> = {
-      schoolId: target.schoolId, examId: target.examId, class: target.class,
-      section: target.section, subjectName: target.subjectName, isDeleted: false,
+      schoolId: target.schoolId, examId: eq(target.examId), class: eq(target.class),
+      section: eq(target.section), subjectName: eq(target.subjectName), isDeleted: false,
       workflowStatus: { $in: fromStatuses },
     };
     if (studentIds?.length) query.studentId = { $in: studentIds };
@@ -229,8 +230,8 @@ export const marksRepository = {
    *  only the entries they themselves own. */
   async softDeleteBatch(target: BatchTarget, deletedBy: string, studentIds?: string[]): Promise<number> {
     const query: Record<string, unknown> = {
-      schoolId: target.schoolId, examId: target.examId, class: target.class,
-      section: target.section, subjectName: target.subjectName, isDeleted: false,
+      schoolId: target.schoolId, examId: eq(target.examId), class: eq(target.class),
+      section: eq(target.section), subjectName: eq(target.subjectName), isDeleted: false,
     };
     if (studentIds?.length) query.studentId = { $in: studentIds };
 
@@ -243,8 +244,8 @@ export const marksRepository = {
   /** KPI strip counts for the marks-entry screen. */
   async getSummary(target: BatchTarget, totalStudentsInRoster: number): Promise<MarksSummary> {
     const records = await Marks.find({
-      schoolId: target.schoolId, examId: target.examId, class: target.class,
-      section: target.section, subjectName: target.subjectName, isDeleted: false,
+      schoolId: target.schoolId, examId: eq(target.examId), class: eq(target.class),
+      section: eq(target.section), subjectName: eq(target.subjectName), isDeleted: false,
     }).select('workflowStatus componentScores').lean<Pick<IMarks, 'workflowStatus' | 'componentScores'>[]>();
 
     const counts: Record<MarksWorkflowStatus, number> = {

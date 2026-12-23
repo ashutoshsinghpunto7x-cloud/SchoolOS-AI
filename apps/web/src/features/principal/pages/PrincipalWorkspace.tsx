@@ -15,9 +15,11 @@ import { useNeedsSubstitute } from '@/features/timetable/hooks/useTimetable';
 import { SubstitutionPlan, localDateString } from '@/features/timetable/components/SubstitutionPlan';
 import { getPrincipalPagePath } from '@/components/topbar/AppLauncherModal';
 import { PrincipalDesktopBento, PrincipalTodo } from '../components/PrincipalDesktopBento';
+import { MyAttendanceCard } from '@/features/teacher-workspace/components/MyAttendanceCard';
 import { useDragReorder } from '@/hooks/useDragReorder';
 import { useFeatureFlags } from '@/lib/featureFlags';
 import { NEW_DASHBOARD_UI_FLAG } from '@/hooks/useNewDashboardUi';
+import { PrincipalFeeStrip } from '@/features/finance-reports/components/PrincipalFeeStrip';
 
 // Principal home — every number on this page comes from the live API
 // (/principal/dashboard, attendance analytics, and the four pending-approval
@@ -43,6 +45,8 @@ const QUICK_LINKS: { label: string; path?: string; action?: 'half-day'; d: strin
   { label: 'Academic Plan', path: '/principal/academic-plan', d: 'M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13' },
   { label: 'Hiring', path: '/principal/recruitment', d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6M22 11h-6' },
   { label: 'Insights', path: '/principal/insights', d: 'M3 3v18h18M7 15l4-4 3 3 5-6' },
+  { label: 'Report Cards', path: '/term-report-cards', d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5' },
+  { label: 'Finance', path: '/principal/financial-reports', d: 'M12 3v18M5 21h14M3 8l4-4 4 4M13 8l4-4 4 4M3 8a4 4 0 0 0 8 0M13 8a4 4 0 0 0 8 0' },
   { label: 'Parent Feedback', path: '/principal/teacher-feedback', d: 'M12 17.3l-5.4 3.2 1.4-6.1L3.3 10.3l6.2-.5L12 4l2.5 5.8 6.2.5-4.7 4.1 1.4 6.1z' },
   { label: 'AI Hub', path: '/communication/agent-hub', d: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z' },
 ];
@@ -188,6 +192,7 @@ export const PrincipalWorkspace = () => {
         pendingEdits={pendingEdits}
         followUps={followUps}
         alerts={alerts}
+        fees={data?.fees}
         approvalsLoading={!leaves || !tests || !discounts || !changeRequests}
         onNavigate={navigate}
       />}
@@ -333,6 +338,12 @@ export const PrincipalWorkspace = () => {
           </div>
         </div>
 
+
+        {/* Fees at a glance (F5) */}
+        <PrincipalFeeStrip fees={data?.fees} onOpen={() => navigate('/principal/financial-reports')} />
+
+        {/* The principal's own check-in — same card teachers use (location-checked when the campus geofence is on) */}
+        <MyAttendanceCard className="bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs p-4" />
 
         {/* To do today — same list as the laptop, synced through the server */}
         <PrincipalTodo

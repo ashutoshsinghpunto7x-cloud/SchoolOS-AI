@@ -7,6 +7,8 @@ import { StaffAttendanceRecord } from '../staff-attendance/staff-attendance.mode
 import { Employee } from '../employees/employee.model';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { AuthContext } from '../../lib/auth-context';
+import { loadSubstituteDay } from '../timetable/substitute-day';
+import { classKey } from '../timetable/substitute-ranking';
 import { extractQueryParams, escapeRegex, dayOfWeekFor, addDaysISO } from './query-params';
 
 // ── Teachers & staff: leave, timetable, free periods, substitutes, late ──────
@@ -144,6 +146,47 @@ async function getSubstituteLeaderboard(ctx: AuthContext) {
   };
 }
 
+/** Periods whose teacher is on leave / absent on a day, with who covers each
+ *  (or nobody yet) — "who needs a substitute today", "who is covering 8B". */
+async function getSubstitutionsToday(ctx: AuthContext, message = '') {
+  const { p, date } = await resolveDate(ctx, message);
+  const [day, slots] = await Promise.all([
+    loadSubstituteDay(ctx.schoolId, date),
+    PeriodSlot.find({ schoolId: ctx.schoolId, isDeleted: false }).select('name orderIndex').lean<{ _id: unknown; name: string; orderIndex: number }[]>(),
+  ]);
+  const slotName = new Map(slots.map((s) => [String(s._id), s]));
+  const want = p.className ? classKey(p.className, p.section ?? '') : null;
+  const inScope = (c: string, s: string) => !want || classKey(c, s) === want || (!p.section && classKey(c) === classKey(p.className!));
+  const active = day.substitutes.filter((s) => s.status === 'active' && !s.isDeleted);
+  const coverBy = new Map(active.map((s) => [`${classKey(s.class, s.section)}|${s.slotId}`, s.substituteTeacherName]));
+  const order = (id: string) => slotName.get(id)?.orderIndex ?? 99;
+
+  const periods = day.periods
+    .filter((x) => day.absent.has(x.teacherId) && inScope(x.class, x.section))
+    .sort((a, b) => order(a.slotId) - order(b.slotId) || a.class.localeCompare(b.class))
+    .map((x) => ({
+      period: slotName.get(x.slotId)?.name ?? 'Period',
+      class: `${x.class}-${x.section}`,
+      subject: x.subjectName,
+      teacher: day.absent.get(x.teacherId)!.teacherName,
+      reason: day.absent.get(x.teacherId)!.reason === 'leave' ? 'on leave' : 'absent',
+      substitute: coverBy.get(`${classKey(x.class, x.section)}|${x.slotId}`) ?? null,
+    }));
+  // Substitutions entered for periods not tied to an absent teacher still answer "who is covering 8B".
+  const extra = active
+    .filter((s) => inScope(s.class, s.section) && !periods.some((x) => x.class === `${s.class}-${s.section}` && x.substitute === s.substituteTeacherName))
+    .map((s) => ({ period: slotName.get(s.slotId)?.name ?? 'Period', class: `${s.class}-${s.section}`, subject: s.subjectName, teacher: s.originalTeacherName ?? '—', reason: 'substitution', substitute: s.substituteTeacherName }));
+  const all = [...periods, ...extra];
+  return {
+    date, isSchoolDay: day.dayOfWeek !== 0,
+    scope: want ? `Class ${p.className}${p.section ? `-${p.section}` : ''}` : 'whole school',
+    teachersAway: [...day.absent.values()].map((a) => ({ name: a.teacherName, reason: a.reason === 'leave' ? 'on leave' : 'absent' })),
+    periodsNeedingCover: all.length,
+    uncovered: all.filter((x) => !x.substitute).length,
+    periods: all.slice(0, 60),
+  };
+}
+
 async function getLateStaff(ctx: AuthContext, message = '') {
   const { date } = await resolveDate(ctx, message);
   const records = await StaffAttendanceRecord.find({ schoolId: ctx.schoolId, date, status: 'late' })
@@ -164,5 +207,5 @@ async function getLateStaff(ctx: AuthContext, message = '') {
 }
 
 export const staffAssistantData = {
-  getTeachersOnLeave, getPendingLeaves, getTeacherSchedule, getFreeTeachers, getSubstituteLeaderboard, getLateStaff,
+  getTeachersOnLeave, getPendingLeaves, getTeacherSchedule, getFreeTeachers, getSubstituteLeaderboard, getLateStaff, getSubstitutionsToday,
 };

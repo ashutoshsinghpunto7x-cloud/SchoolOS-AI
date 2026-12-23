@@ -2,6 +2,7 @@ import { ClientSession } from 'mongoose';
 import { Student, IStudent, AdmissionStatus } from './student.model';
 import { CreateStudentInput, UpdateStudentInput } from './student.validation';
 import { classNameVariants } from '../../lib/class-name';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ export const studentRepository = {
   },
 
   async findById(id: string, schoolId: string): Promise<IStudent | null> {
-    return Student.findOne({ _id: id, schoolId, isDeleted: false }).lean<IStudent>();
+    return Student.findOne({ _id: eq(id), schoolId, isDeleted: false }).lean<IStudent>();
   },
 
   /** Batch lookup by id — used by bulk-create-parent-logins so the whole

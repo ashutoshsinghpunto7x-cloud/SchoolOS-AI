@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Communication, ICommunication, CommunicationType, CommStatus, CommProvider, CommDirection } from './communication.model';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Payload types ─────────────────────────────────────────────────────────────
 
@@ -55,13 +56,13 @@ export const communicationRepository = {
   },
 
   async findById(id: string, schoolId?: string): Promise<ICommunication | null> {
-    const filter: Record<string, unknown> = { _id: id };
+    const filter: Record<string, unknown> = { _id: eq(id) };
     if (schoolId) filter.schoolId = schoolId;
     return Communication.findOne(filter).lean<ICommunication>();
   },
 
   async updateById(id: string, data: UpdatePayload, schoolId?: string): Promise<ICommunication | null> {
-    const filter: Record<string, unknown> = { _id: id };
+    const filter: Record<string, unknown> = { _id: eq(id) };
     if (schoolId) filter.schoolId = schoolId;
     return Communication.findOneAndUpdate(
       filter,

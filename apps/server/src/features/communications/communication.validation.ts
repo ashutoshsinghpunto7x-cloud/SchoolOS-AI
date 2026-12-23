@@ -24,6 +24,10 @@ export const bulkWhatsAppSchema = z.object({
   section: z.string().trim().max(10).optional(),
   studentIds: z.array(z.string().min(1)).optional(),
   message: z.string({ required_error: 'Message is required' }).trim().min(1).max(4096),
+  /** The quick topic picked on the card; decides the WhatsApp template. */
+  topic: z.enum(['absent', 'fees_due', 'weather_holiday', 'custom']).default('custom'),
+  /** True when the topic's ready-made message was sent unedited. */
+  useTemplate: z.boolean().default(false),
 });
 
 export const bulkCallSchema = z.object({
@@ -34,6 +38,13 @@ export const bulkCallSchema = z.object({
   script: z.string().trim().min(1).max(4096).default('Hello, this is an important call from the school administration.'),
   voiceUrl: z.string().trim().max(2048).optional(),
   voiceId: z.string().trim().max(256).optional(),
+});
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD');
+export const callReportQuerySchema = z.object({
+  from: isoDay.optional(),
+  to: isoDay.optional(),
+  outcome: z.enum(['answered', 'not_reached', 'pending', 'test']).optional(),
 });
 
 // Called by n8n to update a communication record

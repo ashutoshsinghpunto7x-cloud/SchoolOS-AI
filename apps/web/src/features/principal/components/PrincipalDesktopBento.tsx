@@ -1,13 +1,14 @@
 import { useMemo, useState, type HTMLAttributes } from 'react';
-import { Check, Clock, Loader2, RefreshCw, Search } from 'lucide-react';
+import { Check, Clock, Loader2, MessageSquare, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import type { LeaveRequest, NeedsSubstituteEntry, PrincipalAlert, StaffPresenceEntry } from '@schoolos/types';
+import type { FeeCollectionSummary, LeaveRequest, NeedsSubstituteEntry, PrincipalAlert, StaffPresenceEntry } from '@schoolos/types';
+import { PrincipalFeeStrip } from '@/features/finance-reports/components/PrincipalFeeStrip';
 import { useStaffPresence } from '@/features/employees/hooks/useStaffAttendance';
+import { ManualStaffMark, time12 } from './StaffPresenceCard';
 import { useClassAttendanceOverviewLive, useRemindUnmarked } from '@/features/attendance/hooks/useAttendance';
 import { useUpcomingEvents } from '@/features/events/hooks/useEvents';
 import { localDateString } from '@/lib/date';
 import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
-import { WhatsAppMark } from '@/features/accountant-workspace/components/home/ui';
 import { PrincipalTodoCard } from './PrincipalTodoCard';
 import { ClassAttendancePopup, type ClassTileRow } from './ClassAttendancePopup';
 import {
@@ -45,6 +46,8 @@ const shortDate = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLo
 const firstName = (name: string) => name.split(' ')[0];
 
 export interface PrincipalDesktopBentoProps {
+  /** This academic year's fee position, from the principal dashboard. */
+  fees?: FeeCollectionSummary;
   firstName: string;
   greetingText: string;
   railItems: RailItem[];
@@ -98,6 +101,7 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
         <PrincipalTodo {...props} />
         <DesktopMessageParentsCard />
       </div>
+      <PrincipalFeeStrip fees={props.fees} onOpen={() => onNavigate('/principal/financial-reports')} className="mt-4" />
     </BentoShell>
   );
 }
@@ -254,13 +258,14 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
       )}
 
       {selectedPerson && (
-        <div className="mt-5 bg-white/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-4 text-[14px] text-[#1B2A4E]">
+        <div className="mt-5 bg-white/80 rounded-2xl px-4 py-3 text-[14px] text-[#1B2A4E]">
+        <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
             <b>{selectedPerson.fullName}</b>
             <span className="text-[#55607A]"> · {selectedPerson.designation}</span>
             <div className="text-[13px] text-[#55607A]">
               {selectedPerson.state === 'arrived'
-                ? `In school since ${selectedPerson.checkInTime ?? '—'}${selectedPerson.via ? ` (${selectedPerson.via})` : ''}`
+                ? `In school since ${time12(selectedPerson.checkInTime) || '—'}${selectedPerson.status === 'late' ? ' (late)' : ''}${selectedPerson.via ? ` (${selectedPerson.via === 'manual' ? 'marked by hand' : selectedPerson.via})` : ''}`
                 : selectedPerson.state === 'on_leave'
                   ? 'On approved leave today'
                   : selectedPerson.state === 'expected'
@@ -271,6 +276,9 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
           <button type="button" onClick={() => onNavigate('/principal/attendance-scanner')} className="text-[13px] font-semibold text-[#5F3DC4] hover:underline cursor-pointer shrink-0">
             Staff attendance →
           </button>
+        </div>
+          {/* Phone missing or location failed: mark them from here. */}
+          {selectedPerson.state !== 'on_leave' && <ManualStaffMark key={selectedPerson.employeeId} p={selectedPerson} />}
         </div>
       )}
 
@@ -320,12 +328,16 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
     return m;
   }, [rows]);
   const label = (r: { class: string; section: string }) => ((sectionsPerClass.get(r.class) ?? 0) > 1 ? `${r.class}${r.section}` : r.class);
-  const unmarked = rows.filter((r) => !r.marked);
+  const holiday = data?.nonSchoolDay === true;
+  const unmarked = holiday ? [] : rows.filter((r) => !r.marked);
   const marked = rows.length - unmarked.length;
   // Present % over the classes that have been marked (unmarked ones aren't "absent").
   const markedRows = rows.filter((r) => r.marked);
   const markedStudents = markedRows.reduce((s, r) => s + r.totalStudents, 0);
-  const rate = markedStudents > 0 ? Math.round((markedRows.reduce((s, r) => s + r.present, 0) / markedStudents) * 100) : null;
+  // One number everywhere: the server's rate (same as the phone home and the assistant).
+  const rate = data?.totals.attendanceRate !== undefined
+    ? data.totals.attendanceRate
+    : markedStudents > 0 ? Math.round((markedRows.reduce((s, r) => s + r.present, 0) / markedStudents) * 100) : null;
 
   const onRemind = async () => {
     try {
@@ -355,7 +367,8 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
               winter ? 'h-10 px-5 rounded-full bg-[#1E6B3A] hover:bg-[#185A30]' : 'h-11 px-4 rounded-[12px] bg-[#13713F] hover:bg-[#0E5C32]'
             }`}
           >
-            {remind.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : !winter && <WhatsAppMark className="w-4 h-4" />}
+            {/* It's an in-app chat message, not WhatsApp, so no WhatsApp logo. */}
+            {remind.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : !winter && <MessageSquare className="w-4 h-4" />}
             Remind all {unmarked.length}
           </button>
         )}
@@ -363,7 +376,7 @@ function ClassAttendanceCard({ onNavigate }: { onNavigate: (path: string) => voi
         Class attendance
         {!winter && rows.length > 0 && (
           <span className="block font-['DM_Sans',sans-serif] text-[14px] leading-[18px] font-normal text-[#3C5547]">
-            {marked} of {rows.length} marked{rate !== null && `, ${rate}% present`}
+            {holiday ? 'Holiday today: no attendance needed' : <>{marked} of {rows.length} marked{rate !== null && `, ${rate}% present`}</>}
           </span>
         )}
       </BentoTitle>

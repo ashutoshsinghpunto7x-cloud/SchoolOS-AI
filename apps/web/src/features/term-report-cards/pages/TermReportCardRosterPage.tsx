@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, AlertCircle, ChevronRight, Users, CheckCircle2, AlertTriangle, Download, Search, X } from 'lucide-react';
-import { useTermReportCardRoster } from '../hooks/useTermReportCard';
+import { ArrowLeft, AlertCircle, ChevronRight, Users, CheckCircle2, AlertTriangle, Download, Search, X, Loader2, RefreshCw, Send } from 'lucide-react';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { isPrincipalRole } from '@/features/auth/utils/roleHome';
+import { useTermReportCardRoster, useGenerateClassTermReportCards, usePublishClassTermReportCards } from '../hooks/useTermReportCard';
 
 function initials(name: string): string {
   return name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
@@ -15,6 +17,35 @@ export function TermReportCardRosterPage() {
   const { cls = '', section = '', academicYear = '' } = useParams();
   const navigate = useNavigate();
   const { data, isLoading, isError } = useTermReportCardRoster(cls, section, academicYear);
+  const { user } = useAuth();
+  const canPublish = user?.role === 'admin' || isPrincipalRole(user?.role);
+  const generateClass = useGenerateClassTermReportCards();
+  const publishClass = usePublishClassTermReportCards();
+  const [batchNote, setBatchNote] = useState<string | null>(null);
+
+  const all = data?.rows ?? [];
+  const counts = {
+    generated: all.filter((r) => r.hasReportCard).length,
+    published: all.filter((r) => r.status === 'published').length,
+    stale: all.filter((r) => r.isStale && r.status !== 'published').length,
+    warnings: all.filter((r) => r.hasReportCard && r.status !== 'published' && r.warningsCount > 0).length,
+  };
+  const clean = all.filter((r) => r.hasReportCard && r.status !== 'published' && !r.isStale && r.warningsCount === 0).length;
+
+  const runGenerate = async () => {
+    setBatchNote(null);
+    try {
+      const r = await generateClass.mutateAsync({ class: cls, section, academicYear });
+      setBatchNote(`${r.generated} card${r.generated === 1 ? '' : 's'} generated${r.withWarnings ? ` · ${r.withWarnings} with items to review` : ''}${r.skippedPublished ? ` · ${r.skippedPublished} published left as is` : ''}${r.failed.length ? ` · ${r.failed.length} failed (${r.failed.map((f) => f.fullName).join(', ')})` : ''}`);
+    } catch (err) { setBatchNote(err instanceof Error ? err.message : 'Could not generate the class'); }
+  };
+  const runPublish = async () => {
+    setBatchNote(null);
+    try {
+      const r = await publishClass.mutateAsync({ class: cls, section, academicYear });
+      setBatchNote(`${r.published} card${r.published === 1 ? '' : 's'} published${r.skipped.length ? ` · ${r.skipped.length} held back (marks changed or items to review)` : ''}`);
+    } catch (err) { setBatchNote(err instanceof Error ? err.message : 'Could not publish the class'); }
+  };
 
   const [search, setSearch] = useState('');
   const rows = useMemo(() => {
@@ -24,6 +55,8 @@ export function TermReportCardRosterPage() {
   }, [data, search]);
 
   const templateNotPublished = data?.template && data.template.status !== 'published';
+  const slots = data?.template?.examSlots;
+  const termDatesMissing = !!slots && [slots.firstTerm, slots.finalTerm].some((t) => !t?.startDate || !t?.endDate);
 
   return (
     <div className="min-h-screen bg-[#FBF8F3] dark:bg-transparent">
@@ -35,7 +68,7 @@ export function TermReportCardRosterPage() {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-[24px] font-bold text-gray-900 dark:text-white tracking-tight">Class {cls} – {section}</h1>
-            <p className="text-sm text-gray-500 dark:text-white/40 mt-1">{academicYear} · Pick a student to generate their report card.</p>
+            <p className="text-sm text-gray-500 dark:text-white/40 mt-1">{academicYear} · Generate the whole class, or pick a student.</p>
           </div>
           {!templateNotPublished && (data?.rows.length ?? 0) > 0 && (
             <button
@@ -52,6 +85,45 @@ export function TermReportCardRosterPage() {
           <div className="mt-4 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <p className="text-sm font-semibold text-amber-800">This class's report card template is still a draft — publish it before generating cards.</p>
+          </div>
+        )}
+
+        {!templateNotPublished && termDatesMissing && (
+          <div className="mt-4 bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800">
+              Term dates aren't set on this class's template, so each card's attendance covers the whole year.
+              Set them under Report Card Templates → Exam Mapping.
+            </p>
+          </div>
+        )}
+
+        {!templateNotPublished && all.length > 0 && (
+          <div className="mt-4 bg-white teacher-glass-card rounded-2xl border border-gray-100 shadow-sm p-4">
+            <p className="text-xs text-gray-500">
+              {counts.generated} of {all.length} generated · {counts.published} published
+              {counts.stale ? ` · ${counts.stale} need regenerating` : ''}
+              {counts.warnings ? ` · ${counts.warnings} with items to review` : ''}
+            </p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              <button
+                type="button" onClick={runGenerate} disabled={generateClass.isPending || publishClass.isPending}
+                className="h-9 px-3.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {generateClass.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                {generateClass.isPending ? 'Generating…' : counts.generated ? 'Regenerate all drafts' : 'Generate all'}
+              </button>
+              {canPublish && (
+                <button
+                  type="button" onClick={runPublish} disabled={!clean || generateClass.isPending || publishClass.isPending}
+                  className="h-9 px-3.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {publishClass.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  Publish {clean} ready card{clean === 1 ? '' : 's'}
+                </button>
+              )}
+            </div>
+            {batchNote && <p className="text-xs text-gray-600 mt-2">{batchNote}</p>}
           </div>
         )}
 
@@ -107,7 +179,15 @@ export function TermReportCardRosterPage() {
                   <p className="text-sm font-bold text-gray-900 truncate">{row.fullName}</p>
                   <p className="text-xs text-gray-400 mt-0.5">Roll {row.rollNumber ?? '—'}</p>
                 </div>
-                {row.warningsCount > 0 ? (
+                {row.status === 'published' ? (
+                  <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 rounded-full px-2 py-1 shrink-0">
+                    <CheckCircle2 className="w-3 h-3" /> Published
+                  </span>
+                ) : row.isStale ? (
+                  <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 rounded-full px-2 py-1 shrink-0">
+                    <AlertTriangle className="w-3 h-3" /> Marks changed
+                  </span>
+                ) : row.warningsCount > 0 ? (
                   <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 rounded-full px-2 py-1 shrink-0">
                     <AlertTriangle className="w-3 h-3" /> {row.warningsCount} warning{row.warningsCount === 1 ? '' : 's'}
                   </span>

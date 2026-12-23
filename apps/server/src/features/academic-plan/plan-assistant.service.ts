@@ -17,6 +17,7 @@ import {
   applyPlanOperations, planOperationSchema, ApplyResult, ChapterRef, PlanChange, PlanOperation, MAX_OPERATIONS,
 } from './plan-assistant.ops';
 import { buildPlanEditPrompt, buildPlanSelectionPrompt } from './plan-assistant.prompts';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Voice / chat editing of the Academic Plan ────────────────────────────────
 // interpret() never writes. apply() re-validates the approved operations against
@@ -216,7 +217,7 @@ async function askModel(
     logger.error('[PlanAssistant] AI call failed', { schoolId, err: (err as Error).message });
     throw new AppError('The AI service is busy or unreachable right now. Please try again in a moment.', 503, 'AI_UNAVAILABLE');
   }
-  recordUsage(result, schoolId);
+  recordUsage(result, schoolId, 'academic_plan_assistant');
 
   try {
     return modelReplySchema.parse(JSON.parse(result.content));
@@ -427,7 +428,7 @@ export const planAssistantService = {
     const summary = [...new Set(outcome.changes.map((c) => `${c.label} (${c.date})`))].slice(0, 4).join(', ');
     const version = plan.version + 1;
     const saved = await AcademicPlan.findOneAndUpdate(
-      { _id: input.planId, schoolId: ctx.schoolId, version: input.planVersion },
+      { _id: eq(input.planId), schoolId: ctx.schoolId, version: input.planVersion },
       {
         $set: { days: outcome.days, monthlyRows: outcome.monthlyRows, version },
         $push: {

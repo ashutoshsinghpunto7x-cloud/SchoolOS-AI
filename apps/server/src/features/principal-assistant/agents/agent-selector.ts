@@ -147,6 +147,7 @@ export const agentSelector = {
     topK = 3,
     contextHint?: string,
     allowedAgents?: Set<MicroAgentId>,
+    lexicalOnly = false,
   ): Promise<AgentMatch[]> {
     const combinedQuery = contextHint ? `${query} (${contextHint})` : query;
     const tokens = tokenizeAndExpand(combinedQuery);
@@ -155,7 +156,8 @@ export const agentSelector = {
       ? MICRO_AGENTS.filter((a) => allowedAgents.has(a.agentId))
       : MICRO_AGENTS;
 
-    const vectors = await ensureVectorIndex();
+    // Lexical-only skips the embedding call entirely (Tier 1 routing never needs it).
+    const vectors = lexicalOnly ? null : await ensureVectorIndex();
     let queryVec: Float32Array | null = null;
     if (vectors && openaiProvider.embed) {
       try {
@@ -219,10 +221,11 @@ export const agentSelector = {
     opts: RouteOptions,
     topK = 3,
     contextHint?: string,
+    lexicalOnly = false,
   ): Promise<{ scopedOptions: RouteOptions; selectedAgents: AgentMatch[] }> {
     const totalOptions = opts.navigation.length + opts.actions.length + opts.intents.length;
     if (totalOptions <= 18) {
-      const selectedAgents = await this.selectAgents(query, topK, contextHint);
+      const selectedAgents = await this.selectAgents(query, topK, contextHint, undefined, lexicalOnly);
       return { scopedOptions: opts, selectedAgents };
     }
 
@@ -232,7 +235,7 @@ export const agentSelector = {
     for (const o of opts.actions) availableAgents.add(resolveOptionOwner('action', o.id, o.description));
     for (const o of opts.intents) availableAgents.add(resolveOptionOwner('intent', o.id, o.description));
 
-    const selectedAgents = await this.selectAgents(query, topK, contextHint, availableAgents);
+    const selectedAgents = await this.selectAgents(query, topK, contextHint, availableAgents, lexicalOnly);
     // If all scores are 0 (completely ambiguous query), keep full options rather than guessing blindly
     if (!selectedAgents.length || selectedAgents[0].score === 0) {
       return { scopedOptions: opts, selectedAgents };

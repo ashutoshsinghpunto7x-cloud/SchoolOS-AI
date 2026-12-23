@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { communicationApi } from '../api/communication.api';
 import { OneClickParentBroadcastCard } from '../components/OneClickParentBroadcastCard';
 import { ProactiveAgentInsightsCard } from '../components/ProactiveAgentInsightsCard';
+import { VoiceCallReportCard } from '../components/VoiceCallReportCard';
 
 /**
  * Dedicated WhatsApp & AI Calling Agent Hub (/communication/agent-hub).
@@ -115,6 +116,9 @@ export const WhatsAppCallingDashboardPage = () => {
 
         {/* 1-Click Broadcast Console */}
         <OneClickParentBroadcastCard />
+
+        {/* Who was called and whether they picked up */}
+        <VoiceCallReportCard />
 
         {/* Recent Broadcast Jobs */}
         <div className="bg-white rounded-[18px] border border-[#E8E2D6] p-5 shadow-xs space-y-3">

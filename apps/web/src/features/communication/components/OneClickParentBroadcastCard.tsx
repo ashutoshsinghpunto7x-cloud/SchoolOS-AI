@@ -4,7 +4,8 @@ import { Check, Coins, Loader2, MessageSquare, PhoneCall, Search, Send } from 'l
 import { toast } from 'sonner';
 import { useStudentList } from '@/features/students/hooks/useStudents';
 import { communicationApi } from '../api/communication.api';
-import { useBulkCall, useBulkWhatsApp } from '../hooks/useCommunication';
+import { useBulkCall, useBulkSendJob, useBulkWhatsApp } from '../hooks/useCommunication';
+import type { BroadcastTopic } from '../api/communication.api';
 
 const DEFAULT_VOICE_URL = 'https://schoolos-voices.vercel.app/ward-is-absent.mp3';
 
@@ -56,6 +57,15 @@ export function OneClickParentBroadcastCard() {
 
   const bulkWhatsApp = useBulkWhatsApp();
   const bulkCall = useBulkCall();
+  const [whatsAppJobId, setWhatsAppJobId] = useState<string | null>(null);
+  const whatsAppJob = useBulkSendJob(whatsAppJobId);
+
+  // How each topic goes out on WhatsApp (approved template or plain text).
+  const topicPlans = useQuery({
+    queryKey: ['communications', 'broadcast-topics'],
+    queryFn: communicationApi.getBroadcastTopics,
+    staleTime: 5 * 60_000,
+  });
 
   const credits = useQuery({
     queryKey: ['communications', 'credits'],
@@ -184,6 +194,16 @@ export function OneClickParentBroadcastCard() {
         ? selectedSpecificIds
         : undefined;
 
+  const currentTopic = TOPIC_TEMPLATES.find((t) => t.id === topicId);
+  // The ready-made message, unedited, to the audience it was written for, goes
+  // out as that topic's own template; anything else goes as typed.
+  const useTemplate = Boolean(currentTopic && message.trim() === currentTopic.message.trim());
+  const sendAudience = isFeeMode ? 'fee_defaulters' : audience;
+  const plans = topicPlans.data?.topics ?? [];
+  const deliveryPlan = useTemplate && currentTopic?.audience === sendAudience
+    ? plans.find((p) => p.topic === topicId)
+    : plans.find((p) => p.topic === (topicId === 'weather_holiday' ? 'weather_holiday' : 'custom'));
+
   const validateBeforeSend = (): boolean => {
     if (!message.trim()) {
       toast.error('Please write a message first', { duration: 2000 });
@@ -212,13 +232,21 @@ export function OneClickParentBroadcastCard() {
     if (!validateBeforeSend()) return;
     try {
       const res = await bulkWhatsApp.mutateAsync({
-        audience: isFeeMode ? 'fee_defaulters' : audience,
+        audience: sendAudience,
         className: audience === 'class_parents' ? className.trim() : undefined,
         section: audience === 'class_parents' ? section.trim() : undefined,
         studentIds: activeStudentIds,
         message: message.trim(),
+        topic: (topicId as BroadcastTopic) || 'custom',
+        useTemplate,
       });
-      toast.success(`WhatsApp sent to ${res.totalRecipients} parents`, { duration: 2500 });
+      setWhatsAppJobId(res.jobId);
+      const told = res.alreadyTold ? ` (${res.alreadyTold} already told today, left out)` : '';
+      if (res.totalRecipients === 0) {
+        toast.info(`Nobody left to message${told}`, { duration: 3000 });
+      } else {
+        toast.success(`WhatsApp going out to ${res.totalRecipients} parent${res.totalRecipients === 1 ? '' : 's'}${told}`, { duration: 3000 });
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not send WhatsApp message', { duration: 2500 });
     }
@@ -515,6 +543,16 @@ export function OneClickParentBroadcastCard() {
         />
       </div>
 
+      {deliveryPlan && (
+        <p className={`text-[11px] rounded-lg px-2.5 py-1.5 border ${
+          deliveryPlan.delivery === 'template'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            : 'bg-amber-50 border-amber-200 text-amber-800'
+        }`}>
+          WhatsApp: {deliveryPlan.note}
+        </p>
+      )}
+
       {/* 3. Actions + Call Credit Cost Estimate */}
       <div className="text-[11px] text-[#55607A] flex items-center justify-between gap-2 flex-wrap">
         <span>
@@ -545,6 +583,17 @@ export function OneClickParentBroadcastCard() {
           Voice Call · {audienceLabel}
         </button>
       </div>
+      {whatsAppJobId && whatsAppJob.data && (
+        <div className="text-[11px] text-[#1B2A4E] flex items-center gap-2 flex-wrap">
+          {whatsAppJob.data.status === 'PROCESSING' && <Loader2 className="w-3 h-3 animate-spin text-[#254A9A]" />}
+          <span className="font-semibold">
+            {whatsAppJob.data.status === 'PROCESSING' ? 'Sending WhatsApp…' : 'WhatsApp finished:'}
+          </span>
+          <span className="text-emerald-700">{whatsAppJob.data.sent} sent</span>
+          <span className="text-red-600">{whatsAppJob.data.failed} failed</span>
+          <span className="text-[#55607A]">{whatsAppJob.data.skipped} skipped (no number, outside hours or limit)</span>
+        </div>
+      )}
     </div>
   );
 }

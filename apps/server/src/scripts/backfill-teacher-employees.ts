@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import path from 'path';
+import { employeeStatusForTeacher } from '../features/teachers/teacher-staff-status';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -53,7 +54,7 @@ async function backfill() {
       department: t.department,
       joiningDate: t.joiningDate,
       role: 'teacher',
-      status: t.employmentStatus === 'active' ? 'active' : 'inactive',
+      status: employeeStatusForTeacher(t.employmentStatus),
       teacherId: t._id.toString(),
       schoolId: t.schoolId,
       createdBy: 'backfill-teacher-employees',

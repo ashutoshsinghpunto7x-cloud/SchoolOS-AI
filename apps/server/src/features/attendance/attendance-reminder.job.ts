@@ -10,6 +10,7 @@ import { SchoolEvent } from '../events/event.model';
 import { Attendance } from './attendance.model';
 import { attendanceRepository } from './attendance.repository';
 import type { AuthContext } from '../../lib/auth-context';
+import { classKey, extraMarkersByClass } from './attendance-access';
 
 const LEADER_LOCK_KEY = 'locks:attendance-9am-reminder';
 const LEADER_LOCK_TTL_SECONDS = 600;
@@ -17,7 +18,7 @@ const LEADER_LOCK_TTL_SECONDS = 600;
 const SYSTEM_SENDER = { userId: 'system', displayName: 'SchoolOS AI', role: 'system' } as const;
 
 /** True on Sundays and on any school-wide holiday event covering `dateKey` (YYYY-MM-DD). */
-async function isNonSchoolDay(schoolId: string, dateKey: string): Promise<boolean> {
+export async function isNonSchoolDay(schoolId: string, dateKey: string): Promise<boolean> {
   // Day of week from the calendar date itself (no timezone drift).
   if (new Date(`${dateKey}T00:00:00Z`).getUTCDay() === 0) return true;
   const dayStart = new Date(`${dateKey}T00:00:00.000Z`);
@@ -38,24 +39,39 @@ async function isNonSchoolDay(schoolId: string, dateKey: string): Promise<boolea
  * principal's "Remind all" button.
  */
 export async function findUnmarkedClasses(schoolId: string, dateKey: string) {
-  const [classes, assignments, markedGroups] = await Promise.all([
+  const [classes, assignments, markedGroups, extra] = await Promise.all([
     SchoolClass.find({ schoolId }).select('name sections').lean<{ name: string; sections: string[] }[]>(),
     ClassTeacherAssignment.find({ schoolId }).lean<{ class: string; section: string; teacherId: string }[]>(),
     Attendance.aggregate<{ _id: { class: string; section: string } }>([
       { $match: { schoolId, date: dateKey, isDeleted: false } },
       { $group: { _id: { class: '$class', section: '$section' } } },
     ]),
+    extraMarkersByClass(schoolId, dateKey),
   ]);
 
-  const key = (c: string, s: string) => `${c.toLowerCase()}||${s.toLowerCase()}`;
+  const key = classKey;
   const marked = new Set(markedGroups.map((g) => key(g._id.class, g._id.section)));
   const teacherByClass = new Map(assignments.map((a) => [key(a.class, a.section), a.teacherId]));
+  // Everyone who should mark each class today: its class teacher, the teacher
+  // covering its first period and any teacher the principal appointed.
+  const markersByClass = new Map<string, string[]>();
+  for (const [k, t] of teacherByClass) markersByClass.set(k, [t]);
+  for (const [k, list] of extra) {
+    markersByClass.set(k, [...new Set([...(markersByClass.get(k) ?? []), ...list.map((x) => x.teacherId)])]);
+  }
 
-  const unmarked = classes
-    .flatMap((c) => c.sections.map((s) => ({ class: c.name, section: s })))
+  // The class list, plus any class that has a class teacher or someone due to
+  // mark it today: a school that never filled in its class list still gets reminders.
+  const all = new Map<string, { class: string; section: string }>();
+  for (const c of classes) for (const s of c.sections) all.set(key(c.name, s), { class: c.name, section: s });
+  for (const a of assignments) if (!all.has(key(a.class, a.section))) all.set(key(a.class, a.section), { class: a.class, section: a.section });
+  for (const [k, list] of extra) {
+    if (!all.has(k) && list[0]) all.set(k, { class: list[0].class, section: list[0].section });
+  }
+  const unmarked = [...all.values()]
     .filter((c) => !marked.has(key(c.class, c.section)))
     .sort((a, b) => a.class.localeCompare(b.class, undefined, { numeric: true }) || a.section.localeCompare(b.section));
-  return { unmarked, teacherByClass, key };
+  return { unmarked, teacherByClass, markersByClass, key };
 }
 
 /**
@@ -81,19 +97,19 @@ export async function runAttendanceReminders(
     try {
       if (await isNonSchoolDay(schoolId, dateKey)) continue;
 
-      const { unmarked, teacherByClass, key } = await findUnmarkedClasses(schoolId, dateKey);
+      const { unmarked, markersByClass, key } = await findUnmarkedClasses(schoolId, dateKey);
       if (unmarked.length === 0) continue;
 
       const ctx: AuthContext = { ...SYSTEM_SENDER, schoolId };
 
-      // 1) Each class teacher gets their own class(es).
+      // 1) Each class teacher (and first-period substitute / appointed teacher) gets their class(es).
       const perTeacher = new Map<string, string[]>();
       for (const c of unmarked) {
-        const teacherId = teacherByClass.get(key(c.class, c.section));
-        if (!teacherId) continue;
-        const list = perTeacher.get(teacherId) ?? [];
-        list.push(`${c.class}-${c.section}`);
-        perTeacher.set(teacherId, list);
+        for (const teacherId of markersByClass.get(key(c.class, c.section)) ?? []) {
+          const list = perTeacher.get(teacherId) ?? [];
+          list.push(`${c.class}-${c.section}`);
+          perTeacher.set(teacherId, list);
+        }
       }
       for (const [teacherId, labels] of perTeacher) {
         const already = await Notification.exists({

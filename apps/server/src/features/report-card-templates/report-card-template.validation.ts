@@ -61,6 +61,8 @@ export const createReportCardTemplateSchema = z.object({
   skillSections: z.array(templateSkillSectionSchema).default([]),
   gradingKey:    z.array(templateGradingKeyEntrySchema).default([]),
   examSlots:     templateExamSlotsSchema.default({ firstTerm: {}, finalTerm: {} }),
+  passPercent:        z.number().min(0).max(100).optional(),
+  subjectPassPercent: z.number().min(0).max(100).nullable().optional(),
 });
 
 export const updateReportCardTemplateSchema = createReportCardTemplateSchema

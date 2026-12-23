@@ -10,6 +10,7 @@ import { useStudentFees, useFeeSummary } from '../hooks/useFees';
 import { FeeCard } from '../components/FeeCard';
 import { PaymentTimeline } from '../components/PaymentTimeline';
 import { RecordPaymentModal } from '../components/RecordPaymentModal';
+import { useFeeAccess } from '../lib/feeAccess';
 import { PageContainer } from '@/components/workspace/PageContainer';
 import { feesApi } from '../api/fees.api';
 import { useQuery } from '@tanstack/react-query';
@@ -36,6 +37,7 @@ export function StudentFeeProfilePage() {
   const navigate       = useNavigate();
   const [activeTab, setActiveTab] = useState<Tab>('fees');
   const [payFee,    setPayFee]    = useState<FeeRecord | null>(null);
+  const { canWrite } = useFeeAccess();
 
   const { data: student, isLoading: studentLoading, isError: studentError } = useStudent(studentId!);
   const { data: feeRecords = [], isLoading: feesLoading } = useStudentFees(studentId!);
@@ -116,14 +118,14 @@ export function StudentFeeProfilePage() {
             </p>
             <p className="text-sm text-gray-400 mt-0.5">{student.parentPhone}</p>
           </div>
-          <button
+          {canWrite && <button
             onClick={() => navigate(`/fees/new?studentId=${student._id}&studentName=${encodeURIComponent(student.fullName)}`)}
             className="h-11 px-5 rounded-xl bg-[#1B2A4E] hover:bg-[#2C4177] flex items-center gap-2 text-sm font-bold text-white transition-colors shrink-0"
             type="button"
           >
             <PlusCircle className="w-4 h-4" />
             Assign Fee
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -179,7 +181,7 @@ export function StudentFeeProfilePage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {feeRecords.map((fee) => (
-              <FeeCard key={fee._id} fee={fee} onRecordPayment={setPayFee} />
+              <FeeCard key={fee._id} fee={fee} onRecordPayment={canWrite ? setPayFee : undefined} />
             ))}
           </div>
         )

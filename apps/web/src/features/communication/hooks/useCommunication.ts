@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { communicationApi } from '../api/communication.api';
 import { communicationEngineApi } from '../api/communication-engine.api';
+import type { BroadcastTopic } from '../api/communication.api';
 import type { CommStatus, CommunicationsQueryOptions, UpdateCommunicationPayload } from '@schoolos/types';
 
 const TERMINAL: CommStatus[] = ['COMPLETED', 'DELIVERED', 'READ', 'FAILED', 'CANCELLED'];
@@ -54,6 +55,8 @@ export const useBulkWhatsApp = () =>
       section?: string;
       studentIds?: string[];
       message: string;
+      topic?: BroadcastTopic;
+      useTemplate?: boolean;
     }) => communicationApi.bulkWhatsApp(payload),
   });
 

@@ -16,6 +16,7 @@ import { userRepository } from '../users/user.repository';
 import { nextSequence } from '../../lib/counter.model';
 import { employeeIdCounterKey, seedEmployeeIdSequence } from './employee-id.util';
 import { env } from '../../config/env';
+import { resolveOwnEmployee } from './own-employee';
 
 // Same bcrypt cost used for teacher-login provisioning (see teacher.service.ts)
 // — reused rather than reinventing a separate constant.
@@ -246,8 +247,19 @@ export const employeeService = {
 
   /** Used for teacher self-service checks (e.g. "is this my own attendance
    *  history?") — returns null rather than throwing when no linked Employee exists. */
+  /** The login's own staff record: by userId, else linked by login email (never creates one). */
   async getEmployeeByUserId(userId: string, schoolId: string): Promise<IEmployee | null> {
-    return employeeRepository.findByUserId(userId, schoolId);
+    return (await employeeRepository.findByUserId(userId, schoolId))
+      ?? resolveOwnEmployee({ userId, schoolId, displayName: '', role: '' }, null, () => generateEmployeeId(schoolId));
+  },
+
+  /** The caller's own staff record, linking or creating it when needed (see own-employee.ts). */
+  async resolveOwnEmployee(ctx: AuthContext): Promise<IEmployee | null> {
+    return resolveOwnEmployee(
+      ctx,
+      (data) => employeeRepository.create(data as Parameters<typeof employeeRepository.create>[0]),
+      () => generateEmployeeId(ctx.schoolId),
+    );
   },
 
   async updateEmployee(id: string, rawInput: unknown, ctx: AuthContext): Promise<IEmployee> {

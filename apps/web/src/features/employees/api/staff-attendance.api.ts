@@ -27,9 +27,10 @@ export const staffAttendanceApi = {
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },
 
-  async selfPunch(): Promise<StaffAttendanceScanResult> {
+  /** Check In / Check Out. Pass the device location while the school geofence is on — the server requires it then. */
+  async selfPunch(location?: GeoCheckInPayload): Promise<StaffAttendanceScanResult> {
     try {
-      const res = await apiClient.post<ApiResponse<StaffAttendanceScanResult>>(`${BASE}/me/punch`);
+      const res = await apiClient.post<ApiResponse<StaffAttendanceScanResult>>(`${BASE}/me/punch`, location ?? {});
       return res.data.data!;
     } catch (err) { throw new Error(extractErrorMessage(err)); }
   },

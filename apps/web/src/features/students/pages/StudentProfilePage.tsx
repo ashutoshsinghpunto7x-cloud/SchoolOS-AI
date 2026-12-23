@@ -67,6 +67,8 @@ export const StudentProfilePage = () => {
   const { mutateAsync: deleteStudent, isPending: deleting } = useDeleteStudent();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const canDelete = user?.role === 'admin' || user?.role === 'accountant';
+  // Same roles the server lets save a student (PATCH /students/:id).
+  const canEdit = user?.role === 'admin' || user?.role === 'reception' || user?.role === 'accountant';
 
   async function handleDelete() {
     if (!id) return;
@@ -152,7 +154,7 @@ export const StudentProfilePage = () => {
 
       {/* Action buttons */}
       <div className="flex flex-wrap gap-3 mb-8">
-        <button
+        {canEdit && <button
           onClick={() => navigate(`/students/${student._id}/edit`)}
           className="h-12 px-6 rounded-xl bg-[#1B2A4E] hover:bg-[#2C4177] active:bg-[#15223E]
                      flex items-center gap-2.5 text-sm font-bold text-white transition-colors duration-150"
@@ -160,7 +162,7 @@ export const StudentProfilePage = () => {
         >
           <Pencil className="w-4 h-4" />
           Edit Student
-        </button>
+        </button>}
         <button
           onClick={() => navigate(`/students/${student._id}/communications?action=call`)}
           className="h-12 px-6 rounded-xl bg-green-50 hover:bg-green-100

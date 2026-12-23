@@ -1,6 +1,7 @@
 import { ClientSession } from 'mongoose';
 import { FeeRecord, IFeeRecord, FeeStatus, FeeHead } from './fee.model';
 import { classNameVariants } from '../../lib/class-name';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -71,7 +72,7 @@ export const feeRepository = {
   },
 
   async findById(id: string, schoolId: string, session?: ClientSession): Promise<IFeeRecord | null> {
-    return FeeRecord.findOne({ _id: id, schoolId, isDeleted: false }).session(session ?? null).lean<IFeeRecord>();
+    return FeeRecord.findOne({ _id: eq(id), schoolId, isDeleted: false }).session(session ?? null).lean<IFeeRecord>();
   },
 
   async findAll(schoolId: string, opts: FindFeesOptions = {}): Promise<PaginatedFees> {
@@ -89,13 +90,13 @@ export const feeRepository = {
         { description: regex },
       ];
     }
-    if (opts.studentId)    query.studentId    = opts.studentId;
-    if (opts.class)        query.class        = opts.class;
-    if (opts.section)      query.section      = opts.section;
-    if (opts.feeHead)      query.feeHead      = opts.feeHead;
-    if (opts.status)       query.status       = opts.status;
-    if (opts.academicYear) query.academicYear = opts.academicYear;
-    if (opts.month)        query.month        = opts.month;
+    if (opts.studentId)    query.studentId    = eq(opts.studentId);
+    if (opts.class)        query.class        = eq(opts.class);
+    if (opts.section)      query.section      = eq(opts.section);
+    if (opts.feeHead)      query.feeHead      = eq(opts.feeHead);
+    if (opts.status)       query.status       = eq(opts.status);
+    if (opts.academicYear) query.academicYear = eq(opts.academicYear);
+    if (opts.month)        query.month        = eq(opts.month);
     if (opts.dueBefore || opts.dueAfter) {
       const dateRange: Record<string, Date> = {};
       if (opts.dueBefore) dateRange.$lte = new Date(opts.dueBefore);
@@ -103,12 +104,17 @@ export const feeRepository = {
       query.dueDate = dateRange;
     }
 
-    const sortField = opts.sortBy ?? 'dueDate';
     const sortDir   = opts.sortOrder === 'desc' ? -1 : 1;
+    // Fixed keys only: the sort field comes from the request.
+    const sortSpec: Record<string, 1 | -1> =
+      opts.sortBy === 'createdAt'   ? { createdAt: sortDir }
+      : opts.sortBy === 'totalAmount' ? { totalAmount: sortDir }
+      : opts.sortBy === 'balance'     ? { balance: sortDir }
+      : { dueDate: sortDir };
 
     const [records, total] = await Promise.all([
       FeeRecord.find(query)
-        .sort({ [sortField]: sortDir })
+        .sort(sortSpec)
         .skip(skip)
         .limit(limit)
         .lean<IFeeRecord[]>(),
@@ -125,8 +131,8 @@ export const feeRepository = {
     opts: { academicYear?: string; status?: FeeStatus } = {},
   ): Promise<IFeeRecord[]> {
     const query: Record<string, unknown> = { schoolId, studentId, isDeleted: false };
-    if (opts.academicYear) query.academicYear = opts.academicYear;
-    if (opts.status)       query.status       = opts.status;
+    if (opts.academicYear) query.academicYear = eq(opts.academicYear);
+    if (opts.status)       query.status       = eq(opts.status);
     return FeeRecord.find(query).sort({ dueDate: 1 }).lean<IFeeRecord[]>();
   },
 
@@ -162,9 +168,9 @@ export const feeRepository = {
     // numeral for the same grade, which otherwise causes an amount update to
     // silently skip every already-existing numeral-class record.
     const query: Record<string, unknown> = {
-      schoolId, class: { $in: classNameVariants(klass) }, feeHead, academicYear, isDeleted: false,
+      schoolId, class: { $in: classNameVariants(klass) }, feeHead: eq(feeHead), academicYear: eq(academicYear), isDeleted: false,
     };
-    if (month) query.month = month;
+    if (month) query.month = eq(month);
     else query.month = { $in: [null, undefined] };
     return FeeRecord.find(query).lean<IFeeRecord[]>();
   },
@@ -179,7 +185,7 @@ export const feeRepository = {
     month?: string,
   ): Promise<IFeeRecord | null> {
     const query: Record<string, unknown> = { schoolId, studentId, feeHead, academicYear, isDeleted: false };
-    if (month) query.month = month;
+    if (month) query.month = eq(month);
     else query.month = { $in: [null, undefined, ''] };
     return FeeRecord.findOne(query).lean<IFeeRecord>();
   },
@@ -192,7 +198,7 @@ export const feeRepository = {
     month: string,
     academicYear: string,
   ): Promise<IFeeRecord | null> {
-    return FeeRecord.findOne({ schoolId, studentId, feeHead, month, academicYear, isDeleted: false }).lean<IFeeRecord>();
+    return FeeRecord.findOne({ schoolId, studentId: eq(studentId), feeHead: eq(feeHead), month: eq(month), academicYear: eq(academicYear), isDeleted: false }).lean<IFeeRecord>();
   },
 
   /** Flip pending/partially_paid records past their due date to 'overdue'. Runs across all schools. */
@@ -218,9 +224,9 @@ export const feeRepository = {
       isDeleted: false,
       status: { $in: ['pending', 'partially_paid', 'overdue'] },
     };
-    if (opts.class)   query.class   = opts.class;
-    if (opts.section) query.section = opts.section;
-    if (opts.feeHead) query.feeHead = opts.feeHead;
+    if (opts.class)   query.class   = eq(opts.class);
+    if (opts.section) query.section = eq(opts.section);
+    if (opts.feeHead) query.feeHead = eq(opts.feeHead);
 
     const [records, total] = await Promise.all([
       FeeRecord.find(query).sort({ dueDate: 1 }).skip(skip).limit(limit).lean<IFeeRecord[]>(),
@@ -236,7 +242,7 @@ export const feeRepository = {
     data: Partial<IFeeRecord> & { updatedBy?: string },
   ): Promise<IFeeRecord | null> {
     return FeeRecord.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: data },
       { new: true, runValidators: true },
     ).lean<IFeeRecord>();
@@ -250,7 +256,7 @@ export const feeRepository = {
     updatedBy: string,
     session?: ClientSession,
   ): Promise<IFeeRecord | null> {
-    const record = await FeeRecord.findOne({ _id: id, schoolId, isDeleted: false }).session(session ?? null);
+    const record = await FeeRecord.findOne({ _id: eq(id), schoolId, isDeleted: false }).session(session ?? null);
     if (!record) return null;
 
     const newPaidAmount = record.paidAmount + paymentAmount;
@@ -295,10 +301,18 @@ export const feeRepository = {
     if (opts.academicYear) match.academicYear = opts.academicYear;
     if (opts.dueOnOrBefore) match.dueDate = { $lte: opts.dueOnOrBefore };
 
+    // One definition of "overdue" for every screen and the assistant: still
+    // unpaid and due before today (Indian calendar), whatever the stored status
+    // says — so the figure never depends on when the hourly sweep last ran.
+    const startOfTodayIst = new Date(`${new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)}T00:00:00+05:30`);
+    const unpaid = { $in: ['$status', ['pending', 'partially_paid', 'overdue']] };
+
     const agg = await FeeRecord.aggregate<{
       _id: FeeStatus;
       totalCharged: number;
       totalPaid: number;
+      outstanding: number;
+      overdue: number;
       count: number;
     }>([
       { $match: match },
@@ -307,6 +321,10 @@ export const feeRepository = {
           _id: '$status',
           totalCharged: { $sum: '$totalAmount' },
           totalPaid:    { $sum: '$paidAmount' },
+          // What is actually still owed: the maintained balance, which already
+          // takes discounts, waivers and fines into account.
+          outstanding:  { $sum: { $cond: [unpaid, { $max: [0, { $ifNull: ['$balance', 0] }] }, 0] } },
+          overdue:      { $sum: { $cond: [{ $and: [unpaid, { $lt: ['$dueDate', startOfTodayIst] }, { $gt: ['$balance', 0] }] }, 1, 0] } },
           count:        { $sum: 1 },
         },
       },
@@ -314,20 +332,22 @@ export const feeRepository = {
 
     let totalCharged    = 0;
     let totalCollected  = 0;
+    let totalOutstanding = 0;
     let overdueCount    = 0;
     let pendingCount    = 0;
 
     for (const row of agg) {
       totalCharged   += row.totalCharged;
       totalCollected += row.totalPaid;
-      if (row._id === 'overdue')   overdueCount += row.count;
-      if (row._id === 'pending' || row._id === 'partially_paid') pendingCount += row.count;
+      totalOutstanding += row.outstanding;
+      overdueCount   += row.overdue;
+      if (row._id === 'pending' || row._id === 'partially_paid' || row._id === 'overdue') pendingCount += row.count - row.overdue;
     }
 
     return {
       totalCharged,
       totalCollected,
-      totalOutstanding: totalCharged - totalCollected,
+      totalOutstanding: Math.round(totalOutstanding * 100) / 100,
       overdueCount,
       pendingCount,
     };

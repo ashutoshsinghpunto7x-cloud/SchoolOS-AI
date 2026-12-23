@@ -108,6 +108,12 @@ export function TeacherClassesPage() {
       }
     }
 
+    // Classes the teacher must mark today without teaching there (first-period cover, appointed).
+    for (const { class: cls, section } of data.attendanceDuties ?? []) {
+      const key = `${cls}||${section}`;
+      if (!seen.has(key)) seen.set(key, { cls, section, subjectCount: 0, isClassTeacher: false });
+    }
+
     return Array.from(seen.values()).sort((a, b) =>
       `${a.cls}${a.section}`.localeCompare(`${b.cls}${b.section}`),
     );

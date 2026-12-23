@@ -85,7 +85,13 @@ app.use(
 );
 
 // ── Body Parsing ──────────────────────────────────────────────────────────────
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  // Payment webhooks are signed over the exact bytes sent, so keep them.
+  verify: (req, _res, buf) => {
+    if (req.url?.startsWith('/api/v1/payment-webhooks/')) (req as typeof req & { rawBody?: Buffer }).rawBody = buf;
+  },
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 

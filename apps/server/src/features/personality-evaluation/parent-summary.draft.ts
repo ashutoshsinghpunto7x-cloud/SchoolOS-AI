@@ -38,6 +38,7 @@ export async function draftParentSummary(profile: PersonalityProfile, gender?: s
         temperature: 0.4,
         maxTokens: 1500,
         tier: 'reasoning',
+        usage: { feature: 'personality_parent_summary' },
       }),
       translationService.hindiNames([profile.name]),
     ]);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContext } from '../../lib/auth-context';
 
-vi.mock('./attendance-reminder.job', () => ({ findUnmarkedClasses: vi.fn() }));
+vi.mock('./attendance-reminder.job', () => ({ findUnmarkedClasses: vi.fn(), isNonSchoolDay: vi.fn(async () => false) }));
 vi.mock('../teachers/teacher.repository', () => ({ teacherRepository: { findByIds: vi.fn() } }));
 vi.mock('../users/user.repository', () => ({ userRepository: { findByEmails: vi.fn() } }));
 vi.mock('../audit/audit.service', () => ({ auditService: { log: vi.fn() } }));
@@ -13,7 +13,7 @@ vi.mock('../staff-chat/staff-chat.service', () => ({
 }));
 
 import { remindUnmarkedAttendance, joinClasses } from './attendance-remind.service';
-import { findUnmarkedClasses } from './attendance-reminder.job';
+import { findUnmarkedClasses, isNonSchoolDay } from './attendance-reminder.job';
 import { teacherRepository } from '../teachers/teacher.repository';
 import { userRepository } from '../users/user.repository';
 import { ChatMessage } from '../staff-chat/staff-chat.model';
@@ -35,6 +35,11 @@ function stubSchool() {
       [key('6', 'A'), 'T2'],
       [key('7', 'A'), 'T2'],
       // 9-A has no class teacher
+    ]),
+    markersByClass: new Map([
+      [key('4', 'B'), ['T1']],
+      [key('6', 'A'), ['T2']],
+      [key('7', 'A'), ['T2']],
     ]),
     key,
   });
@@ -93,6 +98,19 @@ describe('remindUnmarkedAttendance', () => {
     expect(res.unmarked).toEqual([]);
   });
 
+  it('also reminds the first-period substitute of a class that has no class teacher', async () => {
+    const found = await vi.mocked(findUnmarkedClasses).getMockImplementation()?.('S1', 'd');
+    vi.mocked(findUnmarkedClasses).mockResolvedValue({
+      ...(found as Awaited<ReturnType<typeof findUnmarkedClasses>>),
+      markersByClass: new Map([
+        [key('4', 'B'), ['T1']], [key('6', 'A'), ['T2']], [key('7', 'A'), ['T2']], [key('9', 'A'), ['T1']],
+      ]),
+    });
+    const res = await remindUnmarkedAttendance(ctx);
+    expect(vi.mocked(staffChatService.sendUrgentDirect)).toHaveBeenCalledWith('U1', expect.stringContaining('4-B and 9-A'), ctx, { actionPath: '/teacher/classes' });
+    expect(res.noTeacher).toEqual([]);
+  });
+
   it('does not ping a teacher again within the cooldown', async () => {
     vi.mocked(ChatMessage.exists).mockImplementation(((q: { roomKey: string }) =>
       Promise.resolve(q.roomKey.includes('U1') ? { _id: 'x' } : null)) as never);
@@ -111,10 +129,17 @@ describe('remindUnmarkedAttendance', () => {
   });
 
   it('does nothing when every class is marked', async () => {
-    vi.mocked(findUnmarkedClasses).mockResolvedValue({ unmarked: [], teacherByClass: new Map(), key });
+    vi.mocked(findUnmarkedClasses).mockResolvedValue({ unmarked: [], teacherByClass: new Map(), markersByClass: new Map(), key });
     vi.mocked(teacherRepository.findByIds).mockResolvedValue([] as never);
     const res = await remindUnmarkedAttendance(ctx);
     expect(res).toMatchObject({ unmarked: [], reminded: [], noTeacher: [] });
+    expect(staffChatService.sendUrgentDirect).not.toHaveBeenCalled();
+  });
+
+  it('pings nobody on a Sunday or school holiday (A3)', async () => {
+    vi.mocked(isNonSchoolDay).mockResolvedValueOnce(true);
+    const res = await remindUnmarkedAttendance(ctx);
+    expect(res).toMatchObject({ unmarked: [], reminded: [], nonSchoolDay: true });
     expect(staffChatService.sendUrgentDirect).not.toHaveBeenCalled();
   });
 });

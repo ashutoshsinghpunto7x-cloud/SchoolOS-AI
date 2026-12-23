@@ -1,6 +1,6 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { principalApi } from '../api/principal.api';
-import type { PrincipalDashboardData, TeachersSummaryData, PrincipalBriefingSummary, PrincipalRecruitmentDashboard } from '@schoolos/types';
+import type { PrincipalDashboardData, TeachersSummaryData, PrincipalRecruitmentDashboard } from '@schoolos/types';
 
 export const principalKeys = {
   all: ['principal'] as const,
@@ -41,9 +41,3 @@ export const useRecruitmentDashboard = () =>
     refetchInterval: 60 * 1000,
   });
 
-// On-demand action (not a query) — the Daily Briefing card's "Summarize with
-// AI" button calls this explicitly rather than on every dashboard load.
-export const useBriefingSummary = () =>
-  useMutation<PrincipalBriefingSummary, Error, void>({
-    mutationFn: principalApi.getBriefingSummary,
-  });

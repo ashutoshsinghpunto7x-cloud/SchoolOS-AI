@@ -1,9 +1,77 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BellRing, CheckCircle2, Clock, ExternalLink, Loader2, X } from 'lucide-react';
+import { BellRing, CheckCircle2, Clock, ExternalLink, Loader2, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ClassAttendanceOverviewRow, RemindUnmarkedResult } from '@schoolos/types';
-import { useRemindUnmarked } from '@/features/attendance/hooks/useAttendance';
+import { useAppointMarker, useClassMarkers, useRemindUnmarked, useRevokeMarker } from '@/features/attendance/hooks/useAttendance';
+import { useTeacherList } from '@/features/teachers/hooks/useTeachers';
+
+const REASON_LABEL = { first_period_substitute: 'covering first period', appointed: 'appointed', class_teacher: 'class teacher' } as const;
+
+/**
+ * Who else will mark this class today, and a picker to appoint someone (e.g.
+ * the class teacher is on leave). The appointee gets a notification and the
+ * class appears on their dashboard; the principal can remove them again.
+ */
+function MarkersSection({ cls, section, full }: { cls: string; section: string; full: string }) {
+  const { data } = useClassMarkers(cls, section);
+  const { data: teachers = [] } = useTeacherList();
+  const appoint = useAppointMarker();
+  const revoke = useRevokeMarker();
+  const [picking, setPicking] = useState(false);
+  const [teacherId, setTeacherId] = useState('');
+  const row = data?.classes[0];
+  const others = row?.others ?? [];
+  const taken = new Set([row?.classTeacher?.teacherId, ...others.map((o) => o.teacherId)]);
+
+  const save = () => appoint.mutate({ class: cls, section, teacherId }, {
+    onSuccess: () => {
+      toast.success(`${teachers.find((t) => t._id === teacherId)?.fullName ?? 'Teacher'} can mark ${full} today and has been notified`);
+      setPicking(false); setTeacherId('');
+    },
+    onError: (err) => toast.error((err as Error).message),
+  });
+
+  return (
+    <div className="mt-4 rounded-2xl border border-[#E8E2D6] p-3">
+      <div className="text-[14px] font-semibold text-[#1B2A4E]">Also marking today</div>
+      {others.length === 0 ? (
+        <p className="text-[13px] text-[#55607A] mt-1">Nobody else. Appoint a teacher if the class teacher is away.</p>
+      ) : (
+        <ul className="mt-1.5 space-y-1">
+          {others.map((o) => (
+            <li key={o.teacherId} className="flex items-center gap-2 text-[13px] text-[#1B2A4E]">
+              <span className="flex-1"><b>{o.name || 'Teacher'}</b> · {REASON_LABEL[o.reason]}</span>
+              {o.reason === 'appointed' && o.appointmentId && (
+                <button type="button" disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(o.appointmentId!, { onSuccess: () => toast.success(`${o.name} removed`), onError: (e) => toast.error((e as Error).message) })}
+                  className="text-[12px] font-semibold text-red-600 hover:underline disabled:opacity-50">Remove</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {picking ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <select aria-label={`Teacher to mark ${full}`} value={teacherId} onChange={(e) => setTeacherId(e.target.value)}
+            className="h-10 flex-1 min-w-[180px] rounded-xl border border-[#DEE2E6] px-2 text-[14px] text-[#1B2A4E]">
+            <option value="">Choose a teacher…</option>
+            {teachers.filter((t) => !taken.has(t._id)).map((t) => <option key={t._id} value={t._id}>{t.fullName}</option>)}
+          </select>
+          <button type="button" disabled={!teacherId || appoint.isPending} onClick={save}
+            className="h-10 px-4 rounded-xl bg-[#1B2A4E] text-white text-[14px] font-semibold disabled:opacity-50">
+            {appoint.isPending ? 'Saving…' : 'Appoint'}
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setPicking(true)}
+          className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#254A9A] hover:underline">
+          <UserPlus className="w-4 h-4" /> Appoint someone to mark {full}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export type ClassTileRow = ClassAttendanceOverviewRow;
 
@@ -19,6 +87,8 @@ export function ClassAttendancePopup({
   onOpenRegister: () => void;
 }) {
   const remind = useRemindUnmarked();
+  const { data: markers } = useClassMarkers(row.class, row.section);
+  const alsoMarking = markers?.classes[0]?.others.length ?? 0;
   const full = `${row.class}-${row.section}`;
   const defaultMessage = `Attendance for ${full} hasn't been marked yet today. Please mark it now.`;
   const [message, setMessage] = useState(defaultMessage);
@@ -41,8 +111,9 @@ export function ClassAttendancePopup({
         class: row.class, section: row.section, message: message.trim() === defaultMessage ? undefined : message.trim(),
       });
       if (res.reminded.length) {
-        setResult({ tone: 'ok', text: `Sent to ${res.reminded[0].teacherName}. It pops up on their screen until they open it.` });
-        toast.success(`Reminder sent to ${firstName(res.reminded[0].teacherName)}`);
+        const names = res.reminded.map((r) => r.teacherName).join(' and ');
+        setResult({ tone: 'ok', text: `Sent to ${names}. It pops up on their screen until they open it.` });
+        toast.success(`Reminder sent to ${res.reminded.map((r) => firstName(r.teacherName)).join(' and ')}`);
       } else if (res.recentlyReminded.length) {
         setResult({ tone: 'info', text: `${res.recentlyReminded[0]} was already reminded in the last 10 minutes, so no second message went. Try again a little later.` });
       } else if (res.noTeacher.length) {
@@ -109,8 +180,9 @@ export function ClassAttendancePopup({
                 />
               </>
             ) : (
-              <p className="mt-4 text-[14px] text-[#55607A]">There's no class teacher to remind. Assign one under Classes, or open the register and mark it yourself.</p>
+              <p className="mt-4 text-[14px] text-[#55607A]">There's no class teacher to remind. Assign one under Classes, appoint a teacher below, or open the register and mark it yourself.</p>
             )}
+            <MarkersSection cls={row.class} section={row.section} full={full} />
           </>
         )}
 
@@ -128,7 +200,7 @@ export function ClassAttendancePopup({
               className="h-11 px-5 rounded-full bg-[#1E6B3A] hover:bg-[#185A30] text-white text-[15px] font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
             >
               {remind.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <BellRing className="w-4 h-4" />}
-              Remind {firstName(teacher)}
+              Remind {firstName(teacher)}{alsoMarking ? ` + ${alsoMarking}` : ''}
             </button>
           )}
           {result?.tone === 'ok' && (

@@ -9,6 +9,7 @@ import { useFeeRecord, useUpdateFeeRecord } from '../hooks/useFees';
 import { FeeStatusBadge } from '../components/FeeStatusBadge';
 import { PaymentTimeline } from '../components/PaymentTimeline';
 import { RecordPaymentModal } from '../components/RecordPaymentModal';
+import { useFeeAccess } from '../lib/feeAccess';
 import { PageContainer } from '@/components/workspace/PageContainer';
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
@@ -45,6 +46,7 @@ export function FeeRecordDetailPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<Tab>('overview');
   const [showPayModal, setShowPayModal] = useState(false);
+  const { canWrite } = useFeeAccess();
   const [editingNotes, setEditingNotes] = useState(false);
   const [notesValue, setNotesValue]     = useState('');
 
@@ -157,6 +159,7 @@ export function FeeRecordDetailPage() {
       {/* Action buttons */}
       {canPay && (
         <div className="flex gap-3 mb-6">
+          {canWrite && (
           <button
             onClick={() => setShowPayModal(true)}
             className="h-11 px-6 rounded-xl bg-[#1B2A4E] hover:bg-[#2C4177] flex items-center gap-2 text-sm font-bold text-white transition-colors"
@@ -165,6 +168,7 @@ export function FeeRecordDetailPage() {
             <IndianRupee className="w-4 h-4" />
             Record Payment
           </button>
+          )}
           <button
             onClick={() => navigate(`/fees/student/${record.studentId}`)}
             className="h-11 px-5 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center gap-2 text-sm font-semibold text-gray-700 border border-gray-200 transition-colors"
@@ -248,7 +252,7 @@ export function FeeRecordDetailPage() {
               <StickyNote className="w-4 h-4 text-gray-400" />
               Internal Notes
             </h3>
-            {!editingNotes && (
+            {!editingNotes && canWrite && (
               <button
                 type="button"
                 onClick={() => { setNotesValue(record.notes ?? ''); setEditingNotes(true); }}

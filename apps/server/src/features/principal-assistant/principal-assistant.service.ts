@@ -13,7 +13,10 @@ import { admissionsIntents } from './admissions.intents';
 import { peopleIntents } from './people.intents';
 import { buildMorningBriefing, BRIEFING_PATTERN } from './briefing.data';
 import { buildAlertsReply, ALERTS_PATTERN } from './alerts.data';
-import { buildFormattingSystemPrompt } from './principal-assistant.prompts';
+import { buildWriteUpSystemPrompt, compactJson } from './principal-assistant.prompts';
+import { routeLocally } from './nlu/local-router';
+import { cannedReply } from './canned-replies';
+import { renderGeneric, needsModelWriteUp } from './reply-templates';
 import { principalAssistantActionService, ActionPreviewResult } from './principal-assistant.action.service';
 import { conversationStateStore } from './conversation-state.store';
 import {
@@ -21,7 +24,7 @@ import {
 } from './conversation-state';
 import { assertIntentAllowed, isIntentAllowed, SENSITIVE_INTENTS } from './intent-access';
 import { parseAttendanceClaim, checkAttendanceConsistency } from './attendance-math';
-import { extractQueryParams, escapeRegex } from './query-params';
+import { extractQueryParams, escapeRegex, seedQueryParamNames } from './query-params';
 import { peopleAssistantData } from './people.data';
 import { Teacher } from '../teachers/teacher.model';
 import { auditService } from '../audit/audit.service';
@@ -294,8 +297,23 @@ export const principalAssistantService = {
       ? { ...resolveFollowUp(message, state, today), message, deterministic: true, topicChanged: true }
       : resolveFollowUp(message, state, today);
     message = resolution.message;
+    const hindi = HAS_DEVANAGARI.test(message);
+
+    // Tier 0 — the zero-token local router reads the message once (concepts, class, dates, names).
+    const local = routeLocally(message, today);
+    const localMessage = message;
+    if (local.decision?.kind === 'unsupported' && local.unsupportedReason && local.unsupportedReason !== 'general') {
+      // A short "out of scope" message straight after another turn may be a follow-up ("and him?"), which the
+      // rewrite below can still resolve; everything else gets its fixed reply with no model call.
+      const mayBeFollowUp = local.unsupportedReason === 'out_of_scope' && !resolution.deterministic
+        && (history.length > 0 || !!describeState(state)) && message.split(/\s+/).length <= FOLLOW_UP_MAX_WORDS;
+      if (!mayBeFollowUp) {
+        logger.info('[PrincipalAssistant] Answered without a model', { schoolId: ctx.schoolId, route: `unsupported:${local.unsupportedReason}`, totalTokens: 0 });
+        return { type: 'text', reply: cannedReply(local.unsupportedReason, hindi) };
+      }
+    }
     // Fast deterministic check BEFORE any LLM rewrite so direct DB queries never wait on an LLM call.
-    const preWriteDeterministic = matchDeterministicRoute(message, ctx.role);
+    const preWriteDeterministic = matchDeterministicRoute(message, ctx.role, local);
     if (!preWriteDeterministic && !resolution.deterministic && !resolution.topicChanged && openaiProvider.isAvailable()) {
       message = await rewriteFollowUpWithLlm(message, history, state, ctx);
     }
@@ -356,6 +374,9 @@ export const principalAssistantService = {
       : (preWriteDeterministic ?? matchDeterministicRoute(message, ctx.role));
 
     if (!deterministicDecision && !openaiProvider.isAvailable()) {
+      // Not one school word: the model would only have said "none" anyway, so
+      // answer that without it rather than reporting an outage.
+      if (local.concepts.size === 0) return { type: 'text', reply: cannedReply('out_of_scope', hindi) };
       throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
     }
 
@@ -375,6 +396,7 @@ export const principalAssistantService = {
           },
           // A standalone question is routed without a hint from the previous one.
           resolution.topicChanged ? undefined : describeState(stateForTurn) || undefined,
+          message === localMessage ? local : undefined,
         );
     } catch (err) {
       logger.error('[PrincipalAssistant] Routing call failed', { schoolId: ctx.schoolId, err: (err as Error).message });
@@ -384,7 +406,13 @@ export const principalAssistantService = {
         'AI_UNAVAILABLE',
       );
     }
-    if (!deterministicDecision) recordUsage(routing.usage, ctx.schoolId);
+    if (!deterministicDecision) {
+      recordUsage(routing.usage, ctx.schoolId);
+      logger.info('[PrincipalAssistant] Tier 1 routing', {
+        schoolId: ctx.schoolId, options: routing.optionCount, tokens: routing.usage.totalTokens, decision: `${routing.decision.kind}:${routing.decision.id ?? '-'}`,
+      });
+      if (routing.names) await seedQueryParamNames(message, ctx, routing.names);
+    }
     const { kind, id: routedId } = routing.decision;
 
     const baseOutcome = { message, topicChanged: resolution.topicChanged };
@@ -417,10 +445,16 @@ export const principalAssistantService = {
 
     if (intentId === UNSUPPORTED_INTENT) {
       const isDestructive = /\b(delete|wipe|drop|erase|destroy)\b.*\b(all|database|records|everyone|students?|teachers?)\b/i.test(message);
+      // Only drafting / how-to / advice requests ("draft a circular about winter timings") get a model answer.
+      const wantsGeneralAnswer = local.unsupportedReason === 'general' || local.concepts.has('DRAFT')
+        || routeLocally(message, today).concepts.has('DRAFT');
+      if (!isDestructive && !wantsGeneralAnswer) {
+        return { type: 'text', reply: cannedReply('out_of_scope', hindi) };
+      }
       if (!isDestructive && openaiProvider.isAvailable()) {
         try {
           const aiReply = await openaiProvider.complete({
-            tier: 'reasoning',
+            tier: 'fast',
             systemPrompt:
               'You are the SchoolOS AI Copilot assisting a school leader or teacher. Act as a highly efficient administrative co-pilot, not a helpful guide. ' +
               'Answer general school-related questions (drafting circulars/notices, academic planning advice, teaching strategies, school policy templates, or explaining how to use SchoolOS) with professional brevity and functional accuracy in the same language (English, Hindi, or Hinglish) as the user. ' +
@@ -428,7 +462,7 @@ export const principalAssistantService = {
               'CRITICAL: Never invent or guess live database counts (attendance numbers, fee amounts, student marks). If the user is asking for live school records that were not matched, state plainly which specific class, student, or report to name.',
             userPrompt: message,
             temperature: 0.3,
-            maxTokens: 450,
+            maxTokens: 350,
           });
           recordUsage(aiReply, ctx.schoolId);
           const text = ensureReply(aiReply.content);
@@ -510,7 +544,7 @@ export const principalAssistantService = {
       // A one-day attendance answer is stated by code, not by the model: "is X present today"
       // must never be phrased from numbers it could mix up with the rest of the class.
       const direct = (data as { directAnswer?: string } | null)?.directAnswer;
-      if (direct && !HAS_DEVANAGARI.test(message)) {
+      if (direct && !hindi) {
         const matched = (data as { matches?: StudentMatch[] }).matches;
         await remember(ctx, stateForTurn, {
           ...baseOutcome, reply: direct, intentId,
@@ -521,31 +555,32 @@ export const principalAssistantService = {
         return { type: 'text', reply: direct };
       }
 
-      // Step 3 — Zero-LLM deterministic formatting for simple DB answers; otherwise tiered OpenAI formatting.
-      const deterministicText = formatDeterministicData(intentId, data, HAS_DEVANAGARI.test(message));
-      const userPrompt = `Data (JSON):\n${JSON.stringify(data, null, 2)}\n\nPrincipal's question: ${message}`;
+      // Step 3 — the reply is written by code (reply-templates.ts). A model writes it only when the
+      // Principal asks for reasoning — why / explain / compare / suggest — and then sees compact JSON.
+      const writeUp = needsModelWriteUp(message) && openaiProvider.isAvailable();
+      const codeText = writeUp ? null : (formatDeterministicData(intentId, data, hindi, message) ?? renderGeneric(intentId, data, hindi));
       let reply: string;
       let totalTokens = routerUsage.totalTokens;
-      if (deterministicText) {
-        reply = deterministicText;
+      if (codeText) {
+        reply = codeText;
       } else if (!openaiProvider.isAvailable()) {
-        reply = plainFallback(data);
+        reply = renderGeneric(intentId, data, hindi) ?? plainFallback(data);
       } else {
         try {
           const result = await openaiProvider.complete({
             tier: REASONING_INTENTS.has(intentId) ? 'reasoning' : 'fast',
-            systemPrompt: buildFormattingSystemPrompt(),
-            userPrompt,
-            temperature: 0.4,
-            maxTokens: 600,
+            systemPrompt: buildWriteUpSystemPrompt(),
+            userPrompt: `Data: ${compactJson(data)}\nQuestion: ${message}`,
+            temperature: 0.3,
+            maxTokens: 350,
           });
           recordUsage(result, ctx.schoolId);
           totalTokens += result.totalTokens;
           reply = ensureReply(result.content);
-          if (reply === FALLBACK_REPLY) reply = plainFallback(data);
+          if (reply === FALLBACK_REPLY) reply = renderGeneric(intentId, data, hindi) ?? plainFallback(data);
         } catch (err) {
-          logger.error('[PrincipalAssistant] Formatting failed — returning plain data', { schoolId: ctx.schoolId, err: (err as Error).message });
-          reply = plainFallback(data);
+          logger.error('[PrincipalAssistant] Write-up failed — returning the data as text', { schoolId: ctx.schoolId, err: (err as Error).message });
+          reply = renderGeneric(intentId, data, hindi) ?? plainFallback(data);
         }
       }
 

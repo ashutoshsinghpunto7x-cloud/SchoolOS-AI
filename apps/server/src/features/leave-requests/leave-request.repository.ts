@@ -47,8 +47,10 @@ export const leaveRequestRepository = {
   },
 
   async markApproved(id: string, reviewedByName: string): Promise<ILeaveRequest | null> {
-    return LeaveRequest.findByIdAndUpdate(
-      id,
+    // Claims the request only while it is still pending, so two reviewers
+    // tapping at once cannot both approve (or approve + reject) it.
+    return LeaveRequest.findOneAndUpdate(
+      { _id: id, status: 'pending' },
       { $set: { status: 'approved', reviewedByName, reviewedAt: new Date() } },
       { new: true },
     ).lean<ILeaveRequest>();
@@ -59,8 +61,8 @@ export const leaveRequestRepository = {
     reviewedByName: string,
     reviewNote?: string,
   ): Promise<ILeaveRequest | null> {
-    return LeaveRequest.findByIdAndUpdate(
-      id,
+    return LeaveRequest.findOneAndUpdate(
+      { _id: id, status: 'pending' },
       { $set: { status: 'rejected', reviewedByName, reviewNote, reviewedAt: new Date() } },
       { new: true },
     ).lean<ILeaveRequest>();

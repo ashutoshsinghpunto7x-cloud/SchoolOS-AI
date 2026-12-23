@@ -30,7 +30,7 @@ export const createTeacherSchema = z.object({
   }).optional(),
   experienceYears: z.number().int().min(0).max(60).optional(),
   joiningDate:     z.string().optional(),
-  employmentStatus:z.enum(EMPLOYMENT_STATUSES).default('applicant'),
+  employmentStatus:z.enum(EMPLOYMENT_STATUSES).default('active'),
   tags:            z.array(z.string().max(30).trim()).max(20).default([]),
   remarks:         z.string().max(500).optional(),
   emergencyContact:z.object({

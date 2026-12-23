@@ -14,6 +14,9 @@ export const NOTIFICATION_CHANNELS: NotificationChannel[] = ['whatsapp', 'email'
 
 export type NotificationType =
   | 'ATTENDANCE_ABSENT'
+  /** "Sorry, {{student_name}} was marked present after all" — sent once to a
+   *  parent who was told about an absence the school then corrected. */
+  | 'ATTENDANCE_CORRECTION'
   | 'FEE_REMINDER'
   | 'FEE_DEFAULTER'
   | 'FEE_PAYMENT_RECEIPT'
@@ -44,6 +47,11 @@ interface NotificationTypeMeta {
 }
 
 export const NOTIFICATION_TYPES: Record<NotificationType, NotificationTypeMeta> = {
+  ATTENDANCE_CORRECTION: {
+    label: 'Attendance — Absence corrected',
+    placeholders: ['student_name', 'class', 'section', 'date', 'school_name'],
+    defaultChannel: 'whatsapp',
+  },
   ATTENDANCE_ABSENT: {
     label: 'Attendance — Absent',
     placeholders: ['student_name', 'class', 'section', 'date', 'school_name'],

@@ -12,7 +12,27 @@ import { IFeeDiscountRequest } from './fee-discount-request.model';
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
+import mongoose from 'mongoose';
+import { FeeRecord, IFeeRecord, FeeStatus } from './fee.model';
 import type { FeeHead } from './fee.model';
+import { FeeDiscountRequest } from './fee-discount-request.model';
+import { Student } from '../students/student.model';
+
+/**
+ * A tuition record re-priced with a new standing discount. A discount that
+ * clears what is left marks the fee "waived" when nothing was ever paid on it
+ * (it was forgiven, not paid) and "paid" when earlier payments settled the
+ * rest; otherwise the record keeps an outstanding status.
+ */
+export function rediscountTuition(
+  record: Pick<IFeeRecord, 'totalAmount' | 'fineAmount' | 'waivedAmount' | 'paidAmount' | 'status'>,
+  discount: number,
+): { balance: number; status: FeeStatus } {
+  const balance = Math.max(0, Math.round((record.totalAmount + (record.fineAmount ?? 0) - discount - (record.waivedAmount ?? 0) - (record.paidAmount ?? 0)) * 100) / 100);
+  if (balance === 0) return { balance, status: (record.paidAmount ?? 0) > 0 ? 'paid' : 'waived' };
+  if ((record.paidAmount ?? 0) > 0) return { balance, status: 'partially_paid' };
+  return { balance, status: record.status === 'overdue' ? 'overdue' : 'pending' };
+}
 
 /** A given academic month + "2024-25" → the actual calendar due date (10th of
  *  that month) — April..December fall in the year the academic year starts,
@@ -213,9 +233,15 @@ export const feeStructureService = {
 
   /**
    * Approving sets the student's standing discount (applied automatically to
-   * every future auto-generated fee record) and immediately re-discounts any
-   * currently outstanding fee records — so the very next collection already
-   * shows the decided amount, per the accountant/principal workflow.
+   * every future auto-generated monthly tuition record) and re-discounts the
+   * student's currently outstanding TUITION records, so the very next
+   * collection already shows the decided amount. Other fee heads (admission,
+   * exam, transport…) are never touched: the concession is a monthly tuition
+   * discount, exactly as future months apply it.
+   *
+   * The request is claimed with a status condition and every write runs in one
+   * transaction, so two quick taps cannot both approve and a crash cannot leave
+   * the student discounted with the fee records unchanged.
    */
   async approveDiscountRequest(id: string, rawInput: unknown, ctx: AuthContext): Promise<IFeeDiscountRequest> {
     const { reviewNote } = reviewDiscountRequestSchema.parse(rawInput);
@@ -224,34 +250,53 @@ export const feeStructureService = {
     if (!request) throw new NotFoundError('Discount request');
     if (request.status !== 'pending') throw new ValidationError('This request has already been reviewed.');
 
-    const updated = await feeDiscountRequestRepository.markApproved(id, ctx.schoolId, ctx.displayName, reviewNote);
-    if (!updated) throw new NotFoundError('Discount request');
+    let updated: IFeeDiscountRequest | null = null;
+    const changed: Array<{ id: string; month?: string; before: number; after: number; status: string }> = [];
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        changed.length = 0;
+        updated = await FeeDiscountRequest.findOneAndUpdate(
+          { _id: id, schoolId: ctx.schoolId, status: 'pending' },
+          { $set: { status: 'approved', reviewedByName: ctx.displayName, reviewNote, reviewedAt: new Date() } },
+          { new: true, session },
+        ).lean<IFeeDiscountRequest>();
+        if (!updated) throw new ValidationError('This request has already been reviewed.');
 
-    await studentRepository.updateApprovedDiscount(request.studentId, ctx.schoolId, request.requestedAmount, request.reason);
+        const student = await Student.findOneAndUpdate(
+          { _id: request.studentId, schoolId: ctx.schoolId, isDeleted: false },
+          { $set: { approvedDiscountAmount: request.requestedAmount, approvedDiscountReason: request.reason } },
+          { new: true, session },
+        ).lean();
+        if (!student) throw new NotFoundError('Student');
 
-    // Re-discount currently outstanding fee records for this student so the
-    // decided amount is reflected right away, not just for future months.
-    const outstanding = await feeRepository.findByStudent(ctx.schoolId, request.studentId, {});
-    for (const record of outstanding) {
-      if (record.status === 'paid' || record.status === 'waived') continue;
-      const newBalance = Math.max(0, record.totalAmount + record.fineAmount - request.requestedAmount - record.waivedAmount - record.paidAmount);
-      await feeRepository.update(String((record as unknown as { _id: { toString(): string } })._id), ctx.schoolId, {
-        discountAmount: request.requestedAmount,
-        discountReason: request.reason,
-        balance: newBalance,
-        status: newBalance === 0 ? 'paid' : record.status,
-        updatedBy: ctx.displayName,
+        const outstanding = await FeeRecord.find({
+          schoolId: ctx.schoolId, studentId: request.studentId, isDeleted: false,
+          feeHead: 'tuition', status: { $nin: ['paid', 'waived'] },
+        }).session(session).lean<IFeeRecord[]>();
+
+        for (const record of outstanding) {
+          const next = rediscountTuition(record, request.requestedAmount);
+          await FeeRecord.updateOne(
+            { _id: record._id, schoolId: ctx.schoolId },
+            { $set: { discountAmount: request.requestedAmount, discountReason: request.reason, balance: next.balance, status: next.status, updatedBy: ctx.displayName } },
+            { session },
+          );
+          changed.push({ id: String(record._id), month: record.month, before: record.balance, after: next.balance, status: next.status });
+        }
       });
+    } finally {
+      await session.endSession();
     }
 
     auditService.log({
       userId: ctx.userId, userDisplayName: ctx.displayName,
       action: 'fee.discount_approved', resource: 'fee_discount_requests', resourceId: id,
-      details: { studentId: request.studentId, amount: request.requestedAmount },
+      details: { studentId: request.studentId, amount: request.requestedAmount, tuitionRecordsChanged: changed },
       ip: ctx.ip, schoolId: ctx.schoolId,
     });
 
-    return updated;
+    return updated!;
   },
 
   async rejectDiscountRequest(id: string, rawInput: unknown, ctx: AuthContext): Promise<IFeeDiscountRequest> {
@@ -261,8 +306,9 @@ export const feeStructureService = {
     if (!request) throw new NotFoundError('Discount request');
     if (request.status !== 'pending') throw new ValidationError('This request has already been reviewed.');
 
+    // The status condition in markRejected means a request approved a moment ago is not overwritten.
     const updated = await feeDiscountRequestRepository.markRejected(id, ctx.schoolId, ctx.displayName, reviewNote);
-    if (!updated) throw new NotFoundError('Discount request');
+    if (!updated) throw new ValidationError('This request has already been reviewed.');
 
     auditService.log({
       userId: ctx.userId, userDisplayName: ctx.displayName,

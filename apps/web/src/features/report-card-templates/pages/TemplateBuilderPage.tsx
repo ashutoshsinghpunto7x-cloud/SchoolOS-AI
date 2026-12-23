@@ -42,6 +42,9 @@ export const TemplateBuilderPage = () => {
   const [skillSections, setSkillSections] = useState<TemplateSkillSection[]>([]);
   const [gradingKey, setGradingKey] = useState<TemplateGradingKeyEntry[]>([]);
   const [examSlots, setExamSlots] = useState<TemplateExamSlots>({ firstTerm: {}, finalTerm: {} });
+  // Promotion rule. Blank pass mark = the default 33 %; blank subject minimum = off.
+  const [passPercent, setPassPercent] = useState('');
+  const [subjectPassPercent, setSubjectPassPercent] = useState('');
 
   useEffect(() => {
     if (!existing) return;
@@ -51,19 +54,34 @@ export const TemplateBuilderPage = () => {
     setSkillSections(existing.skillSections);
     setGradingKey(existing.gradingKey);
     setExamSlots(existing.examSlots);
+    setPassPercent(typeof existing.passPercent === 'number' ? String(existing.passPercent) : '');
+    setSubjectPassPercent(typeof existing.subjectPassPercent === 'number' ? String(existing.subjectPassPercent) : '');
   }, [existing]);
+
+  const percentOrNull = (v: string): number | null => {
+    if (!v.trim()) return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 100 ? n : NaN;
+  };
 
   const save = async () => {
     if (!cls.trim() || !academicYear.trim()) {
       toast.error('Class and academic year are required');
       return;
     }
+    const pass = percentOrNull(passPercent);
+    const subjectPass = percentOrNull(subjectPassPercent);
+    if (Number.isNaN(pass) || Number.isNaN(subjectPass)) {
+      toast.error('Pass marks must be a percentage between 0 and 100');
+      return;
+    }
+    const rule = { passPercent: pass ?? undefined, subjectPassPercent: subjectPass };
     try {
       if (isEdit) {
-        await updateTemplate({ subjects, skillSections, gradingKey, examSlots });
+        await updateTemplate({ subjects, skillSections, gradingKey, examSlots, ...rule });
         toast.success('Template saved');
       } else {
-        const created = await createTemplate({ class: cls, academicYear, subjects, skillSections, gradingKey, examSlots });
+        const created = await createTemplate({ class: cls, academicYear, subjects, skillSections, gradingKey, examSlots, ...rule });
         toast.success('Template created');
         navigate(`/report-card-templates/${created._id}/edit`);
       }
@@ -175,7 +193,33 @@ export const TemplateBuilderPage = () => {
         <div className="p-6">
           {tab === 'Subjects' && <SubjectMarksEditor subjects={subjects} onChange={setSubjects} />}
           {tab === 'Skill Sections' && <SkillSectionsEditor sections={skillSections} onChange={setSkillSections} />}
-          {tab === 'Grading Key' && <GradingKeyEditor entries={gradingKey} onChange={setGradingKey} />}
+          {tab === 'Grading Key' && (
+            <>
+              <GradingKeyEditor entries={gradingKey} onChange={setGradingKey} />
+              <div className="mt-6 pt-5 border-t border-gray-100">
+                <p className="text-sm font-semibold text-gray-800">Promotion rule</p>
+                <p className="text-xs text-gray-500 mt-0.5">Decides "Promoted" on the final card. Leave blank for the usual 33% overall.</p>
+                <div className="mt-3 flex flex-wrap gap-4">
+                  <label className="text-xs text-gray-600">
+                    Overall pass mark (%)
+                    <input
+                      type="number" min={0} max={100} inputMode="decimal" placeholder="33"
+                      value={passPercent} onChange={(e) => setPassPercent(e.target.value)}
+                      className="mt-1 block w-32 rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs text-gray-600">
+                    Each subject at least (%)
+                    <input
+                      type="number" min={0} max={100} inputMode="decimal" placeholder="Off"
+                      value={subjectPassPercent} onChange={(e) => setSubjectPassPercent(e.target.value)}
+                      className="mt-1 block w-32 rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
+              </div>
+            </>
+          )}
           {tab === 'Exam Mapping' && <ExamSlotPicker cls={cls} examSlots={examSlots} onChange={setExamSlots} />}
         </div>
       </div>

@@ -85,6 +85,8 @@ export interface ICommunicationSettings {
   pushEnabled: boolean;
   attendanceAutoNotify: boolean;
   feeReminderAutoNotify: boolean;
+  /** Day of the month (1–28) the automatic fee reminder goes out, 10:30 AM IST. */
+  feeReminderDayOfMonth: number;
   /** HH:mm 24-hour, IST — outside this window, sends are queued as SKIPPED rather than fired immediately. */
   workingHoursStart: string;
   workingHoursEnd: string;
@@ -96,6 +98,14 @@ export interface ICommunicationSettings {
    *  delivery — configurable so a school can switch to a differently-named
    *  approved template later without a code change. */
   feeReceiptWhatsappTemplate: string;
+}
+
+/** Cash and bank balances the school brought forward, so the balance sheet can
+ *  start from real figures instead of from zero at the first recorded entry. */
+export interface IFinanceOpening {
+  asOf: Date;
+  cash: number;
+  bank: number;
 }
 
 export interface ISchoolSettings extends Document {
@@ -119,6 +129,7 @@ export interface ISchoolSettings extends Document {
   attendanceEditPolicy: IAttendanceEditPolicy;
   reportCardBranding: IReportCardBranding;
   communicationSettings: ICommunicationSettings;
+  financeOpening?: IFinanceOpening;
   updatedBy?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -155,6 +166,7 @@ export const DEFAULT_COMMUNICATION_SETTINGS: ICommunicationSettings = {
   pushEnabled: false,
   attendanceAutoNotify: false,
   feeReminderAutoNotify: false,
+  feeReminderDayOfMonth: 5,
   workingHoursStart: '08:00',
   workingHoursEnd: '20:00',
   dailyLimit: 5000,
@@ -267,6 +279,7 @@ const communicationSettingsSchema = new Schema<ICommunicationSettings>(
     pushEnabled:           { type: Boolean, required: true, default: DEFAULT_COMMUNICATION_SETTINGS.pushEnabled },
     attendanceAutoNotify:  { type: Boolean, required: true, default: DEFAULT_COMMUNICATION_SETTINGS.attendanceAutoNotify },
     feeReminderAutoNotify: { type: Boolean, required: true, default: DEFAULT_COMMUNICATION_SETTINGS.feeReminderAutoNotify },
+    feeReminderDayOfMonth: { type: Number, min: 1, max: 28, default: DEFAULT_COMMUNICATION_SETTINGS.feeReminderDayOfMonth },
     workingHoursStart:     { type: String, required: true, default: DEFAULT_COMMUNICATION_SETTINGS.workingHoursStart },
     workingHoursEnd:       { type: String, required: true, default: DEFAULT_COMMUNICATION_SETTINGS.workingHoursEnd },
     dailyLimit:            { type: Number, required: true, min: 1, default: DEFAULT_COMMUNICATION_SETTINGS.dailyLimit },
@@ -292,6 +305,12 @@ const schoolSettingsSchema = new Schema<ISchoolSettings>(
     attendanceEditPolicy: { type: attendanceEditPolicySchema, default: () => ({}) },
     reportCardBranding:{ type: reportCardBrandingSchema, default: () => ({}) },
     communicationSettings: { type: communicationSettingsSchema, default: () => ({ ...DEFAULT_COMMUNICATION_SETTINGS }) },
+    financeOpening: {
+      type: new Schema<IFinanceOpening>(
+        { asOf: { type: Date, required: true }, cash: { type: Number, required: true }, bank: { type: Number, required: true } },
+        { _id: false },
+      ),
+    },
     updatedBy:         { type: String },
   },
   { timestamps: true, versionKey: false },

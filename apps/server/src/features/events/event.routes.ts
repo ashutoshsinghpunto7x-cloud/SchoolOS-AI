@@ -20,7 +20,9 @@ router.patch('/:id/status',   canManageEvents, eventController.updateStatus);
 router.patch('/:id',          canManageEvents, eventController.update);
 router.post('/:id/attachment', canManageEvents, imageUploadMiddleware, eventController.uploadAttachment);
 router.delete('/:id/attachment', canManageEvents, eventController.removeAttachment);
-router.delete('/:id', authorize('admin'), eventController.deleteEvent);
+// The principal creates and edits events, so they can also delete them (the
+// page already showed them a Delete button that the server then refused).
+router.delete('/:id', canManageEvents, eventController.deleteEvent);
 
 // Read receipts
 router.post('/:id/read',              eventController.markRead);

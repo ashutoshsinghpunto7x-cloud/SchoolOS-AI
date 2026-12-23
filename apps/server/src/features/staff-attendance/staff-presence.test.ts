@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { distanceMeters, presenceGroup, presenceState, resolveShift, defaultShiftKey } from './staff-presence';
+import { distanceMeters, isInsideFence, presenceGroup, presenceState, resolveShift, defaultShiftKey } from './staff-presence';
 import { statusForCheckIn } from './staff-attendance.service';
 import { staffAttendanceService } from './staff-attendance.service';
 import { staffAttendanceRepository } from './staff-attendance.repository';
@@ -172,5 +172,53 @@ describe('geoCheckIn', () => {
     stubSettings({ enabled: true, latitude: SCHOOL.lat, longitude: SCHOOL.lng, radiusMeters: 150 }, '00:00');
     stubTeacher();
     await expect(staffAttendanceService.geoCheckIn(at(0), ctx)).rejects.toThrow(/Teachers\) are over for today/);
+  });
+});
+
+describe('isInsideFence', () => {
+  it('accepts a precise fix inside the radius', () => {
+    expect(isInsideFence(100, 20, 150)).toBe(true);
+  });
+  it('rejects a loose fix near the edge (the phone may be well outside)', () => {
+    expect(isInsideFence(140, 150, 150)).toBe(false);
+  });
+  it('accepts a loose fix near the middle of campus', () => {
+    expect(isInsideFence(30, 120, 150)).toBe(true);
+  });
+});
+
+describe('selfPunch (Check In button)', () => {
+  const at = (dLat: number, accuracy = 20) => ({ latitude: SCHOOL.lat + dLat, longitude: SCHOOL.lng, accuracy });
+
+  it('works without a location when the geofence is off', async () => {
+    stubSettings({ enabled: false, radiusMeters: 150 });
+    stubTeacher();
+    const punch = vi.spyOn(staffAttendanceService, 'punch').mockResolvedValue({ action: 'check_in', record: {} } as never);
+    await staffAttendanceService.selfPunch(ctx, {});
+    expect(punch).toHaveBeenCalledWith(expect.anything(), ctx, 'self');
+  });
+
+  it('needs the device location while the geofence is on', async () => {
+    stubSettings({ enabled: true, latitude: SCHOOL.lat, longitude: SCHOOL.lng, radiusMeters: 150 });
+    stubTeacher();
+    const punch = vi.spyOn(staffAttendanceService, 'punch');
+    await expect(staffAttendanceService.selfPunch(ctx, {})).rejects.toThrow(/Allow location access/);
+    expect(punch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a tap from home', async () => {
+    stubSettings({ enabled: true, latitude: SCHOOL.lat, longitude: SCHOOL.lng, radiusMeters: 150 });
+    stubTeacher();
+    const punch = vi.spyOn(staffAttendanceService, 'punch');
+    await expect(staffAttendanceService.selfPunch(ctx, at(0.01))).rejects.toThrow(/from school/);
+    expect(punch).not.toHaveBeenCalled();
+  });
+
+  it('records the location on a tap from campus', async () => {
+    stubSettings({ enabled: true, latitude: SCHOOL.lat, longitude: SCHOOL.lng, radiusMeters: 150 });
+    stubTeacher();
+    const punch = vi.spyOn(staffAttendanceService, 'punch').mockResolvedValue({ action: 'check_out', record: {} } as never);
+    await staffAttendanceService.selfPunch(ctx, at(0.0003));
+    expect(punch).toHaveBeenCalledWith(expect.anything(), ctx, 'self', expect.objectContaining({ accuracyMeters: 20 }));
   });
 });
