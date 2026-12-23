@@ -146,7 +146,7 @@ export const studentRepository = {
 
   async update(id: string, schoolId: string, data: UpdateStudentInput & { updatedBy?: string }): Promise<IStudent | null> {
     return Student.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: data },
       { new: true, runValidators: true }
     ).lean<IStudent>();
