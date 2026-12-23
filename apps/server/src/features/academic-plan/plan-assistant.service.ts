@@ -428,7 +428,7 @@ export const planAssistantService = {
     const summary = [...new Set(outcome.changes.map((c) => `${c.label} (${c.date})`))].slice(0, 4).join(', ');
     const version = plan.version + 1;
     const saved = await AcademicPlan.findOneAndUpdate(
-      { _id: eq(input.planId), schoolId: ctx.schoolId, version: input.planVersion },
+      { _id: eq(input.planId), schoolId: ctx.schoolId, version: Number(input.planVersion) },
       {
         $set: { days: outcome.days, monthlyRows: outcome.monthlyRows, version },
         $push: {
