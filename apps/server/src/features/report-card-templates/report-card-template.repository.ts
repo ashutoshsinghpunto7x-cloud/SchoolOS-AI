@@ -7,6 +7,7 @@ import {
   ITemplateExamSlots,
 } from './report-card-template.model';
 import { normalizeAcademicYear } from '../../lib/academic-year';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -45,7 +46,7 @@ export const reportCardTemplateRepository = {
   },
 
   async findByClassYear(schoolId: string, cls: string, academicYear: string): Promise<IReportCardTemplate | null> {
-    return ReportCardTemplate.findOne({ schoolId, class: cls, academicYear: normalizeAcademicYear(academicYear) });
+    return ReportCardTemplate.findOne({ schoolId, class: eq(cls), academicYear: eq(normalizeAcademicYear(academicYear)) });
   },
 
   async findAll(schoolId: string, opts: FindReportCardTemplateOptions): Promise<IReportCardTemplate[]> {

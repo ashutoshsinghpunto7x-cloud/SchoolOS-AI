@@ -1,4 +1,0 @@
-User-agent: *
-Disallow: /
-
-Sitemap: https://fnicschool.com/sitemap.xml

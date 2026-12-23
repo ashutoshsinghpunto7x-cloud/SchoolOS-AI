@@ -8,6 +8,9 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   accountant: 'Accountant',
   parent: 'Parent',
   driver: 'Driver',
+  incharge: 'Incharge',
+  operations_manager: 'Operations Manager',
+  academic_coordinator: 'Academic Coordinator',
   // Internal SchoolOS staff — not expected to reach this app's Settings screen,
   // but kept complete so ROLE_LABELS stays a total Record<UserRole, string>.
   owner: 'Owner',

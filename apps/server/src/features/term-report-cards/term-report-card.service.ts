@@ -24,6 +24,7 @@ import { NotFoundError, ValidationError, ForbiddenError } from '../../middleware
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { PromotionStatus } from '../report-cards/report-card.model';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -289,7 +290,7 @@ async function computeClassStats(
   schoolId: string, template: IReportCardTemplate, cls: string, section: string,
   loader: MarksLoader = classMarksLoader(schoolId, cls, section),
 ): Promise<{ averages: number[]; firstTermPercents: number[]; finalTermPercents: number[]; classSize: number }> {
-  const students = await Student.find({ schoolId, class: cls, section, admissionStatus: 'active', isDeleted: false })
+  const students = await Student.find({ schoolId, class: eq(cls), section: eq(section), admissionStatus: 'active', isDeleted: false })
     .select('_id').lean<{ _id: unknown }[]>();
 
   // Per student this is already just 6 queries (3 exam slots x 2 terms, each one
@@ -590,7 +591,7 @@ export const termReportCardService = {
       throw new ValidationError(`The report card template for class "${cls}" (${academicYear}) is still a draft — publish it before generating cards`);
     }
     const [students, cards] = await Promise.all([
-      Student.find({ schoolId: ctx.schoolId, class: cls, section, admissionStatus: 'active', isDeleted: false })
+      Student.find({ schoolId: ctx.schoolId, class: eq(cls), section: eq(section), admissionStatus: 'active', isDeleted: false })
         .select('_id fullName class section').lean<Array<{ _id: unknown; fullName: string; class: string; section: string }>>(),
       termReportCardRepository.findByClassYear(ctx.schoolId, cls, section, academicYear),
     ]);

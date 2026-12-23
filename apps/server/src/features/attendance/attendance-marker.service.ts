@@ -9,6 +9,7 @@ import { notificationService } from '../notifications/notification.service';
 import { auditService } from '../audit/audit.service';
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import type { AuthContext } from '../../lib/auth-context';
+import { eq } from '../../lib/mongo-eq';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD');
 
@@ -41,12 +42,12 @@ export const attendanceMarkerService = {
     const span = (new Date(`${dateTo}T00:00:00Z`).getTime() - new Date(`${dateFrom}T00:00:00Z`).getTime()) / 86_400_000;
     if (span > 62) throw new ValidationError('Appoint for at most two months at a time');
 
-    const teacher = await Teacher.findOne({ _id: input.teacherId, schoolId: ctx.schoolId, isDeleted: false }).select('fullName').lean<{ _id: unknown; fullName: string }>();
+    const teacher = await Teacher.findOne({ _id: eq(input.teacherId), schoolId: ctx.schoolId, isDeleted: false }).select('fullName').lean<{ _id: unknown; fullName: string }>();
     if (!teacher) throw new NotFoundError('Teacher');
 
     // One appointment per teacher, class and start day: appointing again replaces it.
     await AttendanceMarker.updateMany(
-      { schoolId: ctx.schoolId, class: input.class, section: input.section, teacherId: input.teacherId, dateFrom, revokedAt: { $exists: false } },
+      { schoolId: ctx.schoolId, class: eq(input.class), section: eq(input.section), teacherId: eq(input.teacherId), dateFrom: eq(dateFrom), revokedAt: { $exists: false } },
       { $set: { revokedAt: new Date(), revokedBy: ctx.displayName } },
     );
     const marker = await AttendanceMarker.create({
@@ -75,7 +76,7 @@ export const attendanceMarkerService = {
 
   async revoke(id: string, ctx: AuthContext): Promise<IAttendanceMarker> {
     const marker = await AttendanceMarker.findOneAndUpdate(
-      { _id: id, schoolId: ctx.schoolId, revokedAt: { $exists: false } },
+      { _id: eq(id), schoolId: ctx.schoolId, revokedAt: { $exists: false } },
       { $set: { revokedAt: new Date(), revokedBy: ctx.displayName } },
       { new: true },
     );

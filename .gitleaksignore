@@ -5,3 +5,8 @@
 e3b40a71be992139fd7be5839b99dc76610033e7:apps/web/src/features/teachers/pages/TeacherLoginsPage.tsx:generic-api-key:9
 7695eae6e1edb6bdeedadc0b24484b704cfb50a2:.env.example:generic-api-key:60
 
+
+# Stale repo snapshot under .verify-staged/ (removed; same false positives as above)
+a55ee0afbaec170e0df0559139606e47b954b09b:.verify-staged/apps/server/src/features/ops-center/ops-schools.service.ts:generic-api-key:13
+a55ee0afbaec170e0df0559139606e47b954b09b:.verify-staged/apps/web/public/firebase-messaging-sw.js:gcp-api-key:10
+a55ee0afbaec170e0df0559139606e47b954b09b:.verify-staged/apps/web/src/features/teachers/utils/loginCredentials.ts:generic-api-key:5

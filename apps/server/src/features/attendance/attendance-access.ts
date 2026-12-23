@@ -5,6 +5,7 @@ import { PeriodSlot } from '../timetable/timetable.period.model';
 import { TimetableSubstitute } from '../timetable/timetable.substitute.model';
 import { AttendanceMarker } from './attendance-marker.model';
 import type { AuthContext } from '../../lib/auth-context';
+import { eq } from '../../lib/mongo-eq';
 
 /**
  * Who may mark a class's attendance on a day. One place, used by the save
@@ -58,7 +59,7 @@ async function firstPeriodIds(schoolId: string, date: string): Promise<string[]>
 }
 
 const activeAppointments = (schoolId: string, date: string) => ({
-  schoolId, dateFrom: { $lte: date }, dateTo: { $gte: date }, revokedAt: { $exists: false },
+  schoolId, dateFrom: { $lte: String(date) }, dateTo: { $gte: String(date) }, revokedAt: { $exists: false },
 });
 
 /**
@@ -81,17 +82,17 @@ export async function teacherForUser(ctx: AuthContext): Promise<(ITeacher & { _i
 export async function markReason(
   schoolId: string, teacherId: string, cls: string, section: string, date: string,
 ): Promise<MarkReason | null> {
-  const ct = await ClassTeacherAssignment.findOne({ schoolId, class: cls, section }).select('teacherId').lean<{ teacherId: string }>();
+  const ct = await ClassTeacherAssignment.findOne({ schoolId, class: eq(cls), section: eq(section) }).select('teacherId').lean<{ teacherId: string }>();
   if (ct?.teacherId === teacherId) return 'class_teacher';
   const firstIds = await firstPeriodIds(schoolId, date);
   if (firstIds.length) {
     const sub = await TimetableSubstitute.exists({
-      schoolId, class: cls, section, substituteTeacherId: teacherId, slotId: { $in: firstIds },
+      schoolId, class: eq(cls), section: eq(section), substituteTeacherId: eq(teacherId), slotId: { $in: firstIds },
       status: 'active', isDeleted: false, date: new Date(date),
     });
     if (sub) return 'first_period_substitute';
   }
-  const appointed = await AttendanceMarker.exists({ ...activeAppointments(schoolId, date), class: cls, section, teacherId });
+  const appointed = await AttendanceMarker.exists({ ...activeAppointments(schoolId, date), class: eq(cls), section: eq(section), teacherId: eq(teacherId) });
   return appointed ? 'appointed' : null;
 }
 

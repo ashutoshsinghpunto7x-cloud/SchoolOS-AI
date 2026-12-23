@@ -1,5 +1,6 @@
 import { Marks, IMarks, IComponentScore, MarksWorkflowStatus, IMarksAuditEntry, ResultStatus } from './marks.model';
 import { ValidationError } from '../../middlewares/errorHandler';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -154,7 +155,7 @@ export const marksRepository = {
   /** All subjects for every student in a class+section for one exam — one query
    *  instead of one findByStudentExam per student, used for class rank/average. */
   async findByClassExam(schoolId: string, examId: string, cls: string, section: string): Promise<IMarks[]> {
-    return Marks.find({ schoolId, examId, class: cls, section, isDeleted: false }).lean<IMarks[]>();
+    return Marks.find({ schoolId, examId: eq(examId), class: eq(cls), section: eq(section), isDeleted: false }).lean<IMarks[]>();
   },
 
   async findAll(schoolId: string, opts: FindMarksOptions): Promise<PaginatedMarks> {

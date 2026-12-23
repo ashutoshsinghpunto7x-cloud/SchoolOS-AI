@@ -84,3 +84,6 @@ apps/_tmp_acc_web/
 docs/launch-video/**/frames/
 docs/launch-video/**/check/
 docs/launch-video/**/check2/
+
+# Local verification snapshots
+.verify-staged/

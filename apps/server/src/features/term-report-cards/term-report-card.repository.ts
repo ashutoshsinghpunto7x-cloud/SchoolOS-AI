@@ -6,6 +6,7 @@ import {
   ITermReportCardSummary,
 } from './term-report-card.model';
 import { normalizeAcademicYear } from '../../lib/academic-year';
+import { eq } from '../../lib/mongo-eq';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -39,7 +40,7 @@ export const termReportCardRepository = {
    *  principalRemark/parentFeedback — those are entered by hand and must
    *  survive a regenerate exactly like the single-exam report-cards module. */
   async upsert(data: UpsertTermReportCardData): Promise<ITermReportCard> {
-    const existing = await TermReportCard.findOne({ schoolId: data.schoolId, studentId: data.studentId, academicYear: data.academicYear });
+    const existing = await TermReportCard.findOne({ schoolId: data.schoolId, studentId: eq(data.studentId), academicYear: eq(data.academicYear) });
 
     if (existing) {
       existing.class = data.class;
@@ -100,7 +101,7 @@ export const termReportCardRepository = {
   },
 
   async findByClassYear(schoolId: string, cls: string, section: string, academicYear: string): Promise<ITermReportCard[]> {
-    return TermReportCard.find({ schoolId, class: cls, section, academicYear: normalizeAcademicYear(academicYear) }).lean<ITermReportCard[]>();
+    return TermReportCard.find({ schoolId, class: eq(cls), section: eq(section), academicYear: eq(normalizeAcademicYear(academicYear)) }).lean<ITermReportCard[]>();
   },
 
   /** Most recent published card for a student, regardless of academic year —

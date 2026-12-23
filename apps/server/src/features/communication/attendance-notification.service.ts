@@ -12,6 +12,7 @@ import { BulkSendJobItem } from './bulk-send-job-item.model';
 import { NotificationType } from './notification-types';
 import { schoolSettingsService } from '../school-settings/school-settings.service';
 import { logger } from '../../lib/logger';
+import { eq } from '../../lib/mongo-eq';
 
 export interface BulkSendSummary {
   jobId: string | null;
@@ -51,7 +52,7 @@ type ToldState = 'ATTENDANCE_ABSENT' | 'ATTENDANCE_CORRECTION';
  */
 async function loadToldState(schoolId: string, date: string): Promise<{ state: Map<string, ToldState>; latestJobId: string | null; latestStatus: 'PROCESSING' | 'COMPLETED' | null; counts: { sent: number; failed: number; skipped: number } }> {
   const jobs = await BulkSendJob.find({
-    schoolId, contextDate: date, notificationType: { $in: ['ATTENDANCE_ABSENT', 'ATTENDANCE_CORRECTION'] },
+    schoolId, contextDate: eq(date), notificationType: { $in: ['ATTENDANCE_ABSENT', 'ATTENDANCE_CORRECTION'] },
   }).select('_id notificationType status sent failed skipped createdAt').sort({ createdAt: 1 }).lean();
   const state = new Map<string, ToldState>();
   if (!jobs.length) return { state, latestJobId: null, latestStatus: null, counts: { sent: 0, failed: 0, skipped: 0 } };
@@ -131,9 +132,9 @@ interface SyncPlan {
 }
 
 async function plan(schoolId: string, date: string, cls?: string, section?: string): Promise<SyncPlan> {
-  const query: Record<string, unknown> = { schoolId, date, isDeleted: false };
-  if (cls) query.class = cls;
-  if (section) query.section = section;
+  const query: Record<string, unknown> = { schoolId, date: eq(date), isDeleted: false };
+  if (cls) query.class = eq(cls);
+  if (section) query.section = eq(section);
   const [records, told] = await Promise.all([
     Attendance.find(query).select('studentId status class section').lean<Array<{ studentId: string; status: string; class: string; section: string }>>(),
     loadToldState(schoolId, date),
@@ -251,7 +252,7 @@ export const attendanceNotificationService = {
       const settings = await schoolSettingsService.getSettings(ctx.schoolId);
       const auto = settings.communicationSettings?.attendanceAutoNotify === true;
       if (!auto) {
-        const earlier = await BulkSendJob.exists({ schoolId: ctx.schoolId, contextDate: date, notificationType: 'ATTENDANCE_ABSENT' });
+        const earlier = await BulkSendJob.exists({ schoolId: ctx.schoolId, contextDate: eq(date), notificationType: 'ATTENDANCE_ABSENT' });
         if (!earlier) return;
       }
       await serialized(`${ctx.schoolId}|${date}`, () => runSync(date, ctx, cls, section));
