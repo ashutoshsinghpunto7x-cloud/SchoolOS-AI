@@ -8,10 +8,10 @@ import type { AuthContext } from '../../lib/auth-context';
 
 export const UNMARKED_INTENT = 'UNMARKED_ATTENDANCE_CLASSES';
 
-const NOT_MARKED = /\b(?:not|nahi|nahin|haven'?t|hasn'?t|have\s+not|has\s+not|yet\s+to|still)\b.{0,30}\bmark|\bun-?marked\b|\bmark\w*\b.{0,20}\b(?:nahi|nahin|pending|baki|baaki)\b|\bpending\s+attendance\b|\battendance\s+(?:not|nahi)\s+(?:marked|lagi|hui|laga)\b|हाज़िरी\s+नहीं|उपस्थिति\s+नहीं/i;
-const ABOUT_CLASSES = /\b(?:class(?:es)?|sections?|kaksha|which|kaun|kis|attendance|hazri|haziri)\b|कक्षा|कौन/i;
+const NOT_MARKED = /\b(?:not|nahi|nahin|haven'?t|hasn'?t|have\s+not|has\s+not|yet\s+to|still)\b.{0,30}\bmark|\bun-?marked\b|\bmark\w*\b.{0,20}\b(?:nahi|nahin|pending|baki|baaki)\b|\bpending\s+attendance\b|\battendance\s+(?:not|nahi)\s+(?:marked|lagi|hui|laga)\b|\b(?:hazri|haziri|haajri|hajri|attendance)\s+(?:abhi\s+tak\s+|ab\s+tak\s+)?(?:nahi|nahin|nhi)\s+(?:lagi|laga|lagai|lagayi|hui|li|marked)\b|हाज़िरी\s+नहीं|हाजिरी\s+नहीं|उपस्थिति\s+नहीं/i;
+const ABOUT_CLASSES = /\b(?:class(?:es)?|sections?|kaksha|kakshaon|which|kaun|kin|kis|attendance|hazri|haziri)\b|कक्षा|कौन|किन/i;
 
-export const REMIND_THEM = /^\s*(?:ok(?:ay)?\s*,?\s*|yes\s*,?\s*|haan\s*,?\s*)?(?:please\s+)?(?:remind|send\s+(?:a\s+)?reminders?|yaad\s+dila\w*|ping)\b(?:\s+(?:them|all|everyone|those\s+teachers|the\s+teachers|teachers|sabko|unko))?(?:\s+(?:now|please|abhi))?\s*[.!?]*\s*$/i;
+export const REMIND_THEM = /^\s*(?:ok(?:ay)?\s*,?\s*|yes\s*,?\s*|haan\s*,?\s*|हाँ\s*,?\s*)?(?:please\s+)?(?:remind|send\s+(?:a\s+)?reminders?|yaad\s+dila\w*|ping|(?:उन्हें\s+|सबको\s+)?याद\s+दिला\S*)(?:\s+(?:them|all|everyone|those\s+teachers|the\s+teachers|teachers|sabko|unko|दो|दें))?(?:\s+(?:now|please|abhi))?\s*[.!?।]*\s*$/i;
 
 export function isUnmarkedClassesQuestion(message: string): boolean {
   return NOT_MARKED.test(message) && ABOUT_CLASSES.test(message) && !/\b(?:teachers?|staff)\s+(?:attendance|check)/i.test(message);

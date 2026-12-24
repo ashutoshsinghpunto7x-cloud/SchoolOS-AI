@@ -268,8 +268,8 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
   if (state.student && (classSectionReply || (sectionOnlyReply && state.student.className))) {
     const cls = classSectionReply ? classSectionReply[1] : state.student.className!;
     const sec = (classSectionReply?.[2] ?? sectionOnlyReply?.[1])?.toUpperCase();
-    const modPrefix = mod ? `${mod} of ` : '';
-    const secPart = sec ? ` section ${sec}` : '';
+    const modPrefix = mod ? `${mod} of ` : 'show me ';
+    const secPart = sec ? sec : '';
     return {
       message: `${modPrefix}${state.student.name} class ${cls}${secPart}`,
       carried: ['student', ...(mod ? ['module'] : [])],

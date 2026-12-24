@@ -94,7 +94,7 @@ describe('Test 4 — "open it" navigates to the discussed module', () => {
     const r = resolveFollowUp('7 A', s, TODAY);
     expect(r.deterministic).toBe(true);
     expect(r.topicChanged).toBe(false);
-    expect(r.message).toBe('fees of Aryan Sharma class 7 section A');
+    expect(r.message).toBe('fees of Aryan Sharma class 7A');
   });
 
   it('resolves "6 A" after today attendance into today attendance for class 6 section A', () => {

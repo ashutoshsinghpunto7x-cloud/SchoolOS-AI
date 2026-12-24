@@ -69,7 +69,12 @@ function readClass(n: NormalizedText): { className: string | null; section: stri
     if (re === patterns[1] && /\s+a$/i.test(m[0]) && /^\s*(lot|few|day|week|month)\b/i.test(t.slice(m.index + m[0].length))) continue;
     const className = classValue(m[1]);
     if (!className) continue;
-    const section = m[2] && /^[a-h]$/i.test(m[2]) ? m[2].toUpperCase() : null;
+    let section = m[2] && /^[a-h]$/i.test(m[2]) ? m[2].toUpperCase() : null;
+    // "class 6 section A" / "class 6 sec B" / "6 ka section C"
+    if (!section) {
+      const sec = /^\s*(?:ka\s+|ki\s+|,\s*)?(?:section|sec)\s*[-–]?\s*([a-h])(?![a-z])/i.exec(t.slice(m.index + m[0].length));
+      if (sec) section = sec[1]!.toUpperCase();
+    }
     return { className, section };
   }
   return { className: null, section: null };
