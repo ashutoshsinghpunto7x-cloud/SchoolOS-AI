@@ -31,6 +31,7 @@ import { addExamPapersAndWorksheets } from './pitch-demo/exam-papers';
 import { seedSchoolPosts } from './pitch-demo/school-posts';
 import { addAshutoshToDemo } from './pitch-demo/ashutosh';
 import { addAkshayToDemo } from './pitch-demo/akshay';
+import { markDemoTeachersAbsent } from './pitch-demo/absent-teachers';
 
 async function wipe(): Promise<void> {
   if (SCHOOL_ID !== 'DEMO_SCHOOL') throw new Error('Refusing to wipe a non-demo tenant');
@@ -77,6 +78,7 @@ async function main(): Promise<void> {
   log('\n[8] Ashutosh Singh (real WhatsApp number) in class 6A');
   await addAshutoshToDemo();
   await addAkshayToDemo();
+  await markDemoTeachersAbsent();
 
   const rows: string[] = [];
   rows.push(`| Dashboard | Email | Username | Password |`);
