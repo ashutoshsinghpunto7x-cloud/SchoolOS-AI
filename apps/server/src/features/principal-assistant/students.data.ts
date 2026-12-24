@@ -252,10 +252,15 @@ async function getFeeDefaulters(ctx: AuthContext, message = '') {
   };
 }
 
-async function getFeeCollectionByPeriod(ctx: AuthContext) {
+/** "who paid today": the people behind today's total, newest first. */
+const WHO_PAID = /\b(?:who|whom|which\s+students?|kis(?:ne|ki|ka)?|kaun)\b.*\b(?:paid|pay|deposit\w*|jama|di|diya|bhari)\b|\b(?:paid|payments?|receipts?)\s+(?:list|names?|details?)\b|\blist\s+of\s+(?:payments?|receipts?)\b|किसने|किसकी/i;
+const MAX_PAYERS = 30;
+
+async function getFeeCollectionByPeriod(ctx: AuthContext, message = '') {
   const today = attendanceRepository.todayString();
-  const startOfToday = new Date(`${today}T00:00:00`);
-  const startOfMonth = new Date(`${today.slice(0, 8)}01T00:00:00`);
+  // Days start at midnight in India, whatever time zone the server runs in.
+  const startOfToday = new Date(`${today}T00:00:00+05:30`);
+  const startOfMonth = new Date(`${today.slice(0, 8)}01T00:00:00+05:30`);
   const sum = async (from: Date) => {
     const r = await FeePayment.aggregate<{ total: number; count: number }>([
       { $match: { schoolId: ctx.schoolId, isDeleted: false, paymentDate: { $gte: from } } },
@@ -264,7 +269,20 @@ async function getFeeCollectionByPeriod(ctx: AuthContext) {
     return { amount: r[0]?.total ?? 0, payments: r[0]?.count ?? 0 };
   };
   const [todayTotals, monthTotals] = await Promise.all([sum(startOfToday), sum(startOfMonth)]);
-  return { date: today, collectedToday: todayTotals, collectedThisMonth: monthTotals };
+  if (!WHO_PAID.test(message)) return { date: today, collectedToday: todayTotals, collectedThisMonth: monthTotals };
+
+  const rows = await FeePayment.find({ schoolId: ctx.schoolId, isDeleted: false, paymentDate: { $gte: startOfToday } })
+    .sort({ paymentDate: -1 }).limit(MAX_PAYERS).select('studentId amount paymentMode').lean<{ studentId: string; amount: number; paymentMode: string }[]>();
+  const ids = [...new Set(rows.map((r) => r.studentId))];
+  const students = ids.length
+    ? await Student.find({ _id: { $in: ids }, schoolId: ctx.schoolId }).select('fullName class section').lean<{ _id: unknown; fullName: string; class: string; section: string }[]>()
+    : [];
+  const who = new Map(students.map((st) => [String(st._id), st]));
+  const payers = rows.map((r) => {
+    const st = who.get(r.studentId);
+    return { name: st?.fullName ?? 'Unknown student', class: st?.class, section: st?.section, amount: r.amount, mode: r.paymentMode };
+  });
+  return { date: today, collectedToday: todayTotals, collectedThisMonth: monthTotals, payersToday: payers };
 }
 
 // ── Class strength / roster, birthdays ───────────────────────────────────────

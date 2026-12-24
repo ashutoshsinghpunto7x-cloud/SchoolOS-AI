@@ -141,7 +141,7 @@ const INTENT_RULES: Rule[] = [
       && !has(x, 'TEACHER', 'TIMETABLE', 'FREE', 'BEHAVIOR', 'CANDIDATE', 'INTERVIEW', 'HIRING') && !/\blist\b|\b(?:kaun|which)\b/.test(x.t), 5)
     || when(x.name && !x.tName && has(x, 'ADMISSION') && !has(x, 'FORM', 'TEACHER'), 4.5)
     // "show me Aarav Khan", "who is Riya Gupta", or just the name.
-    || when(x.name && !x.tName && (has(x, 'SHOW', 'WHO') || x.t.split(' ').length <= 3) && !x.cls && !foreign(x)
+    || when(x.name && !x.tName && (has(x, 'SHOW', 'WHO') || (x.t.split(' ').length <= 3 && !x.cls)) && !foreign(x)
       && !has(x, 'TEACHER', 'STAFF', 'MESSAGE', 'SEND', 'CALL', 'LEAVE', 'APPROVE', 'REJECT', 'MARK', 'ASSIGN', 'TASK', 'CANDIDATE'), 4)),
   I('TEACHER_PROFILE', (x) => when((x.tName || (x.name && has(x, 'TEACHER'))) && has(x, 'PROFILE', 'ATTEND', 'PRESENT', 'ABSENT', 'SUMMARY', 'RESULT')
     && !has(x, 'TIMETABLE', 'FREE', 'PERIOD', 'LEAVE'), 5)),

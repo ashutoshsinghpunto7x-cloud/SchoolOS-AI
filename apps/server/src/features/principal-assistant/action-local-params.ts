@@ -7,11 +7,13 @@ import { readSlots } from './nlu/slots';
 
 const PERSON_FIELDS = ['teacherName', 'substituteName', 'studentName', 'candidateName', 'assigneeName'];
 const TEXT_FIELDS = ['message', 'script', 'notes', 'note', 'agenda', 'reason', 'reviewNote'];
+const CONTENT_QUOTES = new Set(['"', "'", '“', '”', '‘', '’']);
 
 interface Word {
   value: string;
   start: number;
   end: number;
+  line: number;
 }
 
 function isWordCharacter(char: string | undefined): boolean {
@@ -23,11 +25,17 @@ function isWordCharacter(char: string | undefined): boolean {
 function wordsIn(text: string): Word[] {
   const words: Word[] = [];
   let start = -1;
+  let previousEnd = 0;
+  let line = 0;
   for (let i = 0; i <= text.length; i += 1) {
     if (isWordCharacter(text[i])) {
-      if (start < 0) start = i;
+      if (start < 0) {
+        if (/[\r\n\u2028\u2029]/.test(text.slice(previousEnd, i))) line += 1;
+        start = i;
+      }
     } else if (start >= 0) {
-      words.push({ value: text.slice(start, i).toLowerCase(), start, end: i });
+      words.push({ value: text.slice(start, i).toLowerCase(), start, end: i, line });
+      previousEnd = i;
       start = -1;
     }
   }
@@ -42,16 +50,6 @@ function skipWhitespace(text: string, from: number): number {
 
 function hasWhitespaceBetween(text: string, from: number, to: number): boolean {
   return to > from && skipWhitespace(text, from) === to;
-}
-
-function nextMatchingWordIndexes(words: Word[], matches: (word: Word) => boolean): number[] {
-  const next = new Array<number>(words.length + 1).fill(-1);
-  let match = -1;
-  for (let i = words.length - 1; i >= 0; i -= 1) {
-    if (matches(words[i])) match = i;
-    next[i] = match;
-  }
-  return next;
 }
 
 /** The words after "that / saying / about / ki / :" — what is to be said. */
@@ -69,7 +67,7 @@ export function spokenContent(message: string): string {
     if (singleWordMarkers.has(word.value)) consider(word.end);
     if (word.value === 'telling' && words[i + 1]
       && ['them', 'everyone'].includes(words[i + 1].value)
-      && message.slice(word.end, words[i + 1].start) === ' ') {
+      && hasWhitespaceBetween(message, word.end, words[i + 1].start)) {
       consider(words[i + 1].end);
     }
     if (word.value === 'ke' && words[i + 1]
@@ -83,8 +81,10 @@ export function spokenContent(message: string): string {
   }
 
   for (let i = 0; i < message.length; i += 1) {
-    if (message[i] === ':' || message[i] === '：' || (message.startsWith('कि', i) && message[i + 2]?.trim() === '')) {
-      consider(message[i] === ':' || message[i] === '：' ? i + 1 : i + 3);
+    if (message[i] === ':' || message[i] === '：') {
+      consider(i + 1);
+    } else if (message.startsWith('कि', i) && message[i + 2]?.trim() === '') {
+      consider(i + 2);
     }
   }
 
@@ -93,13 +93,104 @@ export function spokenContent(message: string): string {
   let end = message.length;
   while (start < end && message[start].trim() === '') start += 1;
   while (end > start && message[end - 1].trim() === '') end -= 1;
-  const quotes = new Set(['"', "'", '“', '”', '‘', '’']);
-  while (start < end && quotes.has(message[start])) start += 1;
-  while (end > start && quotes.has(message[end - 1])) end -= 1;
+  while (start < end && CONTENT_QUOTES.has(message[start])) start += 1;
+  while (end > start && CONTENT_QUOTES.has(message[end - 1])) end -= 1;
   while (start < end && message[start].trim() === '') start += 1;
   while (end > start && message[end - 1].trim() === '') end -= 1;
   const text = message.slice(start, end);
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+}
+
+function lineAfterGap(message: string, start: number, end: number, line: number): number {
+  return line + (/[\r\n\u2028\u2029]/.test(message.slice(start, end)) ? 1 : 0);
+}
+
+function nextWordIndexes(message: string, words: Word[], candidates: Set<string>): number[] {
+  const next = new Array<number>(words.length).fill(-1);
+  const nearestByLine = new Map<number, number>();
+  for (let i = words.length - 1; i >= 0; i -= 1) {
+    const word = words[i]!;
+    if (candidates.has(word.value) && word.start > 0 && /\s/.test(message[word.start - 1]!)) {
+      nearestByLine.set(word.line, i);
+    }
+    next[i] = nearestByLine.get(word.line) ?? -1;
+  }
+  return next;
+}
+
+function nextCueAfter(
+  words: Word[],
+  nextCues: number[],
+  start: number,
+  line: number,
+): number {
+  let low = 0;
+  let high = words.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (words[middle]!.start <= start) low = middle + 1;
+    else high = middle;
+  }
+  if (low >= words.length || words[low]!.line !== line) return -1;
+  const cue = nextCues[low]!;
+  return cue >= 0 && words[cue]!.line === line ? cue : -1;
+}
+
+function namedEventTitle(message: string): string | undefined {
+  const words = wordsIn(message);
+  const eventKinds = new Set(['event', 'holiday', 'function', 'programme', 'program']);
+  const dateCues = new Set(['on', 'at', 'from', 'for', 'this', 'next', 'tomorrow', 'today']);
+  const eventTypes = new Set(['event', 'holiday', 'function']);
+  const nextDateCue = nextWordIndexes(message, words, dateCues);
+  const nextEventType = nextWordIndexes(message, words, eventTypes);
+
+  for (let i = 0; i < words.length; i += 1) {
+    const kind = words[i]!;
+    if (!eventKinds.has(kind.value)) continue;
+    const titleStart = skipWhitespace(message, kind.end);
+    if (titleStart === kind.end) continue;
+    const titleLine = lineAfterGap(message, kind.end, titleStart, kind.line);
+    const starts = [{ start: titleStart, line: titleLine }];
+    const qualifier = words[i + 1];
+    if (qualifier?.start === titleStart && ['called', 'named', 'for'].includes(qualifier.value)) {
+      const afterQualifier = skipWhitespace(message, qualifier.end);
+      if (afterQualifier > qualifier.end) {
+        starts.unshift({
+          start: afterQualifier,
+          line: lineAfterGap(message, qualifier.end, afterQualifier, qualifier.line),
+        });
+      }
+    }
+    for (const start of starts) {
+      const cue = nextCueAfter(words, nextDateCue, start.start, start.line);
+      if (cue >= 0) return message.slice(start.start, words[cue]!.start).trim();
+    }
+  }
+
+  const commands = new Set(['create', 'add', 'schedule', 'plan']);
+  for (let i = 0; i < words.length; i += 1) {
+    const command = words[i]!;
+    if (!commands.has(command.value)) continue;
+    const titleStart = skipWhitespace(message, command.end);
+    if (titleStart === command.end) continue;
+    const titleLine = lineAfterGap(message, command.end, titleStart, command.line);
+    const starts = [{ start: titleStart, line: titleLine }];
+    const article = words[i + 1];
+    if (article?.start === titleStart && ['a', 'an'].includes(article.value)) {
+      const afterArticle = skipWhitespace(message, article.end);
+      if (afterArticle > article.end) {
+        starts.unshift({
+          start: afterArticle,
+          line: lineAfterGap(message, article.end, afterArticle, article.line),
+        });
+      }
+    }
+    for (const start of starts) {
+      const eventType = nextCueAfter(words, nextEventType, start.start, start.line);
+      if (eventType >= 0) return message.slice(start.start, words[eventType]!.start).trim();
+    }
+  }
+  return undefined;
 }
 
 function audienceCandidates(message: string, hasClass: boolean): string[] {
@@ -149,51 +240,7 @@ export function localActionParams<T>(message: string, schema: ZodType<T, z.ZodTy
   }
   // "create event annual day on 10 january" / "add holiday Lohri on 13 jan": the name between the kind and the date.
   if (!content) {
-    const words = wordsIn(message);
-    const eventNameStops = new Set(['on', 'at', 'from', 'for', 'this', 'next', 'tomorrow', 'today']);
-    const nextEventNameStop = nextMatchingWordIndexes(words, (word) => eventNameStops.has(word.value)
-      && message[word.start - 1]?.trim() === '');
-    const nextEventKind = nextMatchingWordIndexes(words, (word) => ['event', 'holiday', 'function'].includes(word.value)
-      && message[word.start - 1]?.trim() === '');
-    let name: string | undefined;
-    for (let i = 0; i < words.length && !name; i += 1) {
-      if (!['event', 'holiday', 'function', 'programme', 'program'].includes(words[i].value)) continue;
-      let next = skipWhitespace(message, words[i].end);
-      if (next === words[i].end || !words[i + 1] || words[i + 1].start !== next) continue;
-      let nameWordIndex = i + 1;
-      if (['called', 'named', 'for'].includes(words[nameWordIndex].value)) {
-        next = skipWhitespace(message, words[nameWordIndex].end);
-        if (next === words[nameWordIndex].end || !words[nameWordIndex + 1]
-          || words[nameWordIndex + 1].start !== next) continue;
-        nameWordIndex += 1;
-      }
-      const nameStart = words[nameWordIndex].start;
-      const stopIndex = nextEventNameStop[nameWordIndex + 1];
-      if (stopIndex >= 0) {
-        const candidate = message.slice(nameStart, words[stopIndex].start).trim();
-        if (candidate) name = candidate;
-      }
-    }
-    if (!name) {
-      for (let i = 0; i < words.length && !name; i += 1) {
-        if (!['create', 'add', 'schedule', 'plan'].includes(words[i].value)) continue;
-        let next = skipWhitespace(message, words[i].end);
-        if (next === words[i].end || !words[i + 1] || words[i + 1].start !== next) continue;
-        let nameWordIndex = i + 1;
-        if (words[nameWordIndex].value === 'a' || words[nameWordIndex].value === 'an') {
-          next = skipWhitespace(message, words[nameWordIndex].end);
-          if (next === words[nameWordIndex].end || !words[nameWordIndex + 1]
-            || words[nameWordIndex + 1].start !== next) continue;
-          nameWordIndex += 1;
-        }
-        const nameStart = words[nameWordIndex].start;
-        const kindIndex = nextEventKind[nameWordIndex + 1];
-        if (kindIndex >= 0) {
-          const candidate = message.slice(nameStart, words[kindIndex].start).trim();
-          if (candidate) name = candidate;
-        }
-      }
-    }
+    const name = namedEventTitle(message);
     if (name && name.split(/\s+/).length <= 6) draft.title = name.replace(/\b\w/g, (c) => c.toUpperCase());
   }
   if (/\bholiday\b|chutti|छुट्टी/i.test(message)) draft.eventType = 'holiday';

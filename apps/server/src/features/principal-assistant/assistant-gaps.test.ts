@@ -6,6 +6,9 @@ import { localActionParams, spokenContent } from './action-local-params';
 import { classInfoKind } from './class-info.data';
 import { isUnmarkedClassesQuestion, REMIND_THEM } from './unmarked-classes.data';
 import { emptyState, resolveFollowUp } from './conversation-state';
+import { localiseReply } from './reply-localise';
+import { renderTemplate } from './reply-templates';
+import { readSlots } from './nlu/slots';
 
 const TODAY = '2026-12-24';
 const route = (q: string) => routeLocally(q, TODAY);
@@ -96,11 +99,76 @@ describe('action fields without the model', () => {
     });
     expect(localActionParams('create event annual day on 10 january at 5pm', ev, TODAY)).toMatchObject({ title: 'Annual Day', date: '2027-01-10', startTime: '17:00' });
     expect(localActionParams('add holiday Lohri on 13 jan', ev, TODAY)).toMatchObject({ title: 'Lohri', eventType: 'holiday' });
+    expect(localActionParams('schedule annual day event for 10 january', ev, TODAY).title).toBe('Annual Day');
+    expect(localActionParams('create event वार्षिकोत्सव on 10 january', ev, TODAY).title).toBe('वार्षिकोत्सव');
   });
   it('spoken content', () => {
     expect(spokenContent('whatsapp all parents: fees due on friday')).toBe('Fees due on friday');
+    expect(spokenContent('tell parents:      """fees due"""')).toBe('Fees due');
     expect(spokenContent('tell parents：   “school is closed”')).toBe('School is closed');
     expect(spokenContent('inform parents कि   "school is closed"')).toBe('School is closed');
     expect(spokenContent('call parents')).toBe('');
+  });
+});
+
+describe('same name, more than one student', () => {
+  const asked = {
+    ...emptyState(), intentId: 'STUDENT_LOOKUP', lastUserQuery: 'show me Aarav Khan', student: { name: 'Aarav Khan' },
+    lastAssistantReply: 'I found 3 students matching "Aarav Khan". Which one do you mean?',
+  };
+  it('a class pick answers about that child', () => {
+    const r = resolveFollowUp('6A', asked, TODAY);
+    expect(r.message).toBe('show me Aarav Khan class 6A');
+    expect(route(r.message).candidates[0]?.id).toBe('STUDENT_LOOKUP');
+    expect(route(r.message).slots).toMatchObject({ className: '6', section: 'A' });
+  });
+  it('keeps the topic asked in between', () => {
+    expect(resolveFollowUp('6A', { ...asked, module: 'fees' }, TODAY).message).toBe('fees of Aarav Khan class 6A');
+  });
+  it('"class 6 section A" is read as 6A', () => {
+    expect(readSlots('fees of Aarav Khan class 6 section A', TODAY)).toMatchObject({ className: '6', section: 'A' });
+  });
+  it('"class 6 ka section A" is read as 6A', () => {
+    expect(readSlots('fees of Aarav Khan class 6 ka section A', TODAY)).toMatchObject({ className: '6', section: 'A' });
+  });
+});
+
+describe('class set-up follow-ups', () => {
+  it('"and 6A?" asks the same thing about another class', () => {
+    const s = { ...emptyState(), lastUserQuery: 'class teacher of 7B', className: '7', section: 'B', lastAssistantReply: 'Vikram Rao is the class teacher of 7B.' };
+    expect(resolveFollowUp('and 6A?', s, TODAY).message).toBe('class teacher of class 6A');
+  });
+});
+
+describe('Hindi for the class and attendance answers', () => {
+  const hi = (reply: string) => localiseReply({ type: 'text', reply }, 'hi').reply;
+  it.each([
+    ['Vikram Rao is the class teacher of 7B.', 'कक्षा 7B के क्लास टीचर Vikram Rao हैं।'],
+    ['Class 6A today:', 'कक्षा 6A की समय सारणी (आज):'],
+    ['2 classes have not marked attendance today:', 'आज 2 कक्षाओं की हाज़िरी नहीं लगी है:'],
+    ['Every class has marked attendance today.', 'आज सभी कक्षाओं की हाज़िरी लग चुकी है।'],
+  ])('%s', (en, want) => expect(hi(en)).toBe(want));
+  it('"Remind them" chip is sent back in Hindi and still understood', () => {
+    const chip = localiseReply({ type: 'text', reply: 'x', quickReplies: ['Remind them'] }, 'hi').quickReplies![0]!;
+    expect(REMIND_THEM.test(chip)).toBe(true);
+  });
+  it.each(['kin kaksha ki hazri nahi lagi', 'किन कक्षाओं की हाजिरी नहीं लगी'])('"%s" is the unmarked-classes question', (q) => {
+    expect(isUnmarkedClassesQuestion(q)).toBe(true);
+  });
+});
+
+describe('who paid today', () => {
+  const base = { collectedToday: { amount: 3000, payments: 2 }, collectedThisMonth: { amount: 9000, payments: 5 } };
+  it('names the payers', () => {
+    const r = renderTemplate('FEE_COLLECTION_PERIOD', { ...base, payersToday: [
+      { name: 'Riya Gupta', class: '6', section: 'A', amount: 2000, mode: 'upi' },
+      { name: 'Kabir Das', class: '7', section: 'B', amount: 1000, mode: 'cash' },
+    ] }, false, 'who paid today')!;
+    expect(r).toContain('Paid today');
+    expect(r).toContain('Riya Gupta');
+    expect(r).toContain('Kabir Das');
+  });
+  it('says so when nobody paid', () => {
+    expect(renderTemplate('FEE_COLLECTION_PERIOD', { ...base, payersToday: [] }, false, 'who paid today')).toMatch(/^Nobody has paid fees today/);
   });
 });

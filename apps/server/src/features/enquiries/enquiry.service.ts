@@ -6,6 +6,7 @@ import {
   StageCounts,
 } from './enquiry.repository';
 import { enquiryNoteRepository } from './enquiry.note.repository';
+import { followUpRepository } from '../follow-ups/follow-up.repository';
 import { IEnquiry } from './enquiry.model';
 import { IEnquiryNote } from './enquiry.note.model';
 import {
@@ -22,6 +23,29 @@ import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { studentService } from '../students/student.service';
 import { IStudent } from '../students/student.model';
+
+// ── Follow-ups stay in step with the enquiry ─────────────────────────────────
+// The enquiry form has its own "follow-up date"; the Call backs list reads the
+// follow-up records. Setting the date here creates (or moves) the open follow-up,
+// and closing an enquiry closes its follow-ups, so the two never disagree.
+
+const CLOSED_STAGES = new Set(['converted', 'lost']);
+
+async function syncFollowUpDate(enquiryId: string, date: Date, ctx: AuthContext): Promise<void> {
+  const open = await followUpRepository.findOpenForEnquiry(enquiryId, ctx.schoolId);
+  if (open.length) {
+    if (open[0].dueDate.getTime() !== date.getTime()) await followUpRepository.moveDue(String(open[0]._id), ctx.schoolId, date);
+    return;
+  }
+  await followUpRepository.create({
+    schoolId: ctx.schoolId, enquiryId, dueDate: date, assignedToId: ctx.userId, channel: 'call', createdBy: ctx.displayName,
+  });
+}
+
+async function closeFollowUps(enquiryId: string, stage: string, ctx: AuthContext): Promise<void> {
+  await followUpRepository.closeOpenForEnquiry(enquiryId, ctx.schoolId, `Enquiry ${stage}`);
+  await enquiryRepository.setFollowUpDate(enquiryId, ctx.schoolId, null);
+}
 
 // ── Service ───────────────────────────────────────────────────────────────────
 
@@ -55,6 +79,9 @@ export const enquiryService = {
     };
 
     const enquiry = await enquiryRepository.create(createData);
+    if (createData.followUpDate && !CLOSED_STAGES.has(String(createData.stage ?? ''))) {
+      await syncFollowUpDate(enquiry._id.toString(), createData.followUpDate, ctx);
+    }
 
     auditService.log({
       userId:          ctx.userId,
@@ -103,6 +130,7 @@ export const enquiryService = {
 
     const enquiry = await enquiryRepository.update(id, ctx.schoolId, update);
     if (!enquiry) throw new NotFoundError('Enquiry');
+    if (update.followUpDate && !CLOSED_STAGES.has(String(enquiry.stage))) await syncFollowUpDate(id, update.followUpDate, ctx);
 
     auditService.log({
       userId:          ctx.userId,
@@ -132,6 +160,7 @@ export const enquiryService = {
       id, ctx.schoolId, stage, ctx.displayName, remarks
     );
     if (!enquiry) throw new NotFoundError('Enquiry');
+    if (CLOSED_STAGES.has(stage)) await closeFollowUps(id, stage, ctx);
 
     auditService.log({
       userId:          ctx.userId,
@@ -207,6 +236,7 @@ export const enquiryService = {
       await session.endSession();
     }
     if (!student || !updatedEnquiry) throw new NotFoundError('Enquiry');
+    await closeFollowUps(id, 'converted', ctx);
 
     auditService.log({
       userId:          ctx.userId,

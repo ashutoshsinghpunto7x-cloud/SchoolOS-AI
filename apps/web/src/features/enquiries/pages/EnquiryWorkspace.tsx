@@ -28,7 +28,7 @@ export const EnquiryWorkspace = () => {
   const { data, isLoading, isFetching } = useEnquiries({
     page,
     limit: 18,
-    ...(dueBefore ? { followUpBefore: dueBefore, sortBy: 'followUpDate' as const, sortOrder: 'asc' as const } : {}),
+    ...(dueBefore ? { followUpBefore: dueBefore, openOnly: true, sortBy: 'followUpDate' as const, sortOrder: 'asc' as const } : {}),
     search:          filters.search   || undefined,
     stage:           filters.stage    || undefined,
     source:          filters.source   || undefined,

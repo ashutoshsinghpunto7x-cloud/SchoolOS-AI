@@ -166,6 +166,12 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     const monthFirst = /\b(month|mahine|महीने)\b/i.test(q);
     const t = pick(l, `Today: ${rupees(today.amount)} from ${plural(num(today.payments) ?? 0, 'payment', 'payments')}.`, `आज: ${rupees(today.amount)} (${today.payments} भुगतान)।`);
     const m = pick(l, `This month: ${rupees(month.amount)} from ${plural(num(month.payments) ?? 0, 'payment', 'payments')}.`, `इस महीने: ${rupees(month.amount)} (${month.payments} भुगतान)।`);
+    const payers = arr<D>(d.payersToday);
+    if (Array.isArray(d.payersToday)) {
+      if (!payers.length) return pick(l, `Nobody has paid fees today. ${m}`, `आज किसी ने फीस जमा नहीं की। ${m}`);
+      const lines = payers.map((p) => `${p.name}${p.class ? ` (${cls(p.class, p.section)})` : ''}: ${rupees(p.amount)}${p.mode ? `, ${(l.hi && VALUES_HI[String(p.mode)]) || p.mode}` : ''}`);
+      return listReply(pick(l, `Paid today, ${rupees(today.amount)} in all:`, `आज जमा हुई फीस, कुल ${rupees(today.amount)}:`), lines, l, num(today.payments) ?? payers.length);
+    }
     return monthFirst ? `${m} ${t}` : `${t} ${m}`;
   },
   FEE_TREND: (d, l) => {

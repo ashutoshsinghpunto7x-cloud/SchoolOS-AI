@@ -56,6 +56,20 @@ const RULES: Rule[] = [
   // One person's attendance
   [/^(.+?) hasn't happened yet, so there is no attendance for it\.$/, (m) => `${when(m[1])} अभी आया नहीं है, इसलिए उसकी उपस्थिति नहीं है।`],
   [/^No class teacher is set for class (.+)\.$/, (m) => `कक्षा ${m[1]} के लिए कोई क्लास टीचर तय नहीं है।`],
+  // Class set-up answers (class-info.data.ts)
+  [/^(.+) is the class teacher of (\S+)\.$/, (m) => `कक्षा ${m[2]} के क्लास टीचर ${m[1]} हैं।`],
+  [/^Class teachers of class (\S+):$/, (m) => `कक्षा ${m[1]} के क्लास टीचर:`],
+  [/^No published timetable for class (.+) yet\.$/, (m) => `कक्षा ${m[1]} की समय सारणी अभी प्रकाशित नहीं हुई है।`],
+  [/^Class (\S+) has no periods (today|on \w+)\.$/, (m) => `कक्षा ${m[1]} में ${onDay(m[2])} कोई पीरियड नहीं है।`],
+  [/^Class (\S+) (today|on \w+):$/, (m) => `कक्षा ${m[1]} की समय सारणी (${m[2] === 'today' ? 'आज' : when(m[2].replace(/^on /, ''))}):`],
+  [/^The timetable doesn't show who teaches (.+) in class (.+)\.$/, (m) => `समय सारणी में नहीं दिखता कि कक्षा ${m[2]} में ${m[1]} कौन पढ़ाता है।`],
+  [/^(.+) teaches (.+) in class (\S+)\.$/, (m) => `कक्षा ${m[3]} में ${m[2]} ${m[1]} पढ़ाते हैं।`],
+  [/^([A-Za-z][A-Za-z .]*) in class (\S+):$/, (m) => `कक्षा ${m[2]} में ${m[1]}:`],
+  // Classes that haven't marked attendance (unmarked-classes.data.ts)
+  [/^Today is a holiday, so no class needs to mark attendance\.$/, 'आज छुट्टी है, इसलिए किसी कक्षा को हाज़िरी नहीं लगानी है।'],
+  [/^Every class has marked attendance today\.$/, 'आज सभी कक्षाओं की हाज़िरी लग चुकी है।'],
+  [/^(\d+) class(?:es have| has) not marked attendance today:$/, (m) => `आज ${m[1]} कक्षाओं की हाज़िरी नहीं लगी है:`],
+  [/^(\S+): no class teacher set$/, (m) => `${m[1]}: कोई क्लास टीचर तय नहीं`],
   [new RegExp(`^No attendance is recorded for (.+\\)) ${DAY}, so I can't say.*$`), (m) => `${onDay(m[2])} ${person(m[1])} की उपस्थिति दर्ज नहीं है, इसलिए नहीं कह सकते कि वे उपस्थित थे या नहीं।`],
   [new RegExp(`^Attendance hasn't been marked for (.+\\)) ${DAY} yet, so.*$`), (m) => `${onDay(m[2])} ${person(m[1])} की उपस्थिति अभी दर्ज नहीं हुई है, इसलिए नहीं कह सकते कि वे उपस्थित हैं या नहीं।`],
   [new RegExp(`^(.+\\)) (is|was) (present but late|present \\(marked late\\)|present for a half day|on approved leave|present|absent) ${DAY}(?:, checked in at (.+?))?\\.$`),
@@ -150,6 +164,7 @@ function hindiLine(line: string): string {
 const CHIPS: Record<string, string> = {
   Students: 'छात्र', Teachers: 'शिक्षक', Both: 'दोनों',
   'Absent students today': 'आज अनुपस्थित छात्र कौन हैं', 'Absent teachers today': 'आज अनुपस्थित शिक्षक कौन हैं',
+  'Remind them': 'याद दिलाओ',
   "Today's attendance": 'आज की उपस्थिति', 'Fee summary': 'फीस का सारांश', 'Pending leave requests': 'बाकी छुट्टी अनुरोध', 'Upcoming exams': 'आगामी परीक्षा',
 };
 const hindiChip = (c: string) => CHIPS[c] ?? c

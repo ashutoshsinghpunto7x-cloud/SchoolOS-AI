@@ -31,6 +31,7 @@ import { extractQueryParams, escapeRegex, seedQueryParamNames } from './query-pa
 import { peopleAssistantData } from './people.data';
 import { isClassTeacherAttendanceQuestion, buildClassTeacherAttendanceReply } from './class-teacher.data';
 import { classInfoKind, buildClassInfoReply } from './class-info.data';
+import { readSlots } from './nlu/slots';
 import { isUnmarkedClassesQuestion, buildUnmarkedClassesReply, UNMARKED_INTENT, REMIND_THEM } from './unmarked-classes.data';
 import { hasPermission, PERMISSIONS } from '../../lib/permissions';
 import { isReportCardRequest, findReportCard, detailedCardFollowUp, type ReportCardView } from './report-card.data';
@@ -371,7 +372,9 @@ export const principalAssistantService = {
     if (infoKind && isIntentAllowed('TEACHER_SCHEDULE', ctx.role)) {
       const reply = await buildClassInfoReply(ctx, message, infoKind);
       if (reply) {
-        await remember(ctx, state, { message, topicChanged: true, reply, intentId: null });
+        // Keep the class, so "and 6A?" asks the same thing about another class.
+        const asked = readSlots(message, today);
+        await remember(ctx, state, { message, topicChanged: true, reply, intentId: null, params: { className: asked.className, section: asked.section } });
         return { type: 'text', reply };
       }
     }
