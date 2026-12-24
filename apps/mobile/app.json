@@ -55,7 +55,8 @@
           "icon": "./assets/icon.png",
           "color": "#0F172A"
         }
-      ]
+      ],
+      "./plugins/withOptionalCameraFeature"
     ],
     "runtimeVersion": {
       "policy": "appVersion"
