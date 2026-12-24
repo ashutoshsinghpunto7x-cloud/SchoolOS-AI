@@ -69,16 +69,21 @@ export const employeeRepository = {
         { designation: regex },
       ];
     }
-    if (opts.department) query.department = new RegExp(opts.department, 'i');
-    if (opts.role)       query.role = opts.role;
-    if (opts.status)     query.status = opts.status;
+    // Same "contains, any case" match as before, escaped so the filter can't be a costly pattern.
+    if (opts.department) query.department = new RegExp(opts.department.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    if (opts.role)       query.role = eq(opts.role);
+    if (opts.status)     query.status = eq(opts.status);
 
-    const sortField = opts.sortBy ?? 'createdAt';
     const sortDir   = opts.sortOrder === 'asc' ? 1 : -1;
+    // Fixed keys only: the sort field comes from the request.
+    const sortSpec: Record<string, 1 | -1> =
+      opts.sortBy === 'fullName'      ? { fullName: sortDir }
+      : opts.sortBy === 'joiningDate' ? { joiningDate: sortDir }
+      : { createdAt: sortDir };
 
     const [employees, total] = await Promise.all([
       Employee.find(query)
-        .sort({ [sortField]: sortDir })
+        .sort(sortSpec)
         .skip(skip)
         .limit(limit)
         .lean<IEmployee[]>(),
@@ -141,7 +146,7 @@ export const employeeRepository = {
     data: UpdateEmployeeInput & { updatedBy?: string },
   ): Promise<IEmployee | null> {
     return Employee.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: data },
       { new: true, runValidators: true }
     ).lean<IEmployee>();

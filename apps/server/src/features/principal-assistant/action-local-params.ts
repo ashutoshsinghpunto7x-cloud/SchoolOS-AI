@@ -7,64 +7,105 @@ import { readSlots } from './nlu/slots';
 
 const PERSON_FIELDS = ['teacherName', 'substituteName', 'studentName', 'candidateName', 'assigneeName'];
 const TEXT_FIELDS = ['message', 'script', 'notes', 'note', 'agenda', 'reason', 'reviewNote'];
-const CONTENT_CUE = /(?:\bthat\b|\bsaying\b|\btelling (?:them|everyone)\b|\babout\b|\bregarding\b|\bki\b|\bke\s+(?:liye|baare me)\b|[:：]|कि\s)/i;
 const CONTENT_QUOTES = new Set(['"', "'", '“', '”', '‘', '’']);
 
-/** The words after "that / saying / about / ki / :" — what is to be said. */
-export function spokenContent(message: string): string {
-  const m = CONTENT_CUE.exec(message);
-  if (!m) return '';
-  let start = m.index + m[0].length;
-  while (start < message.length && /\s/.test(message[start]!)) start += 1;
-  let end = message.length;
-  while (end > start && /\s/.test(message[end - 1]!)) end -= 1;
-  for (let i = start; i < end; i += 1) {
-    if (/[\r\n\u2028\u2029]/.test(message[i]!)) return '';
-  }
-  while (start < end && CONTENT_QUOTES.has(message[start]!)) start += 1;
-  while (end > start && CONTENT_QUOTES.has(message[end - 1]!)) end -= 1;
-  const text = message.slice(start, end).trim();
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
-}
-
-interface MessageWord {
+interface Word {
   value: string;
   start: number;
   end: number;
   line: number;
 }
 
-function isWordCharacter(value: string | undefined): boolean {
-  return value !== undefined && /[a-z0-9_]/i.test(value);
+function isWordCharacter(char: string | undefined): boolean {
+  if (!char) return false;
+  const code = char.charCodeAt(0);
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || char === '_';
 }
 
-function messageWords(message: string): MessageWord[] {
-  const words: MessageWord[] = [];
+function wordsIn(text: string): Word[] {
+  const words: Word[] = [];
+  let start = -1;
   let previousEnd = 0;
   let line = 0;
-  for (const match of message.matchAll(/[a-z]+/gi)) {
-    const start = match.index!;
-    if (/[\r\n\u2028\u2029]/.test(message.slice(previousEnd, start))) line += 1;
-    const end = start + match[0].length;
-    if (!isWordCharacter(message[start - 1]) && !isWordCharacter(message[end])) {
-      words.push({ value: match[0].toLowerCase(), start, end, line });
+  for (let i = 0; i <= text.length; i += 1) {
+    if (isWordCharacter(text[i])) {
+      if (start < 0) {
+        if (/[\r\n\u2028\u2029]/.test(text.slice(previousEnd, i))) line += 1;
+        start = i;
+      }
+    } else if (start >= 0) {
+      words.push({ value: text.slice(start, i).toLowerCase(), start, end: i, line });
+      previousEnd = i;
+      start = -1;
     }
-    previousEnd = end;
   }
   return words;
 }
 
-function skipWhitespace(message: string, start: number): number {
-  let i = start;
-  while (i < message.length && /\s/.test(message[i]!)) i += 1;
+function skipWhitespace(text: string, from: number): number {
+  let i = from;
+  while (i < text.length && text[i].trim() === '') i += 1;
   return i;
+}
+
+function hasWhitespaceBetween(text: string, from: number, to: number): boolean {
+  return to > from && skipWhitespace(text, from) === to;
+}
+
+/** The words after "that / saying / about / ki / :" — what is to be said. */
+export function spokenContent(message: string): string {
+  const words = wordsIn(message);
+  let contentStart = -1;
+  const consider = (end: number) => {
+    const start = skipWhitespace(message, end);
+    if (start < message.length && (contentStart < 0 || start < contentStart)) contentStart = start;
+  };
+  const singleWordMarkers = new Set(['that', 'saying', 'about', 'regarding', 'ki']);
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    if (singleWordMarkers.has(word.value)) consider(word.end);
+    if (word.value === 'telling' && words[i + 1]
+      && ['them', 'everyone'].includes(words[i + 1].value)
+      && hasWhitespaceBetween(message, word.end, words[i + 1].start)) {
+      consider(words[i + 1].end);
+    }
+    if (word.value === 'ke' && words[i + 1]
+      && hasWhitespaceBetween(message, word.end, words[i + 1].start)) {
+      if (words[i + 1].value === 'liye') consider(words[i + 1].end);
+      if (words[i + 1].value === 'baare' && words[i + 2]?.value === 'me'
+        && hasWhitespaceBetween(message, words[i + 1].end, words[i + 2].start)) {
+        consider(words[i + 2].end);
+      }
+    }
+  }
+
+  for (let i = 0; i < message.length; i += 1) {
+    if (message[i] === ':' || message[i] === '：') {
+      consider(i + 1);
+    } else if (message.startsWith('कि', i) && message[i + 2]?.trim() === '') {
+      consider(i + 2);
+    }
+  }
+
+  if (contentStart < 0) return '';
+  let start = contentStart;
+  let end = message.length;
+  while (start < end && message[start].trim() === '') start += 1;
+  while (end > start && message[end - 1].trim() === '') end -= 1;
+  while (start < end && CONTENT_QUOTES.has(message[start])) start += 1;
+  while (end > start && CONTENT_QUOTES.has(message[end - 1])) end -= 1;
+  while (start < end && message[start].trim() === '') start += 1;
+  while (end > start && message[end - 1].trim() === '') end -= 1;
+  const text = message.slice(start, end);
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
 }
 
 function lineAfterGap(message: string, start: number, end: number, line: number): number {
   return line + (/[\r\n\u2028\u2029]/.test(message.slice(start, end)) ? 1 : 0);
 }
 
-function nextWordIndexes(message: string, words: MessageWord[], candidates: Set<string>): number[] {
+function nextWordIndexes(message: string, words: Word[], candidates: Set<string>): number[] {
   const next = new Array<number>(words.length).fill(-1);
   const nearestByLine = new Map<number, number>();
   for (let i = words.length - 1; i >= 0; i -= 1) {
@@ -78,7 +119,7 @@ function nextWordIndexes(message: string, words: MessageWord[], candidates: Set<
 }
 
 function nextCueAfter(
-  words: MessageWord[],
+  words: Word[],
   nextCues: number[],
   start: number,
   line: number,
@@ -96,7 +137,7 @@ function nextCueAfter(
 }
 
 function namedEventTitle(message: string): string | undefined {
-  const words = messageWords(message);
+  const words = wordsIn(message);
   const eventKinds = new Set(['event', 'holiday', 'function', 'programme', 'program']);
   const dateCues = new Set(['on', 'at', 'from', 'for', 'this', 'next', 'tomorrow', 'today']);
   const eventTypes = new Set(['event', 'holiday', 'function']);
