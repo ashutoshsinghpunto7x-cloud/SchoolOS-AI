@@ -99,9 +99,13 @@ describe('action fields without the model', () => {
     });
     expect(localActionParams('create event annual day on 10 january at 5pm', ev, TODAY)).toMatchObject({ title: 'Annual Day', date: '2027-01-10', startTime: '17:00' });
     expect(localActionParams('add holiday Lohri on 13 jan', ev, TODAY)).toMatchObject({ title: 'Lohri', eventType: 'holiday' });
+    expect(localActionParams('schedule annual day event for 10 january', ev, TODAY).title).toBe('Annual Day');
+    expect(localActionParams('create event वार्षिकोत्सव on 10 january', ev, TODAY).title).toBe('वार्षिकोत्सव');
   });
   it('spoken content', () => {
     expect(spokenContent('whatsapp all parents: fees due on friday')).toBe('Fees due on friday');
+    expect(spokenContent('tell parents:      """fees due"""')).toBe('Fees due');
+    expect(spokenContent('tell parents: first line\nsecond line')).toBe('');
     expect(spokenContent('call parents')).toBe('');
   });
 });
@@ -122,6 +126,9 @@ describe('same name, more than one student', () => {
   });
   it('"class 6 section A" is read as 6A', () => {
     expect(readSlots('fees of Aarav Khan class 6 section A', TODAY)).toMatchObject({ className: '6', section: 'A' });
+  });
+  it('"class 6 ka section A" is read as 6A', () => {
+    expect(readSlots('fees of Aarav Khan class 6 ka section A', TODAY)).toMatchObject({ className: '6', section: 'A' });
   });
 });
 

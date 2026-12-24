@@ -50,6 +50,12 @@ function classValue(v: string): string | null {
 /** Section letters we accept; a stray "a" ("class 6 a lot") is only a section when written next to the number. */
 const SECTION = '([a-h])';
 
+function whitespaceBetweenSection(value: string, index: number): boolean {
+  let i = index;
+  while (i < value.length && /\s/.test(value[i]!)) i += 1;
+  return i > index && i < value.length;
+}
+
 function readClass(n: NormalizedText): { className: string | null; section: string | null } {
   const t = n.text;
   const patterns: RegExp[] = [
@@ -72,8 +78,21 @@ function readClass(n: NormalizedText): { className: string | null; section: stri
     let section = m[2] && /^[a-h]$/i.test(m[2]) ? m[2].toUpperCase() : null;
     // "class 6 section A" / "class 6 sec B" / "6 ka section C"
     if (!section) {
-      const sec = /^\s*(?:ka\s+|ki\s+|,\s*)?(?:section|sec)\s*[-–]?\s*([a-h])(?![a-z])/i.exec(t.slice(m.index + m[0].length));
-      if (sec) section = sec[1]!.toUpperCase();
+      let rest = t.slice(m.index + m[0].length).trimStart();
+      const particle = /^(ka|ki)\b/i.exec(rest)?.[0];
+      if (particle && whitespaceBetweenSection(rest, particle.length)) {
+        rest = rest.slice(particle.length).trimStart();
+      } else if (rest.startsWith(',')) {
+        rest = rest.slice(1).trimStart();
+      }
+      const prefix = rest.toLowerCase().startsWith('section') ? 'section'
+        : rest.toLowerCase().startsWith('sec') ? 'sec' : '';
+      if (prefix) {
+        rest = rest.slice(prefix.length).trimStart();
+        if (rest.startsWith('-') || rest.startsWith('–')) rest = rest.slice(1).trimStart();
+        const letter = rest[0]?.toUpperCase();
+        if (letter && /^[A-H]$/.test(letter) && !/^[a-z]$/i.test(rest[1] ?? '')) section = letter;
+      }
     }
     return { className, section };
   }
