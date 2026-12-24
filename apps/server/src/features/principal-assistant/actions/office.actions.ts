@@ -84,9 +84,12 @@ Fields:
     const m = await findPendingLeaves(ctx, params.teacherName);
     if (m.length !== 1) throw new ValidationError(m.length ? 'More than one pending request matches — use the exact teacher name.' : 'No pending leave request found for that teacher.');
     const id = String(m[0]._id);
-    if (params.decision === 'approve') await leaveRequestService.approve(id, ctx);
-    else await leaveRequestService.reject(id, { reviewNote: params.reviewNote || undefined }, ctx);
-    return { summary: `${m[0].teacherName}'s leave (${m[0].dateFrom}) ${params.decision === 'approve' ? 'approved' : 'rejected'}.` };
+    let cover = '';
+    if (params.decision === 'approve') {
+      const r = await leaveRequestService.approve(id, ctx) as { coverNeeded?: { classes: string[] } };
+      if (r.coverNeeded) cover = ` They are the class teacher of ${r.coverNeeded.classes.join(', ')}: assign the first-period substitute or appoint someone to mark attendance.`;
+    } else await leaveRequestService.reject(id, { reviewNote: params.reviewNote || undefined }, ctx);
+    return { summary: `${m[0].teacherName}'s leave (${m[0].dateFrom}) ${params.decision === 'approve' ? 'approved' : 'rejected'}.${cover}` };
   },
   describeResult: (r): ActionResultSummary => ({ summary: r.summary }),
 };

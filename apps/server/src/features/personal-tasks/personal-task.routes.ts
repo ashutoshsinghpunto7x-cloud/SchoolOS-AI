@@ -12,6 +12,13 @@ router.use(authenticate);
 router.get('/', (req, res, next) => {
   personalTaskService.list(buildAuthContext(req.user!, req.ip)).then((r) => sendSuccess(res, r)).catch(next);
 });
+// Ticks on the live "To do today" items, so phone and laptop agree (before /:id).
+router.get('/ticks', (req, res, next) => {
+  personalTaskService.ticks(req.query.list, req.query.date, buildAuthContext(req.user!, req.ip)).then((r) => sendSuccess(res, r)).catch(next);
+});
+router.put('/ticks', (req, res, next) => {
+  personalTaskService.setTick(req.body, buildAuthContext(req.user!, req.ip)).then((r) => sendSuccess(res, r)).catch(next);
+});
 router.put('/:id', (req, res, next) => {
   personalTaskService.upsert(req.params.id, req.body, buildAuthContext(req.user!, req.ip)).then((r) => sendSuccess(res, r)).catch(next);
 });

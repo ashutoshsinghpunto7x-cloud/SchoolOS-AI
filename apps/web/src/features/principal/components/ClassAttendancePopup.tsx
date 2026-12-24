@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { localDateString } from '@/lib/date';
 import { createPortal } from 'react-dom';
 import { BellRing, CheckCircle2, Clock, ExternalLink, Loader2, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,6 +14,8 @@ const REASON_LABEL = { first_period_substitute: 'covering first period', appoint
  * the class teacher is on leave). The appointee gets a notification and the
  * class appears on their dashboard; the principal can remove them again.
  */
+const dayShort = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
 function MarkersSection({ cls, section, full }: { cls: string; section: string; full: string }) {
   const { data } = useClassMarkers(cls, section);
   const { data: teachers = [] } = useTeacherList();
@@ -20,14 +23,19 @@ function MarkersSection({ cls, section, full }: { cls: string; section: string; 
   const revoke = useRevokeMarker();
   const [picking, setPicking] = useState(false);
   const [teacherId, setTeacherId] = useState('');
+  const today = localDateString();
+  // Away for a few days: appoint once till the class teacher is back (the server allows up to two months).
+  const [dateTo, setDateTo] = useState(today);
+  const maxDate = localDateString(new Date(Date.now() + 62 * 86_400_000));
   const row = data?.classes[0];
   const others = row?.others ?? [];
   const taken = new Set([row?.classTeacher?.teacherId, ...others.map((o) => o.teacherId)]);
 
-  const save = () => appoint.mutate({ class: cls, section, teacherId }, {
+  const save = () => appoint.mutate({ class: cls, section, teacherId, dateFrom: today, dateTo: dateTo > today ? dateTo : today }, {
     onSuccess: () => {
-      toast.success(`${teachers.find((t) => t._id === teacherId)?.fullName ?? 'Teacher'} can mark ${full} today and has been notified`);
-      setPicking(false); setTeacherId('');
+      const span = dateTo > today ? `till ${dayShort(dateTo)}` : 'today';
+      toast.success(`${teachers.find((t) => t._id === teacherId)?.fullName ?? 'Teacher'} can mark ${full} ${span} and has been notified`);
+      setPicking(false); setTeacherId(''); setDateTo(today);
     },
     onError: (err) => toast.error((err as Error).message),
   });
@@ -41,7 +49,7 @@ function MarkersSection({ cls, section, full }: { cls: string; section: string; 
         <ul className="mt-1.5 space-y-1">
           {others.map((o) => (
             <li key={o.teacherId} className="flex items-center gap-2 text-[13px] text-[#1B2A4E]">
-              <span className="flex-1"><b>{o.name || 'Teacher'}</b> · {REASON_LABEL[o.reason]}</span>
+              <span className="flex-1"><b>{o.name || 'Teacher'}</b> · {REASON_LABEL[o.reason]}{o.dateTo ? ` · till ${dayShort(o.dateTo)}` : ''}</span>
               {o.reason === 'appointed' && o.appointmentId && (
                 <button type="button" disabled={revoke.isPending}
                   onClick={() => revoke.mutate(o.appointmentId!, { onSuccess: () => toast.success(`${o.name} removed`), onError: (e) => toast.error((e as Error).message) })}
@@ -58,6 +66,12 @@ function MarkersSection({ cls, section, full }: { cls: string; section: string; 
             <option value="">Choose a teacher…</option>
             {teachers.filter((t) => !taken.has(t._id)).map((t) => <option key={t._id} value={t._id}>{t.fullName}</option>)}
           </select>
+          <label className="h-10 inline-flex items-center gap-1.5 rounded-xl border border-[#DEE2E6] px-2 text-[13px] text-[#55607A]">
+            Till
+            <input type="date" aria-label={`Last day this teacher marks ${full}`} value={dateTo} min={today} max={maxDate}
+              onChange={(e) => setDateTo(e.target.value || today)}
+              className="bg-transparent text-[14px] text-[#1B2A4E] focus:outline-none" />
+          </label>
           <button type="button" disabled={!teacherId || appoint.isPending} onClick={save}
             className="h-10 px-4 rounded-xl bg-[#1B2A4E] text-white text-[14px] font-semibold disabled:opacity-50">
             {appoint.isPending ? 'Saving…' : 'Appoint'}

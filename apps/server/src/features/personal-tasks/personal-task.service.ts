@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import type { AuthContext } from '../../lib/auth-context';
 import { PersonalTask, type IPersonalTask } from './personal-task.model';
+import { TodoTick, type ITodoTick } from './todo-tick.model';
 
 export const TASK_LEAD_MINUTES = 5;
 
@@ -19,6 +20,21 @@ export const upsertSchema = z.object({
 export type UpsertTaskInput = z.infer<typeof upsertSchema>;
 
 const ID = /^[A-Za-z0-9-]{8,64}$/;
+
+const LIST = /^[A-Za-z0-9:._-]{1,60}$/;
+const TICK_ID = /^[A-Za-z0-9:._-]{1,120}$/;
+const MAX_TICKS = 200;
+/** Ticks are only for "today", so a few days is plenty. */
+const TICK_TTL_DAYS = 3;
+
+export const tickSchema = z.object({
+  list: z.string().regex(LIST),
+  date: z.string().regex(DATE),
+  id: z.string().regex(TICK_ID),
+  done: z.boolean(),
+});
+
+const tickDocId = (ctx: AuthContext, list: string, date: string) => `${ctx.schoolId}|${ctx.userId}|${list}|${date}`;
 
 /** What a device gets back: no push bookkeeping. */
 export function toDto(t: IPersonalTask) {
@@ -80,6 +96,32 @@ export const personalTaskService = {
       { upsert: true, new: true, lean: true },
     );
     return toDto(doc as unknown as IPersonalTask);
+  },
+
+  /** The live to-dos this user ticked or hid on that day. */
+  async ticks(rawList: unknown, rawDate: unknown, ctx: AuthContext) {
+    const list = String(rawList ?? '');
+    const date = String(rawDate ?? '');
+    if (!LIST.test(list) || !DATE.test(date)) throw new ValidationError('Invalid list or date');
+    const doc = await TodoTick.findById(tickDocId(ctx, list, date)).lean<ITodoTick | null>();
+    return { list, date, ids: doc?.ids ?? [] };
+  },
+
+  /** Ticks (done: true) or unticks one live to-do for that day. */
+  async setTick(raw: unknown, ctx: AuthContext) {
+    const input = tickSchema.parse(raw);
+    const _id = tickDocId(ctx, input.list, input.date);
+    const expiresAt = new Date(Date.parse(`${input.date}T00:00:00Z`) + TICK_TTL_DAYS * 86_400_000);
+    const update = input.done ? { $addToSet: { ids: input.id } } : { $pull: { ids: input.id } };
+    const doc = await TodoTick.findOneAndUpdate(
+      { _id },
+      { ...update, $set: { expiresAt }, $setOnInsert: { _id, schoolId: ctx.schoolId, userId: ctx.userId, list: input.list, date: input.date } },
+      { upsert: true, new: true, lean: true },
+    ) as unknown as ITodoTick;
+    if (doc.ids.length > MAX_TICKS) {
+      await TodoTick.updateOne({ _id }, { $set: { ids: doc.ids.slice(-MAX_TICKS) } });
+    }
+    return { list: input.list, date: input.date, ids: doc.ids.slice(-MAX_TICKS) };
   },
 
   async remove(id: string, ctx: AuthContext) {
