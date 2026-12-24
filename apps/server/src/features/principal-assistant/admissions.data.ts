@@ -1,6 +1,7 @@
 import { enquiryRepository } from '../enquiries/enquiry.repository';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { AuthContext } from '../../lib/auth-context';
+import { parseDateRange } from './date-range';
 
 // ── Granular data fetchers ────────────────────────────────────────────────────
 // Mirrors fees.data.ts / principal-assistant.data.ts's shape — each function
@@ -14,6 +15,8 @@ function todayString(): string {
 
 export interface TodaysEnquiries {
   date: string;
+  /** Set when the question named a period ("this month"); otherwise the answer is for today. */
+  rangeLabel?: string;
   count: number;
   enquiries: Array<{ studentName: string; parentName: string; interestedClass: string; source: string }>;
 }
@@ -35,10 +38,13 @@ export interface AdmissionStatus {
 }
 
 export const admissionsAssistantData = {
-  async getTodaysEnquiries(ctx: AuthContext): Promise<TodaysEnquiries> {
+  async getTodaysEnquiries(ctx: AuthContext, message = ''): Promise<TodaysEnquiries> {
     const today = todayString();
-    const { enquiries } = await enquiryRepository.findAll(ctx.schoolId, {
-      createdAfter: today,
+    // "new enquiries this month / this week / last month" asks for that period, not just today.
+    const range = parseDateRange(message, today);
+    const { enquiries, total } = await enquiryRepository.findAll(ctx.schoolId, {
+      createdAfter: range?.from ?? today,
+      ...(range ? { createdBefore: `${range.to}T23:59:59.999Z` } : {}),
       limit: 50,
       sortBy: 'createdAt',
       sortOrder: 'desc',
@@ -46,7 +52,8 @@ export const admissionsAssistantData = {
 
     return {
       date: today,
-      count: enquiries.length,
+      ...(range ? { rangeLabel: range.label } : {}),
+      count: Math.max(total ?? 0, enquiries.length),
       enquiries: enquiries.map((e) => ({
         studentName: e.studentName,
         parentName: e.parentName,

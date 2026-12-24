@@ -5,6 +5,9 @@ import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { LLMCompletionOutput } from '../ai/providers/llm/llm-provider.interface';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { dateContext, dropUnstatedSection } from './action-params';
+import { localActionParams } from './action-local-params';
+import { routeLocally } from './nlu/local-router';
+import { logger } from '../../lib/logger';
 
 // ── AI Action Engine ──────────────────────────────────────────────────────────
 // Sibling registry to intent-router.ts's read-only IntentDefinition. Actions
@@ -79,13 +82,23 @@ do not invent an action id that isn't in the list above.
 
 /** Classifies a free-text message against the action registry. Returns UNSUPPORTED_ACTION if none match. */
 export async function classifyAction(message: string, actions: AnyActionDefinition[]): Promise<ActionClassification> {
-  const result = await openaiProvider.complete({
+  const none: LLMCompletionOutput = { content: '', model: 'none', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 };
+  // The local router first: no tokens, and it still works when the AI service is down.
+  const localTop = routeLocally(message, attendanceRepository.todayString()).candidates.find((c) => c.kind === 'action');
+  if (localTop && actions.some((a) => a.id === localTop.id)) return { actionId: localTop.id, usage: none };
+  if (!openaiProvider.isAvailable()) return { actionId: UNSUPPORTED_ACTION, usage: none };
+  let result: LLMCompletionOutput;
+  try {
+    result = await openaiProvider.complete({
     systemPrompt: buildActionRouterSystemPrompt(actions),
     userPrompt: message,
     temperature: 0,
     maxTokens: 30,
     jsonResponse: true,
-  });
+    });
+  } catch {
+    return { actionId: UNSUPPORTED_ACTION, usage: none };
+  }
 
   const validIds = new Set<string>([...actions.map((a) => a.id), UNSUPPORTED_ACTION]);
 
@@ -136,13 +149,25 @@ message does not clearly specify or imply — never invent a date, time, or name
 did not state.
 `.trim();
 
-  const result = await openaiProvider.complete({
-    systemPrompt,
-    userPrompt: message,
-    temperature: 0,
-    maxTokens: 400,
-    jsonResponse: true,
-  });
+  const today = attendanceRepository.todayString();
+  const local = localActionParams(message, action.paramsSchema, today);
+  const none: LLMCompletionOutput = { content: '', model: 'none', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 };
+  if (!openaiProvider.isAvailable()) return { params: local, usage: none };
+
+  let result: LLMCompletionOutput;
+  try {
+    result = await openaiProvider.complete({
+      systemPrompt,
+      userPrompt: message,
+      temperature: 0,
+      maxTokens: 400,
+      jsonResponse: true,
+    });
+  } catch (err) {
+    // No key, a bad key or an outage must not break the action: the preview is editable.
+    logger.warn('[PrincipalAssistant] Param extraction fell back to local reading', { action: action.id, err: (err as Error).message });
+    return { params: local, usage: none };
+  }
 
   let raw: unknown = {};
   try {
@@ -153,10 +178,10 @@ did not state.
 
   const cleaned = stripNullish(raw);
   dropUnstatedSection(cleaned, message);
-  const parsed = action.paramsSchema.safeParse(cleaned);
+  const parsed = action.paramsSchema.safeParse({ ...(local as Record<string, unknown>), ...cleaned });
   // Every action's paramsSchema must supply a default for every field, so this
   // fallback always succeeds even when extraction returns nothing usable.
-  const params = parsed.success ? parsed.data : action.paramsSchema.parse({});
+  const params = parsed.success ? parsed.data : local;
 
   return { params, usage: result };
 }

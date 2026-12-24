@@ -30,6 +30,9 @@ import { parseAttendanceClaim, checkAttendanceConsistency } from './attendance-m
 import { extractQueryParams, escapeRegex, seedQueryParamNames } from './query-params';
 import { peopleAssistantData } from './people.data';
 import { isClassTeacherAttendanceQuestion, buildClassTeacherAttendanceReply } from './class-teacher.data';
+import { classInfoKind, buildClassInfoReply } from './class-info.data';
+import { isUnmarkedClassesQuestion, buildUnmarkedClassesReply, UNMARKED_INTENT, REMIND_THEM } from './unmarked-classes.data';
+import { hasPermission, PERMISSIONS } from '../../lib/permissions';
 import { isReportCardRequest, findReportCard, detailedCardFollowUp, type ReportCardView } from './report-card.data';
 import { Teacher } from '../teachers/teacher.model';
 import { auditService } from '../audit/audit.service';
@@ -38,6 +41,8 @@ import { AuthContext } from '../../lib/auth-context';
 import { AppError } from '../../middlewares/errorHandler';
 import { logger } from '../../lib/logger';
 import type { ClassAttendanceList } from './principal-assistant.data';
+
+const isActionAllowedForRole = (role: string) => hasPermission(role as Parameters<typeof hasPermission>[0], PERMISSIONS.ADMINISTRATION_MANAGE);
 
 const FOLLOW_UP_MAX_WORDS = 8;
 
@@ -266,11 +271,23 @@ export const principalAssistantService = {
     // Step -1 — a one-word reply to our own "students, teachers, or both?"
     // follow-up (typed or tapped as a quick-reply chip) is answered directly,
     // deterministically, and without another LLM round trip.
+    const earlier = await conversationStateStore.load(ctx.schoolId, ctx.userId);
     const scope = ATTENDANCE_SCOPE_REPLIES[message.trim().toLowerCase()];
-    if (scope) {
+    // "students" / "teachers" in reply to "Which list do you want — absent students or absent teachers?"
+    // is that list, not the attendance overview.
+    if (scope && scope !== 'both' && /^Which list do you want/.test(earlier.lastAssistantReply ?? '')) {
+      message = scope === 'students' ? 'list of absent students today' : 'list of absent teachers today';
+    } else if (scope) {
       assertIntentAllowed('ATTENDANCE_SUMMARY', ctx.role);
       try {
-        return { type: 'text', reply: ensureReply(await buildAttendanceScopeReply(scope, ctx)) };
+        const reply = ensureReply(await buildAttendanceScopeReply(scope, ctx));
+        // Remembered, so "names please" next lists the people behind it.
+        await remember(ctx, earlier, {
+          message: `${scope === 'both' ? '' : `${scope} `}attendance today`, topicChanged: true, reply,
+          intentId: scope === 'teachers' ? 'TEACHER_ATTENDANCE' : scope === 'students' ? 'STUDENT_ABSENT_COUNT' : 'ATTENDANCE_SUMMARY',
+          dateRange: { from: attendanceRepository.todayString(), to: attendanceRepository.todayString(), label: 'today' },
+        });
+        return { type: 'text', reply };
       } catch (err) {
         logger.error('[PrincipalAssistant] Attendance scope lookup failed', { schoolId: ctx.schoolId, err: (err as Error).message });
         return { type: 'text', reply: SOURCE_DOWN_REPLY };
@@ -282,7 +299,9 @@ export const principalAssistantService = {
     // Context: structured state (server-side, keyed by the signed-in user) first,
     // plain-code resolution of "in days?", "last month", "his marks", "open it";
     // the LLM rewrite is only a fallback for follow-ups code could not resolve.
-    const state = await conversationStateStore.load(ctx.schoolId, ctx.userId);
+    const state = earlier;
+    // "remind them" right after the list of unmarked classes.
+    if (state.intentId === UNMARKED_INTENT && REMIND_THEM.test(message)) message = 'remind teachers to mark attendance';
     const today = attendanceRepository.todayString();
 
     // "show me the detailed one" after a report card means that student's full printed card.
@@ -336,6 +355,23 @@ export const principalAssistantService = {
       const reply = await buildClassTeacherAttendanceReply(ctx, message);
       if (reply) {
         await remember(ctx, state, { message, topicChanged: true, reply, intentId: 'TEACHER_ATTENDANCE' });
+        return { type: 'text', reply };
+      }
+    }
+
+    // "Which classes haven't marked attendance?" — the same list the dashboard's reminder uses.
+    if (isUnmarkedClassesQuestion(message) && isIntentAllowed('ATTENDANCE_SUMMARY', ctx.role)) {
+      const reply = await buildUnmarkedClassesReply(ctx);
+      await remember(ctx, state, { message, topicChanged: true, reply: reply.text, intentId: UNMARKED_INTENT });
+      return { type: 'text', reply: reply.text, ...(reply.canRemind && isActionAllowedForRole(ctx.role) ? { quickReplies: ['Remind them'] } : {}) };
+    }
+
+    // "Who is the class teacher of 7B?", "timetable of 6A today", "who teaches maths in class 6".
+    const infoKind = classInfoKind(message, attendanceRepository.todayString());
+    if (infoKind && isIntentAllowed('TEACHER_SCHEDULE', ctx.role)) {
+      const reply = await buildClassInfoReply(ctx, message, infoKind);
+      if (reply) {
+        await remember(ctx, state, { message, topicChanged: true, reply, intentId: null });
         return { type: 'text', reply };
       }
     }

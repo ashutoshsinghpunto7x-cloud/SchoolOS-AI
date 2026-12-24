@@ -34,6 +34,7 @@ export const ACTION_SCREEN: Record<string, string> = {
   REVIEW_CANDIDATE: '/principal/recruitment',
   ASSIGN_RECEPTION_TASK: '/reception/tasks',
   MARK_STUDENT_EXCUSED: '/attendance',
+  REMIND_UNMARKED_ATTENDANCE: '/attendance',
 };
 
 type Field = { key: string; label?: string; value: unknown };

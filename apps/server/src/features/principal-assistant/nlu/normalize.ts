@@ -63,6 +63,7 @@ const LATIN: Record<string, string> = {
   // people
   bache: 'students', bachche: 'students', bacche: 'students', bachhe: 'students', bche: 'students', bacha: 'student', bachcha: 'student',
   baccho: 'students', bachon: 'students', bachchon: 'students', bachcho: 'students', bacchon: 'students', bachho: 'students', bachhon: 'students',
+  kaksha: 'class', kaksa: 'class', kaksh: 'class',
   kids: 'students', children: 'students', student: 'students', studnets: 'students', studends: 'students', vidyarthi: 'students', chhatra: 'students',
   teacher: 'teachers', techer: 'teachers', techers: 'teachers', teachr: 'teachers', shikshak: 'teachers', faculty: 'teachers',
   mam: 'madam', maam: 'madam', "ma'am": 'madam', madm: 'madam', mdm: 'madam', guruji: 'sir',

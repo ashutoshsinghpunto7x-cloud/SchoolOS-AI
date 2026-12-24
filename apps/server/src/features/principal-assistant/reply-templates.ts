@@ -183,8 +183,9 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
   TODAYS_ENQUIRIES: (d, l) => {
     const list = arr<D>(d.enquiries);
     const n = num(d.count) ?? list.length;
-    if (!n) return pick(l, 'No new admission enquiries today.', 'आज कोई नई प्रवेश पूछताछ नहीं आई।');
-    return listReply(pick(l, `${plural(n, 'new enquiry', 'new enquiries')} today:`, `आज ${n} नई पूछताछ:`), list.map((e) => `${e.studentName}${pick(l, ` for Class ${e.interestedClass}`, `, कक्षा ${e.interestedClass}`)} — ${e.parentName}${e.source ? ` (${(l.hi && VALUES_HI[String(e.source)]) || e.source})` : ''}`), l, n);
+    const span = typeof d.rangeLabel === 'string' ? d.rangeLabel : null;
+    if (!n) return span ? pick(l, `No new admission enquiries ${span}.`, `${span} कोई नई प्रवेश पूछताछ नहीं आई।`) : pick(l, 'No new admission enquiries today.', 'आज कोई नई प्रवेश पूछताछ नहीं आई।');
+    return listReply(span ? pick(l, `${plural(n, 'new enquiry', 'new enquiries')} ${span}:`, `${span} ${n} नई पूछताछ:`) : pick(l, `${plural(n, 'new enquiry', 'new enquiries')} today:`, `आज ${n} नई पूछताछ:`), list.map((e) => `${e.studentName}${pick(l, ` for Class ${e.interestedClass}`, `, कक्षा ${e.interestedClass}`)} — ${e.parentName}${e.source ? ` (${(l.hi && VALUES_HI[String(e.source)]) || e.source})` : ''}`), l, n);
   },
   PENDING_FOLLOWUPS: (d, l) => {
     const list = arr<D>(d.followUps);
@@ -301,8 +302,17 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     const sections = arr<D>(d.perSection);
     const head = pick(l, `Class ${d.classFilter} has ${d.strength} students${sections.length > 1 ? ` (${sections.map((s) => `${s.section}: ${s.students}`).join(', ')})` : ''}.`,
       `कक्षा ${d.classFilter} में ${d.strength} छात्र हैं${sections.length > 1 ? ` (${sections.map((s) => `${s.section}: ${s.students}`).join(', ')})` : ''}।`);
+    const gender = num(d.boys) !== null && num(d.girls) !== null
+      ? pick(l, ` ${plural(num(d.boys) ?? 0, 'boy', 'boys')} and ${plural(num(d.girls) ?? 0, 'girl', 'girls')}.`, ` ${d.boys} लड़के और ${d.girls} लड़कियाँ।`)
+      : '';
     const students = arr<D>(d.students);
-    if (!students.length || !WANTS_NAMES.test(q)) return head;
+    const filter = str(d.genderFilter);
+    if (filter) {
+      if (!students.length) return head + gender;
+      const title = pick(l, `The ${filter} in class ${d.classFilter}:`, `कक्षा ${d.classFilter} की ${filter === 'girls' ? 'लड़कियाँ' : 'लड़के'}:`);
+      return withNote([head + gender, [title, ...students.map((s, i) => `${i + 1}. ${s.name}${sections.length > 1 ? ` (${s.section})` : ''}`)].join('\n')].join('\n\n'), d);
+    }
+    if (!students.length || !WANTS_NAMES.test(q)) return head + gender;
     // Names were asked for: every student, under a heading per section.
     const names = [...new Set(students.map((s) => str(s.section) ?? ''))].map((section) => {
       const rows = students.filter((s) => (str(s.section) ?? '') === section).map((s, i) => `${i + 1}. ${s.name}`);

@@ -18,7 +18,7 @@ export type Concept =
   | 'SHOW' | 'GREETING' | 'THANKS' | 'DESTRUCTIVE' | 'DRAFT' | 'ALL';
 
 const C: Array<[Concept, RegExp]> = [
-  ['STUDENT', /\bstudents?\b|\bpupils?\b|\bkids?\b/],
+  ['STUDENT', /\bstudents?\b|\bpupils?\b|\bkids?\b|\bboys?\b|\bgirls?\b|\bladk(?:e|i|iyan|iyon|on)\b/],
   ['TEACHER', /\bteachers?\b|\bsir\b|\bmadam\b|\bmrs\b|\bmr\b|\bms\b|\bmiss\b|\bfaculty\b/],
   ['STAFF', /\bstaff\b|\bemployees?\b|\bpeons?\b|\bcleaners?\b|\bdrivers?\b|\bsupport\s+staff\b|\bnon[\s-]teaching\b|\baccountants?\b|\blibrarians?\b|\bguards?\b/],
   ['PARENT', /\bparents?\b|\bguardians?\b|\babhibhavak\b|\bfathers?\b|\bmothers?\b|\bpapa\b|\bmummy\b/],

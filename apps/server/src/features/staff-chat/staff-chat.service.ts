@@ -6,6 +6,9 @@ import { User } from '../users/user.model';
 import { AuthContext } from '../../lib/auth-context';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../middlewares/errorHandler';
 import { notificationService } from '../notifications/notification.service';
+import { attendanceRepository } from '../attendance/attendance.repository';
+
+const istToday = () => attendanceRepository.todayString();
 
 /** Every school-staff role gets WhatsApp-style chat. Parents and SchoolOS-internal
  *  (Ops Centre) roles are deliberately excluded. */
@@ -466,6 +469,9 @@ export const staffChatService = {
       senderUserId: { $ne: ctx.userId },
       'acknowledgedBy.userId': { $ne: ctx.userId },
       createdAt: { $gte: since },
+      // A reminder that links to a day's task ("mark 6-A's attendance") is over when that day is:
+      // it must not pop up next morning saying "…hasn't been marked yet today".
+      $or: [{ actionPath: { $exists: false } }, { createdAt: { $gte: new Date(`${istToday()}T00:00:00+05:30`) } }],
     }).sort({ createdAt: 1 }).limit(10).lean() as unknown as MessageLike[];
     return docs.map(serialize);
   },

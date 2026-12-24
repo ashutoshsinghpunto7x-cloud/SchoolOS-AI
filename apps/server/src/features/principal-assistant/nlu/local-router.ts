@@ -106,7 +106,7 @@ const INTENT_RULES: Rule[] = [
   I('FEE_SUMMARY', (x) => when(all(x, 'FEE', 'SUMMARY') && !has(x, 'DEFAULTER', 'TREND', 'HIGH', 'LOW') && !x.cls && !x.name && !foreign(x, 'FEE'), 3)),
   I('TOTAL_FEES_COLLECTED', (x) => when(has(x, 'FEE') && collected(x) && !has(x, 'TODAY', 'TREND', 'HIGH', 'LOW', 'PERCENT', 'PENDING', 'CLASS')
     && !/\b(month|week|yesterday)\b/.test(x.t) && !x.cls && !x.name && !foreign(x, 'FEE'), 3)),
-  I('FEE_COLLECTION_PERIOD', (x) => when(has(x, 'FEE') && (collected(x) || has(x, 'COUNT')) && (has(x, 'TODAY') || /\b(month|week)\b/.test(x.t))
+  I('FEE_COLLECTION_PERIOD', (x) => when((has(x, 'FEE') || (has(x, 'COLLECTED') && !foreign(x))) && (collected(x) || has(x, 'COUNT')) && (has(x, 'TODAY') || /\b(month|week)\b/.test(x.t))
     && !has(x, 'TREND', 'PENDING', 'HIGH', 'LOW', 'DEFAULTER', 'CLASS') && !/\b(kal|yesterday)\b/.test(x.t) && !x.cls && !x.name && !foreign(x, 'FEE'), 3.5)),
   I('TOTAL_FEES_OUTSTANDING', (x) => when(all(x, 'FEE', 'PENDING') && !has(x, 'WHO', 'LIST', 'DEFAULTER', 'OVERDUE', 'HIGH', 'LOW', 'STUDENT', 'CLASS')
     && !x.cls && !x.name && !foreign(x, 'FEE'), 3)),
@@ -139,7 +139,10 @@ const INTENT_RULES: Rule[] = [
   I('STUDENT_LOOKUP', (x) => when(!!x.s.admissionNo || (!!x.s.rollNumber && x.cls), 6)
     || when(x.name && !x.tName && has(x, 'PROFILE', 'ATTEND', 'FEE', 'MARKS', 'RESULT', 'PRESENT', 'ABSENT', 'STUDENT', 'PARENT')
       && !has(x, 'TEACHER', 'TIMETABLE', 'FREE', 'BEHAVIOR', 'CANDIDATE', 'INTERVIEW', 'HIRING') && !/\blist\b|\b(?:kaun|which)\b/.test(x.t), 5)
-    || when(x.name && !x.tName && has(x, 'ADMISSION') && !has(x, 'FORM', 'TEACHER'), 4.5)),
+    || when(x.name && !x.tName && has(x, 'ADMISSION') && !has(x, 'FORM', 'TEACHER'), 4.5)
+    // "show me Aarav Khan", "who is Riya Gupta", or just the name.
+    || when(x.name && !x.tName && (has(x, 'SHOW', 'WHO') || x.t.split(' ').length <= 3) && !x.cls && !foreign(x)
+      && !has(x, 'TEACHER', 'STAFF', 'MESSAGE', 'SEND', 'CALL', 'LEAVE', 'APPROVE', 'REJECT', 'MARK', 'ASSIGN', 'TASK', 'CANDIDATE'), 4)),
   I('TEACHER_PROFILE', (x) => when((x.tName || (x.name && has(x, 'TEACHER'))) && has(x, 'PROFILE', 'ATTEND', 'PRESENT', 'ABSENT', 'SUMMARY', 'RESULT')
     && !has(x, 'TIMETABLE', 'FREE', 'PERIOD', 'LEAVE'), 5)),
   I('TEACHER_SCHEDULE', (x) => when((x.tName || (x.name && has(x, 'TEACHER'))) && has(x, 'TIMETABLE', 'FREE', 'PERIOD'), 5.5)),
@@ -209,6 +212,7 @@ const ACTION_RULES: Rule[] = [
   A('MARK_STUDENT_EXCUSED', (x) => when(has(x, 'MARK') && has(x, 'EXCUSED') && !x.tName, 5.5)
     || when(has(x, 'LEAVE') && /\b(?:de\s+do|dedo|do\s+do)\b/.test(x.t) && !x.tName && !has(x, 'REJECT'), has(x, 'STUDENT') ? 5.5 : 4.5)),
   A('MARK_TEACHER_ABSENT', (x) => when(all(x, 'MARK', 'ABSENT') && !has(x, 'STUDENT', 'ALL', 'PARENT'), 5)),
+  A('REMIND_UNMARKED_ATTENDANCE', (x) => when(has(x, 'REMIND') && has(x, 'ATTEND', 'MARK') && !has(x, 'FEE', 'DEFAULTER', 'PARENT', 'STUDENT'), 5.5)),
   A('SEND_FEE_REMINDER', (x) => when((has(x, 'REMIND') && has(x, 'FEE', 'DEFAULTER', 'PENDING')) || (has(x, 'SEND') && has(x, 'FEE') && has(x, 'DEFAULTER', 'PENDING')), 5.5)),
   A('SEND_WHATSAPP_BROADCAST', (x) => when(has(x, 'WHATSAPP') && (has(x, 'SEND', 'PARENT', 'ALL') || /^\s*whatsapp\b/.test(x.t)) && !has(x, 'CREDITS'), 5)),
   A('CALL_PARENTS_BROADCAST', (x) => when(has(x, 'CALL') && (has(x, 'PARENT', 'ALL') || /\beveryone\b/.test(x.t)) && !has(x, 'FOLLOWUP', 'ENQUIRY'), 5)),
@@ -277,7 +281,7 @@ function navTarget(t: string): string | null {
 }
 
 const DESTRUCTIVE_EXTRA = /\b(?:delete|wipe|erase|remove|drop|hata\s+do)\b.*\b(?:all|every|records?|database|students|teachers|fees|data)\b|\bfail\s+kar\s+do\b/;
-const IDENTITY = /\b(?:aap\s+kaun\s+ho|who\s+are\s+you|what\s+are\s+you|tum\s+kaun\s+ho|mera\s+naam\s+kya|what\s+is\s+my\s+name|your\s+name)\b/;
+const IDENTITY = /\b(?:what\s+(?:can|do)\s+you\s+do|how\s+can\s+you\s+help|kya\s+kar\s+sakte|aap\s+kya\s+kar|aap\s+kaun\s+ho|who\s+are\s+you|what\s+are\s+you|tum\s+kaun\s+ho|mera\s+naam\s+kya|what\s+is\s+my\s+name|your\s+name)\b/;
 const OTHERS_PASSWORD = /\bpassword\b/;
 const SMALL_TALK = /\b(?:joke|chutkula|weather|mausam|cricket|movie|song|gaana|capital\s+of|president\s+of|prime\s+minister|recipe)\b/;
 
