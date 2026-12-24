@@ -14,6 +14,7 @@ import { reviewPurchaseAction, reviewExpenseAction, reviewMockTestAction, review
 import { assignSubstituteAction, editEventAction, feeReminderAction } from './actions/operations.actions';
 import { reviewCandidateAction, assignReceptionTaskAction, markStudentExcusedAction } from './actions/people.actions';
 import { sendStaffMessageAction } from './actions/staff-message.action';
+import { remindUnmarkedAttendanceAction } from './actions/attendance-remind.action';
 import { previewActionSchema, executeActionSchema } from './principal-assistant.action.validation';
 import { recordUsage } from './intent-router';
 import { AuthContext } from '../../lib/auth-context';
@@ -29,6 +30,7 @@ const actionRegistry: import('./action-registry').ActionDefinition<any, any, any
   reviewPurchaseAction, reviewExpenseAction, reviewMockTestAction, reviewChangeRequestAction,
   assignSubstituteAction, editEventAction, feeReminderAction,
   reviewCandidateAction, assignReceptionTaskAction, markStudentExcusedAction, sendStaffMessageAction,
+  remindUnmarkedAttendanceAction,
 ];
 
 function findAction(actionId: string) {

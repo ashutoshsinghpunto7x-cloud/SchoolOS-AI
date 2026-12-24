@@ -11,6 +11,7 @@ import { Teacher } from '../teachers/teacher.model';
 import { teacherRepository } from '../teachers/teacher.repository';
 import { userRepository } from '../users/user.repository';
 import { notificationRepository } from '../notifications/notification.repository';
+import { sendPushToUsers } from '../notifications/push.sender';
 import { internalMessageRepository } from '../internal-messages/internal-message.repository';
 import { teacherTimetableRepository } from '../teacher-timetable/teacher-timetable.repository';
 import { staffAttendanceRepository } from '../staff-attendance/staff-attendance.repository';
@@ -631,6 +632,14 @@ export const timetableService = {
         priority: 'high',
       }),
     ]);
+    // Phone push as well, so a substitute with the app closed still hears about
+    // the duty (best-effort; a no-op without Firebase or a registered device).
+    await sendPushToUsers({
+      userIds: [recipientUserId],
+      title: marksAttendance ? `${subject} · mark attendance` : subject,
+      body,
+      priority: 'high',
+    }).catch((err) => logger.warn('[timetableService] Substitute push failed', { schoolId: ctx.schoolId, err }));
     return true;
   },
 

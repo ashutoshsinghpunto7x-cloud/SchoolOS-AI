@@ -314,6 +314,14 @@ export function formatDeterministicData(intentId: string, data: unknown, hindi: 
       ? `आज अभी तक किसी शिक्षक की हाज़िरी दर्ज नहीं हुई है (कुल ${d.teachersTotal} शिक्षक)।`
       : `No teacher has checked in yet today (${d.teachersTotal} on the roll), so I can't say who is absent.`;
   }
+  // Before anyone has checked in, "absent" would be a guess: name them as not checked in yet.
+  if (intentId === 'ABSENT_TEACHERS_LIST' && d.teachersPresent === 0 && Array.isArray(d.absentTeachers) && d.absentTeachers.length) {
+    const names = (d.absentTeachers as { name: string; onApprovedLeave?: boolean }[])
+      .map((t) => `- ${t.name}${t.onApprovedLeave ? (hindi ? ' — स्वीकृत छुट्टी' : ' — on approved leave') : ''}`).join('\n');
+    return hindi
+      ? `आज अभी तक किसी शिक्षक ने चेक-इन नहीं किया है। जिनका चेक-इन बाकी है:\n${names}`
+      : `No teacher has checked in yet today. Not checked in so far:\n${names}`;
+  }
   if (hindi) return renderTemplate(intentId, data, true, question);
 
   if (intentId === 'TEACHER_ATTENDANCE' && typeof d.teachersPresent === 'number' && typeof d.teachersTotal === 'number') {

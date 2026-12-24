@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, FormEvent } from 'react';
+import { localDateString } from '@/lib/date';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -831,7 +832,7 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                             </div>
                           )}
                           {m.priority === 'high' && (
-                            <div className="mb-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10.5px] font-bold uppercase tracking-wide">
+                            <div className="mb-1 flex w-fit items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10.5px] font-bold uppercase tracking-wide">
                               <AlertTriangle className="w-3 h-3" /> High priority
                             </div>
                           )}
@@ -848,7 +849,11 @@ export function StaffChatPanel({ initialRoomKey }: { initialRoomKey?: string | n
                                 : !isGroup ? <Check className="w-3.5 h-3.5" aria-label="Sent" /> : <CheckCheck className="w-4 h-4" aria-label="Sent" />)}
                           </span>
 
-                          {!mine && m.actionPath && (
+                          {/* The link is for that day's task (e.g. its attendance register): once the day is over it would open the wrong day. */}
+                          {!mine && m.actionPath && localDateString(new Date(m.createdAt)) < localDateString() && (
+                            <p className="clear-both mt-1.5 text-[11.5px] text-gray-500">This reminder was for {dayLabel(new Date(m.createdAt)).toLowerCase() === 'yesterday' ? 'yesterday' : new Date(m.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.</p>
+                          )}
+                          {!mine && m.actionPath && localDateString(new Date(m.createdAt)) >= localDateString() && (
                             <button
                               type="button"
                               onClick={() => navigate(m.actionPath!)}
