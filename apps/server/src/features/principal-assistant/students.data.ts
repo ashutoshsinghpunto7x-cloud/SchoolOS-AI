@@ -269,6 +269,9 @@ async function getFeeCollectionByPeriod(ctx: AuthContext) {
 
 // ── Class strength / roster, birthdays ───────────────────────────────────────
 
+/** Covers a class with several sections; a name list that stops part-way is no use. */
+const MAX_ROSTER_NAMES = 200;
+
 async function getClassRoster(ctx: AuthContext, message = '') {
   const p = await extractQueryParams(message, ctx);
   const base: Record<string, unknown> = { schoolId: ctx.schoolId, isDeleted: false, admissionStatus: { $in: ['active', 'enrolled'] } };
@@ -297,8 +300,8 @@ async function getClassRoster(ctx: AuthContext, message = '') {
     classFilter: `${p.className}${p.section ?? ''}`,
     strength: students.length,
     perSection: [...sections.entries()].map(([section, n]) => ({ section, students: n })),
-    students: students.slice(0, 60).map((s) => ({ name: s.fullName, section: s.section, rollNumber: s.rollNumber })),
-    note: students.length > 60 ? `Showing the first 60 of ${students.length}.` : undefined,
+    students: students.slice(0, MAX_ROSTER_NAMES).map((s) => ({ name: s.fullName, section: s.section, rollNumber: s.rollNumber })),
+    note: students.length > MAX_ROSTER_NAMES ? `Showing the first ${MAX_ROSTER_NAMES} of ${students.length}.` : undefined,
   };
 }
 

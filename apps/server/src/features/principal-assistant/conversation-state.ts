@@ -170,10 +170,72 @@ function stripPeriodWords(message: string): string[] {
     .filter((w) => !FILLER.has(w));
 }
 
+// ── "Show me names" ──────────────────────────────────────────────────────────
+
+const ASKS_FOR_NAMES = /\b(?:names?|naam|lists?)\b|नाम|सूची|लिस्ट|^(?:show|give|tell)\s+(?:me\s+)?(?:them\s+)?all\b|^who\s+(?:all\s+)?are\s+(?:they|these|those)\b/i;
+/** Words that add no subject of their own; any other word makes the message a request in its own right. */
+const NAMES_ASK_WORDS = new Set((
+  'show give tell send share see want need i me us can could you please pls ok okay so and also just only now the a an all full complete whole entire '
+  + 'name names list lists of their them they these those who are is what in with for to by it that this student students children kids '
+  + 'naam batao bataiye bata dikhao dikhaiye dikha do dijiye de sab sabka sabke sabhi unka unke unki inke inka ke ka ki ko mujhe hai hain bachche bachchon bacchon '
+  + 'नाम सूची लिस्ट बताओ बताइए बताइये बता दिखाओ दिखाइए दिखाइये दिखा दो दीजिए दें सब सबका सबके सभी उनके उनका इनके इनका के का की को मुझे भी और है हैं छात्र छात्रों बच्चों पूरी पूरे'
+).split(' '));
+/** Counts and totals, and the question that lists the people behind them. */
+const NAMES_BEHIND: Record<string, string> = {
+  STUDENT_ABSENT_COUNT: 'list of absent students today',
+  TEACHER_ABSENT_COUNT: 'list of absent teachers today',
+  TEACHER_ATTENDANCE: 'list of absent teachers today',
+  FEE_SUMMARY: 'fee defaulters list',
+  TOTAL_FEES_OUTSTANDING: 'fee defaulters list',
+  OVERDUE_FEES_COUNT: 'fee defaulters list',
+};
+/** Already lists of people: asking again means "all of them", not the shortened list. */
+const LISTS_PEOPLE = new Set([
+  'ABSENT_STUDENTS_LIST', 'ABSENT_TEACHERS_LIST', 'LOW_ATTENDANCE_STUDENTS', 'FEE_DEFAULTERS', 'FAILED_STUDENTS', 'TOP_BOTTOM_STUDENTS',
+]);
+
+function isNamesAsk(message: string): boolean {
+  const words = wordsOf(message.toLowerCase().replace(/[।'’]/g, ' '));
+  return words.length <= 10 && ASKS_FOR_NAMES.test(message) && words.every((w) => NAMES_ASK_WORDS.has(w));
+}
+
+/** The full question behind "show me names", or null when the last answer has no people behind it. */
+function namesQuestion(state: ConversationState): string | null {
+  const id = state.intentId ?? '';
+  if (NAMES_BEHIND[id]) return NAMES_BEHIND[id];
+  if (LISTS_PEOPLE.has(id) && state.lastUserQuery) return `${state.lastUserQuery.replace(/\s*\bfull list$/, '')} full list`;
+  if (state.className && !state.student && !state.teacher) return `class ${state.className}${state.section ?? ''} name list`;
+  return null;
+}
+
+// ── "and class 7?" ───────────────────────────────────────────────────────────
+
+const CLASS_IN_QUERY = /\bclass\s+(?:\d{1,2}(?:st|nd|rd|th)?|nursery|lkg|ukg|prep|kg|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*-?\s*[a-k]\b|\s+section\s+[a-z]\b)?|\b\d{1,2}\s?-?[a-k]\b/i;
+const ONLY_A_CLASS = /^(?:(?:ok(?:ay)?|so|and|aur|also|now|same|what\s+about|how\s+about|for|of|in)[\s,]+)*(?:class\s*)?(\d{1,2}|nursery|lkg|ukg|prep|kg)(?:st|nd|rd|th)?(?:\s*-?\s*(?:section\s+)?([a-k]))?(?:\s+(?:ka|ki|ke|bhi|also|too|please|batao|dikhao))*\s*[?.!]*$/i;
+const ONLY_A_SECTION = /^(?:(?:ok(?:ay)?|so|and|aur|also|now|same|what\s+about|how\s+about|for|of|in)[\s,]+)*sec(?:tion)?\s+([a-k])(?:\s+(?:ka|ki|ke|bhi|also|too|please|batao|dikhao))*\s*[?.!]*$/i;
+
+/** The previous question asked again for another class or section. */
+function sameQuestionForClass(message: string, state: ConversationState): string | null {
+  if (!state.className || state.student || !state.lastUserQuery || !CLASS_IN_QUERY.test(state.lastUserQuery)) return null;
+  const cls = ONLY_A_CLASS.exec(message);
+  const sec = cls ? null : ONLY_A_SECTION.exec(message);
+  if (!cls && !sec) return null;
+  const target = cls ? `class ${cls[1]}${cls[2]?.toUpperCase() ?? ''}` : `class ${state.className}${sec![1].toUpperCase()}`;
+  return state.lastUserQuery.replace(CLASS_IN_QUERY, target);
+}
+
 export function resolveFollowUp(rawMessage: string, state: ConversationState, today: string): FollowUpResolution {
   const message = rawMessage.trim();
   const unchanged = (topicChanged = false): FollowUpResolution => ({ message, carried: [], topicChanged, deterministic: false });
   const words = message.split(/\s+/).filter(Boolean);
+
+  // "Show me names" after "Class 6 has 44 students" → the names behind that answer.
+  if (isNamesAsk(message)) {
+    const question = namesQuestion(state);
+    return question
+      ? { message: question, carried: ['lastAnswer'], topicChanged: false, deterministic: true }
+      : unchanged();
+  }
 
   const answering = answersOurQuestion(message, state);
   if (!answering && !leansOnEarlierTurn(message)) return unchanged(true);
@@ -219,6 +281,9 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
       deterministic: true,
     };
   }
+
+  const otherClass = sameQuestionForClass(message, state);
+  if (otherClass) return { message: otherClass, carried: ['lastQuestion'], topicChanged: false, deterministic: true };
 
   // "open it" / "open that" → the screen for the module we were just discussing.
   if (OPEN_IT.test(message) && mod && NAV_BY_MODULE[mod]) {

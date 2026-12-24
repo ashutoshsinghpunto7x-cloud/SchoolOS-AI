@@ -8,7 +8,8 @@
 import { LABELS_HI, VALUES_HI } from './reply-labels-hi';
 
 type D = Record<string, unknown>;
-type Lang = { hi: boolean };
+/** `all`: the whole list was asked for, so it is not cut short. */
+type Lang = { hi: boolean; all?: boolean };
 
 const rupees = (n: unknown) => (typeof n === 'number' ? `₹${Math.round(n).toLocaleString('en-IN')}` : '—');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -19,10 +20,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const pick = (l: Lang, en: string, hi: string) => (l.hi ? hi : en);
 
 const MAX_LINES = 15;
+const MAX_LINES_FULL = 60;
+const WANTS_FULL_LIST = /\b(?:full|complete|entire)\s+list\b|\ball\s+(?:the\s+)?names\b/i;
+const WANTS_NAMES = /\b(?:names?|naam|lists?|roster|who|kaun)\b|नाम|सूची|लिस्ट|कौन/i;
 
 /** "- " list with a "…and N more" tail, so a long list stays readable when spoken aloud too. */
 function bullets(lines: string[], l: Lang, total?: number): string {
-  const shown = lines.slice(0, MAX_LINES);
+  const shown = lines.slice(0, l.all ? MAX_LINES_FULL : MAX_LINES);
   const more = (total ?? lines.length) - shown.length;
   const tail = more > 0 ? [pick(l, `…and ${more} more.`, `…और ${more} और।`)] : [];
   return [...shown.map((x) => `- ${x}`), ...tail].join('\n');
@@ -290,14 +294,21 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     ];
     return listReply(head, lines, l);
   },
-  CLASS_STRENGTH_ROSTER: (d, l) => {
+  CLASS_STRENGTH_ROSTER: (d, l, q) => {
     if (num(d.totalStudents) !== null) {
       return listReply(pick(l, `${d.totalStudents} students in the school:`, `स्कूल में ${d.totalStudents} छात्र:`), arr<D>(d.classes).map((c) => `${cls(c.class, c.section)}: ${c.students}`), l);
     }
     const sections = arr<D>(d.perSection);
     const head = pick(l, `Class ${d.classFilter} has ${d.strength} students${sections.length > 1 ? ` (${sections.map((s) => `${s.section}: ${s.students}`).join(', ')})` : ''}.`,
       `कक्षा ${d.classFilter} में ${d.strength} छात्र हैं${sections.length > 1 ? ` (${sections.map((s) => `${s.section}: ${s.students}`).join(', ')})` : ''}।`);
-    return head;
+    const students = arr<D>(d.students);
+    if (!students.length || !WANTS_NAMES.test(q)) return head;
+    // Names were asked for: every student, under a heading per section.
+    const names = [...new Set(students.map((s) => str(s.section) ?? ''))].map((section) => {
+      const rows = students.filter((s) => (str(s.section) ?? '') === section).map((s, i) => `${i + 1}. ${s.name}`);
+      return [...(sections.length > 1 ? [pick(l, `Section ${section}`, `सेक्शन ${section}`)] : []), ...rows].join('\n');
+    });
+    return withNote([head, ...names].join('\n\n'), d);
   },
   // One student — only the sections the question asked about are in the data.
   STUDENT_LOOKUP: (d, l) => {
@@ -447,7 +458,7 @@ export function renderTemplate(intentId: string, data: unknown, hindi: boolean, 
   const t = T[intentId];
   if (!t) return null;
   try {
-    return t(data as D, { hi: hindi }, question);
+    return t(data as D, { hi: hindi, all: WANTS_FULL_LIST.test(question) }, question);
   } catch {
     return null;
   }
