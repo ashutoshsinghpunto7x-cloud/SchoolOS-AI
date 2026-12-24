@@ -5,7 +5,7 @@
 const WORDS = `
 a an the this that these those it its is are was were be been am do does did done doing have has had having
 i me my mine we us our you your he him his she her they them their who whom whose which what when where why how
-of in on at to for from by with about into onto over under between among through during before after above below
+of in on at to for from by with about regarding into onto over under between among through during before after above below
 and or but not no yes if then than so too very just only also even still already again ever never always
 all any some each every both either neither none many much more most less least few several own same other another
 can could will would shall should may might must please plz pls kindly ok okay okk hi hello hey thanks thank
@@ -32,7 +32,7 @@ enquiry admission admissions followup documents document forms form status pipel
 visitors visitor gate pass interview interviews candidate candidates hiring position positions post vacancy recruitment
 birthday transport buses bus route routes driver drivers vehicle vehicles stock inventory assets asset warranty amc
 maintenance complaint ticket tickets purchase purchases request requests approval approvals pending event events function ptm
-briefing summary overview report reports alerts alert urgent important attention problem problems issue issues
+briefing summary overview report reports card cards alerts alert urgent important attention problem problems issue issues
 profile details detail info information record records history phone contact address mobile logs log audit activity
 message notice whatsapp voice meeting task tasks chat group groups login password settings dashboard home page screen
 analytics insights calendar directory employees employee

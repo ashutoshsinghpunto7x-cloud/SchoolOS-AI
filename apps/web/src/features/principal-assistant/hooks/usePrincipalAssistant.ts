@@ -1,16 +1,17 @@
 import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { principalAssistantApi, ActionPreview, type PreviewField, type ChatHistoryTurn } from '../api/principal-assistant.api';
+import { principalAssistantApi, ActionPreview, type PreviewField, type ChatHistoryTurn, type ReportCardView } from '../api/principal-assistant.api';
 import { ACTION_SCREEN, buildStartDemo, playAssistantDemo } from '../lib/assistantStage';
 import { usePlanAssistant, spokenPlanReply, type PlanReply } from '@/features/academic-plan/assistant/usePlanAssistant';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { handleTaskCommand, resetTaskConversation } from '@/features/reminders/taskCommands';
+import { askedInHindi, taskReplyInHindi } from '@/features/reminders/taskRepliesHindi';
 
 export type ActionPreviewStatus = 'pending' | 'editing' | 'executing' | 'error';
 
 export type AssistantMessage =
-  | { id: string; role: 'user' | 'assistant'; type: 'text'; content: string; quickReplies?: string[]; ts?: number }
+  | { id: string; role: 'user' | 'assistant'; type: 'text'; content: string; quickReplies?: string[]; reportCard?: ReportCardView; lang?: 'en' | 'hi'; ts?: number }
   | { id: string; role: 'assistant'; type: 'substitution_plan'; content: string; date: string }
   | { id: string; role: 'assistant'; type: 'plan'; reply: PlanReply }
   | {
@@ -114,6 +115,7 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
         let local: Awaited<ReturnType<typeof handleTaskCommand>> = null;
         try { local = await handleTaskCommand(trimmed, { salutation }); } catch { local = null; } finally { setLocalBusy(false); }
         if (local) {
+          if (askedInHindi(trimmed)) local = taskReplyInHindi(local, salutation);
           mutation.reset(); // an earlier server error shouldn't stay under a fresh answer
           const reply = local.reply;
           setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: reply, quickReplies: local!.quickReplies, ts: Date.now() }]);
@@ -169,11 +171,13 @@ export const usePrincipalAssistant = (options?: { onAssistantText?: (text: strin
             onAssistantText?.(reply);
             setMessages((prev) => [
               ...prev,
-              { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: reply, quickReplies: result.quickReplies, ts: Date.now() },
+              { id: crypto.randomUUID(), role: 'assistant', type: 'text', content: reply, quickReplies: result.quickReplies, reportCard: result.reportCard, lang: result.lang, ts: Date.now() },
             ]);
             return;
           }
-          onAssistantText?.(`${result.preview.title} is ready. Please review the details and approve.`);
+          onAssistantText?.(result.lang === 'hi'
+            ? 'विवरण तैयार है। कृपया जाँचकर मंज़ूरी दीजिए।'
+            : `${result.preview.title} is ready. Please review the details and approve.`);
           openScreenAndPoint(result.actionId, result.preview.title, result.preview.fields);
           setMessages((prev) => [
             ...prev,

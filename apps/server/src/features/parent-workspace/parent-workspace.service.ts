@@ -570,7 +570,13 @@ export const parentWorkspaceService = {
 
   /** Exam-wise marks, newest exam first. Published results only. */
   async getAcademics(ctx: AuthContext, childId: string): Promise<AcademicsBundle> {
-    const student = await this.getOwnedStudent(ctx, childId);
+    return this.academicsOf(ctx, await this.getOwnedStudent(ctx, childId));
+  },
+
+  /** The same results for a student the caller has already been allowed to see. Does no access
+   *  check of its own; also used by the staff assistant to show the parent-style report card. */
+  async academicsOf(ctx: AuthContext, student: IStudent): Promise<AcademicsBundle> {
+    const childId = student._id.toString();
     const [{ records }, card] = await Promise.all([
       marksRepository.findAll(ctx.schoolId, { studentId: childId, workflowStatus: 'published', limit: 500 }),
       termReportCardRepository.findLatestPublishedByStudent(ctx.schoolId, childId),

@@ -5,8 +5,11 @@
 // Principal asks for analysis — "why", "explain", "compare", "suggest" — see
 // needsModelWriteUp().
 
+import { LABELS_HI, VALUES_HI } from './reply-labels-hi';
+
 type D = Record<string, unknown>;
-type Lang = { hi: boolean };
+/** `all`: the whole list was asked for, so it is not cut short. */
+type Lang = { hi: boolean; all?: boolean };
 
 const rupees = (n: unknown) => (typeof n === 'number' ? `₹${Math.round(n).toLocaleString('en-IN')}` : '—');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -17,10 +20,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const pick = (l: Lang, en: string, hi: string) => (l.hi ? hi : en);
 
 const MAX_LINES = 15;
+const MAX_LINES_FULL = 60;
+const WANTS_FULL_LIST = /\b(?:full|complete|entire)\s+list\b|\ball\s+(?:the\s+)?names\b/i;
+const WANTS_NAMES = /\b(?:names?|naam|lists?|roster|who|kaun)\b|नाम|सूची|लिस्ट|कौन/i;
 
 /** "- " list with a "…and N more" tail, so a long list stays readable when spoken aloud too. */
 function bullets(lines: string[], l: Lang, total?: number): string {
-  const shown = lines.slice(0, MAX_LINES);
+  const shown = lines.slice(0, l.all ? MAX_LINES_FULL : MAX_LINES);
   const more = (total ?? lines.length) - shown.length;
   const tail = more > 0 ? [pick(l, `…and ${more} more.`, `…और ${more} और।`)] : [];
   return [...shown.map((x) => `- ${x}`), ...tail].join('\n');
@@ -178,24 +184,24 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     const list = arr<D>(d.enquiries);
     const n = num(d.count) ?? list.length;
     if (!n) return pick(l, 'No new admission enquiries today.', 'आज कोई नई प्रवेश पूछताछ नहीं आई।');
-    return listReply(pick(l, `${plural(n, 'new enquiry', 'new enquiries')} today:`, `आज ${n} नई पूछताछ:`), list.map((e) => `${e.studentName} for Class ${e.interestedClass} — ${e.parentName}${e.source ? ` (${e.source})` : ''}`), l, n);
+    return listReply(pick(l, `${plural(n, 'new enquiry', 'new enquiries')} today:`, `आज ${n} नई पूछताछ:`), list.map((e) => `${e.studentName}${pick(l, ` for Class ${e.interestedClass}`, `, कक्षा ${e.interestedClass}`)} — ${e.parentName}${e.source ? ` (${(l.hi && VALUES_HI[String(e.source)]) || e.source})` : ''}`), l, n);
   },
   PENDING_FOLLOWUPS: (d, l) => {
     const list = arr<D>(d.followUps);
     const n = num(d.count) ?? list.length;
     if (!n) return pick(l, 'No admission follow-ups are due.', 'कोई प्रवेश फॉलो-अप बाकी नहीं है।');
-    return listReply(pick(l, `${plural(n, 'follow-up is', 'follow-ups are')} due or overdue:`, `${n} फॉलो-अप बाकी हैं:`), list.map((f) => `${f.studentName} — ${f.parentName}${f.parentPhone ? `, ${f.parentPhone}` : ''}${f.followUpDate ? ` (due ${f.followUpDate})` : ''}`), l, n);
+    return listReply(pick(l, `${plural(n, 'follow-up is', 'follow-ups are')} due or overdue:`, `${n} फॉलो-अप बाकी हैं:`), list.map((f) => `${f.studentName} — ${f.parentName}${f.parentPhone ? `, ${f.parentPhone}` : ''}${f.followUpDate ? pick(l, ` (due ${f.followUpDate})`, ` (तारीख ${f.followUpDate})`) : ''}`), l, n);
   },
   DOCUMENTS_PENDING: (d, l) => {
     const list = arr<D>(d.enquiries);
     const n = num(d.count) ?? list.length;
     if (!n) return pick(l, 'No admissions are waiting on documents.', 'किसी प्रवेश के दस्तावेज़ बाकी नहीं हैं।');
-    return listReply(pick(l, `${plural(n, 'admission is', 'admissions are')} waiting on documents:`, `${n} प्रवेश दस्तावेज़ों की प्रतीक्षा में:`), list.map((e) => `${e.studentName} (Class ${e.interestedClass}) — ${e.parentName}`), l, n);
+    return listReply(pick(l, `${plural(n, 'admission is', 'admissions are')} waiting on documents:`, `${n} प्रवेश दस्तावेज़ों की प्रतीक्षा में:`), list.map((e) => `${e.studentName} (${pick(l, 'Class', 'कक्षा')} ${e.interestedClass}) — ${e.parentName}`), l, n);
   },
   ADMISSION_STATUS: (d, l) => {
     const stages = Object.entries((d.byStage as Record<string, number>) ?? {});
     if (!num(d.total)) return pick(l, 'There are no admission enquiries yet.', 'अभी कोई प्रवेश पूछताछ नहीं है।');
-    return listReply(pick(l, `${d.total} admission enquiries in the pipeline:`, `पाइपलाइन में ${d.total} प्रवेश पूछताछ:`), stages.map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`), l);
+    return listReply(pick(l, `${d.total} admission enquiries in the pipeline:`, `पाइपलाइन में ${d.total} प्रवेश पूछताछ:`), stages.map(([k, v]) => `${(l.hi && VALUES_HI[k]) || k.replace(/_/g, ' ')}: ${v}`), l);
   },
 
   // Staff
@@ -216,7 +222,7 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     const n = num(d.pendingCount) ?? list.length;
     if (!n) return pick(l, 'No leave requests are waiting for approval.', 'कोई छुट्टी अनुरोध स्वीकृति के लिए बाकी नहीं है।');
     return listReply(pick(l, `${plural(n, 'leave request is', 'leave requests are')} waiting for you:`, `${n} छुट्टी अनुरोध आपकी स्वीकृति के लिए बाकी हैं:`),
-      list.map((r) => `${r.teacher} — ${r.type}, ${r.from}${r.to && r.to !== r.from ? ` to ${r.to}` : ''}${r.reason ? ` (${r.reason})` : ''}`), l, n);
+      list.map((r) => `${r.teacher} — ${r.type}, ${r.from}${r.to && r.to !== r.from ? pick(l, ` to ${r.to}`, ` से ${r.to}`) : ''}${r.reason ? ` (${r.reason})` : ''}`), l, n);
   },
   TEACHER_SCHEDULE: (d, l) => {
     if (d.found === false) return str(d.note);
@@ -288,14 +294,21 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     ];
     return listReply(head, lines, l);
   },
-  CLASS_STRENGTH_ROSTER: (d, l) => {
+  CLASS_STRENGTH_ROSTER: (d, l, q) => {
     if (num(d.totalStudents) !== null) {
       return listReply(pick(l, `${d.totalStudents} students in the school:`, `स्कूल में ${d.totalStudents} छात्र:`), arr<D>(d.classes).map((c) => `${cls(c.class, c.section)}: ${c.students}`), l);
     }
     const sections = arr<D>(d.perSection);
     const head = pick(l, `Class ${d.classFilter} has ${d.strength} students${sections.length > 1 ? ` (${sections.map((s) => `${s.section}: ${s.students}`).join(', ')})` : ''}.`,
       `कक्षा ${d.classFilter} में ${d.strength} छात्र हैं${sections.length > 1 ? ` (${sections.map((s) => `${s.section}: ${s.students}`).join(', ')})` : ''}।`);
-    return head;
+    const students = arr<D>(d.students);
+    if (!students.length || !WANTS_NAMES.test(q)) return head;
+    // Names were asked for: every student, under a heading per section.
+    const names = [...new Set(students.map((s) => str(s.section) ?? ''))].map((section) => {
+      const rows = students.filter((s) => (str(s.section) ?? '') === section).map((s, i) => `${i + 1}. ${s.name}`);
+      return [...(sections.length > 1 ? [pick(l, `Section ${section}`, `सेक्शन ${section}`)] : []), ...rows].join('\n');
+    });
+    return withNote([head, ...names].join('\n\n'), d);
   },
   // One student — only the sections the question asked about are in the data.
   STUDENT_LOOKUP: (d, l) => {
@@ -374,7 +387,7 @@ const MONEY_KEY = /amount|salary|outstanding|collected|paid|pending(?:Due)?Amoun
 const HIDDEN_KEY = /^(?:_id|id|schoolId|filter|found|note|message|windowDays|truncated)$|Id$|Truncated$/;
 const NAME_KEYS = ['name', 'teacher', 'student', 'studentName', 'candidate', 'title', 'item', 'requestNo', 'visitorName', 'fullName', 'class', 'key', 'subject', 'period'];
 
-const label = (k: string) => k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const label = (k: string, l: Lang) => (l.hi && (LABELS_HI[k] ?? VALUES_HI[k])) || k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 /** A stored timestamp, said the way a person in India reads a clock: "26 Dec 2026, 11:00 am". */
@@ -383,29 +396,30 @@ const when = (iso: string) => {
   return Number.isNaN(t.getTime()) ? iso : t.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 };
 
-function scalar(k: string, v: unknown): string | null {
+function scalar(k: string, v: unknown, l: Lang): string | null {
   if (v === null || v === undefined || v === '') return null;
   if (typeof v === 'number') return MONEY_KEY.test(k) && v >= 100 ? rupees(v) : String(v);
-  if (typeof v === 'boolean') return v ? 'yes' : 'no';
-  if (typeof v === 'string') return ISO_TIME.test(v) ? when(v) : v;
+  if (typeof v === 'boolean') return pick(l, v ? 'yes' : 'no', v ? 'हाँ' : 'नहीं');
+  if (typeof v === 'string') return ISO_TIME.test(v) ? when(v) : (l.hi && VALUES_HI[v]) || v;
   if (Array.isArray(v) && v.every((x) => typeof x !== 'object')) return v.length ? v.join(', ') : null;
   return null;
 }
 
-function itemLine(item: unknown): string {
+function itemLine(item: unknown, l: Lang): string {
   if (typeof item !== 'object' || item === null) return String(item);
   const o = item as D;
   const nameKey = NAME_KEYS.find((k) => str(o[k]) || typeof o[k] === 'number');
-  const head = nameKey ? String(o[nameKey]) : '';
+  const headText = nameKey ? String(o[nameKey]) : '';
+  const head = (l.hi && VALUES_HI[headText]) || headText;
   const rest = Object.entries(o)
     .filter(([k]) => k !== nameKey && !HIDDEN_KEY.test(k))
     .map(([k, v]) => {
       if (v && typeof v === 'object' && !Array.isArray(v)) {
-        const inner = Object.entries(v as D).map(([ik, iv]) => (scalar(ik, iv) ? `${label(ik).toLowerCase()} ${scalar(ik, iv)}` : null)).filter(Boolean);
-        return inner.length ? `${label(k).toLowerCase()}: ${inner.join(', ')}` : null;
+        const inner = Object.entries(v as D).map(([ik, iv]) => (scalar(ik, iv, l) ? `${label(ik, l).toLowerCase()} ${scalar(ik, iv, l)}` : null)).filter(Boolean);
+        return inner.length ? `${label(k, l).toLowerCase()}: ${inner.join(', ')}` : null;
       }
-      const s = scalar(k, v);
-      return s ? `${label(k).toLowerCase()} ${s}` : null;
+      const s = scalar(k, v, l);
+      return s ? `${label(k, l).toLowerCase()} ${s}` : null;
     })
     .filter(Boolean)
     .slice(0, 8);
@@ -424,13 +438,13 @@ export function renderGeneric(intentId: string, data: unknown, hindi: boolean): 
   for (const [k, v] of Object.entries(d)) {
     if (HIDDEN_KEY.test(k) || k === 'date') continue;
     if (Array.isArray(v) && v.some((x) => typeof x === 'object')) {
-      sections.push(v.length ? `${label(k)} (${v.length}):\n${bullets(v.map(itemLine), l)}` : `${label(k)}: ${pick(l, 'none', 'कोई नहीं')}`);
+      sections.push(v.length ? `${label(k, l)} (${v.length}):\n${bullets(v.map((x) => itemLine(x, l)), l)}` : `${label(k, l)}: ${pick(l, 'none', 'कोई नहीं')}`);
     } else if (v && typeof v === 'object' && !Array.isArray(v)) {
-      const inner = Object.entries(v as D).map(([ik, iv]) => (scalar(ik, iv) ? `${label(ik).toLowerCase()} ${scalar(ik, iv)}` : null)).filter(Boolean);
-      if (inner.length) facts.push(`${label(k)}: ${inner.join(', ')}`);
+      const inner = Object.entries(v as D).map(([ik, iv]) => (scalar(ik, iv, l) ? `${label(ik, l).toLowerCase()} ${scalar(ik, iv, l)}` : null)).filter(Boolean);
+      if (inner.length) facts.push(`${label(k, l)}: ${inner.join(', ')}`);
     } else {
-      const s = scalar(k, v);
-      if (s) facts.push(`${label(k)}: ${s}`);
+      const s = scalar(k, v, l);
+      if (s) facts.push(`${label(k, l)}: ${s}`);
     }
   }
   const body = [facts.length ? facts.join('. ') + '.' : '', ...sections].filter(Boolean).join('\n');
@@ -444,7 +458,7 @@ export function renderTemplate(intentId: string, data: unknown, hindi: boolean, 
   const t = T[intentId];
   if (!t) return null;
   try {
-    return t(data as D, { hi: hindi }, question);
+    return t(data as D, { hi: hindi, all: WANTS_FULL_LIST.test(question) }, question);
   } catch {
     return null;
   }

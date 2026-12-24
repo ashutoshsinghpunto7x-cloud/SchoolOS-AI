@@ -188,7 +188,7 @@ export function looseNameRegex(token: string): RegExp {
   return new RegExp(body, 'i');
 }
 
-async function findStudents(
+export async function findStudents(
   ctx: AuthContext,
   message: string,
   q: { studentName: string | null; className: string | null; section: string | null },
@@ -239,6 +239,31 @@ async function findStudents(
   return { students: [], relaxedClass: false };
 }
 
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+async function monthFeeAnswer(ctx: AuthContext, studentId: string, who: string, todayISO: string, totalOutstanding: number): Promise<string> {
+  const [year, month] = todayISO.split('-').map(Number);
+  const name = MONTH_NAMES[month - 1];
+  // Fee records store the month without a year; the academic year (April to March) tells them apart.
+  const start = month >= 4 ? year : year - 1;
+  const rows = await FeeRecord.find({
+    schoolId: ctx.schoolId, studentId, isDeleted: false, month: name, status: { $ne: 'cancelled' },
+    academicYear: `${start}-${String((start + 1) % 100).padStart(2, '0')}`,
+  }).select('totalAmount paidAmount balance').lean<{ totalAmount: number; paidAmount: number; balance: number }[]>();
+  if (!rows.length) {
+    return `No ${name} ${year} fee has been added for ${who}.${totalOutstanding > 0 ? ` Total outstanding: ${rupees(totalOutstanding)}.` : ''}`;
+  }
+  const paid = rows.reduce((n, r) => n + r.paidAmount, 0);
+  const balance = rows.reduce((n, r) => n + r.balance, 0);
+  const older = totalOutstanding - balance;
+  const other = older > 0 ? ` ${rupees(older)} is also outstanding on other fees.` : '';
+  if (balance <= 0) return `Yes, ${who} has paid the ${name} ${year} fee (${rupees(paid)}).${other}`;
+  return paid > 0
+    ? `Partly. ${who} has paid ${rupees(paid)} of the ${name} ${year} fee; ${rupees(balance)} is still due.${other}`
+    : `No, ${who} has not paid the ${name} ${year} fee. ${rupees(balance)} is due.${other}`;
+}
+
 export async function getStudentLookup(ctx: AuthContext, message = ''): Promise<StudentLookupResult> {
   const q = await extractQueryParams(message, ctx);
   if (!q.studentName && !idCandidates(message).length) {
@@ -279,7 +304,12 @@ export async function getStudentLookup(ctx: AuthContext, message = ''): Promise<
 
   const ids = students.map((s) => String(s._id));
   const todayISO = attendanceRepository.todayString();
-  const range = parseDateRange(message, todayISO) ?? defaultRange(todayISO);
+  // A named day ("last Monday", "9 December") is one day, not the default 30.
+  const namedDay = q.date && q.date <= todayISO ? {
+    from: q.date, to: q.date,
+    label: new Date(`${q.date}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }),
+  } : null;
+  const range = parseDateRange(message, todayISO) ?? namedDay ?? defaultRange(todayISO);
 
   const want = (f: StudentFocus) => !focus.length || focus.includes(f);
   const [marks, attendance, fees] = await Promise.all([
@@ -390,6 +420,11 @@ export async function getStudentLookup(ctx: AuthContext, message = ''): Promise<
     directAnswer = row
       ? `${who} ${isToday ? 'is' : 'was'} ${STATUS[row.status] ?? row.status} ${day}.`
       : `Attendance hasn't been marked for ${who} ${day} yet, so I can't say whether they're present.`;
+  }
+
+  // "Has he paid this month's fee?" → that month's own charges, not the all-time balance.
+  if (matches.length === 1 && focus.length === 1 && focus[0] === 'fees' && /\bthis\s+month\b|\bis\s+mah?ine\b|इस\s+महीने/i.test(message)) {
+    directAnswer = await monthFeeAnswer(ctx, ids[0], `${matches[0].name} (class ${matches[0].class}${matches[0].section})`, todayISO, matches[0].fees?.totalOutstanding ?? 0);
   }
   return { found: true, matches, ...(directAnswer ? { directAnswer } : {}) };
 }

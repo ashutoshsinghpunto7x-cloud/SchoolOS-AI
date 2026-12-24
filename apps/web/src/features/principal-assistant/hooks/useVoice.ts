@@ -193,7 +193,8 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
       if (!cleaned) return;
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(cleaned);
-      const targetLang = /[ऀ-ॿ]/.test(cleaned) ? 'hi-IN' : lang;
+      // The voice follows the words being read, not the mic setting: English in a Hindi voice is hard to follow.
+      const targetLang: VoiceLang = /[ऀ-ॿ]/.test(cleaned) ? 'hi-IN' : 'en-IN';
       utter.lang = targetLang;
       utter.rate = 1;
       const voices = window.speechSynthesis.getVoices?.() ?? [];
@@ -203,7 +204,7 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
       if (matchingVoice) utter.voice = matchingVoice;
       window.speechSynthesis.speak(utter);
     },
-    [lang, ttsSupported],
+    [ttsSupported],
   );
 
   const cancelSpeech = useCallback(() => {
