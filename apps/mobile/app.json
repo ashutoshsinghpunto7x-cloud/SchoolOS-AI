@@ -28,13 +28,6 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "CAMERA",
-        "INTERNET",
-        "ACCESS_NETWORK_STATE",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ]
     },
@@ -55,7 +48,8 @@
           "icon": "./assets/icon.png",
           "color": "#0F172A"
         }
-      ]
+      ],
+      "./plugins/with-optional-camera"
     ],
     "runtimeVersion": {
       "policy": "appVersion"

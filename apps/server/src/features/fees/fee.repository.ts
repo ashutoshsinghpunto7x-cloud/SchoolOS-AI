@@ -272,7 +272,7 @@ export const feeRepository = {
     }
 
     return FeeRecord.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: { paidAmount: newPaidAmount, balance: newBalance, status: newStatus, updatedBy } },
       { new: true, session },
     ).lean<IFeeRecord>();

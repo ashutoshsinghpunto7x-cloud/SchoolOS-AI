@@ -196,7 +196,7 @@ export const marksRepository = {
       section: eq(target.section), subjectName: eq(target.subjectName), isDeleted: false,
       workflowStatus: { $in: fromStatuses },
     };
-    if (studentIds?.length) query.studentId = { $in: studentIds };
+    if (studentIds?.length) query.studentId = { $in: studentIds.map(String) };
 
     const result = await Marks.updateMany(query, {
       $set: { workflowStatus: toStatus, ...extraFields },
@@ -233,7 +233,7 @@ export const marksRepository = {
       schoolId: target.schoolId, examId: eq(target.examId), class: eq(target.class),
       section: eq(target.section), subjectName: eq(target.subjectName), isDeleted: false,
     };
-    if (studentIds?.length) query.studentId = { $in: studentIds };
+    if (studentIds?.length) query.studentId = { $in: studentIds.map(String) };
 
     const result = await Marks.updateMany(query, {
       $set: { isDeleted: true, deletedAt: new Date(), deletedBy },
