@@ -99,6 +99,8 @@ describe('action fields without the model', () => {
   });
   it('spoken content', () => {
     expect(spokenContent('whatsapp all parents: fees due on friday')).toBe('Fees due on friday');
+    expect(spokenContent('tell parents：   “school is closed”')).toBe('School is closed');
+    expect(spokenContent('inform parents कि   "school is closed"')).toBe('School is closed');
     expect(spokenContent('call parents')).toBe('');
   });
 });
