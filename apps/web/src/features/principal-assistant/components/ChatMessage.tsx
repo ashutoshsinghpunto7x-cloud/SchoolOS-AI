@@ -5,6 +5,7 @@ import { ReplyRenderer } from './reply/ReplyRenderer';
 import type { AssistantMessage } from '../hooks/usePrincipalAssistant';
 import { ActionPreviewCard } from './ActionPreviewCard';
 import { ActionResultCard } from './ActionResultCard';
+import { ReportCardMessage } from './ReportCardMessage';
 import { SubstitutionPlan } from '@/features/timetable/components/SubstitutionPlan';
 import { PlanReplyCard } from '@/features/academic-plan/assistant/PlanReplyCard';
 import type { PlanAssistantControls, PlanReply } from '@/features/academic-plan/assistant/usePlanAssistant';
@@ -121,10 +122,11 @@ export const ChatMessage = ({
   }
 
   return (
-    <div className="flex flex-col items-start gap-1.5 animate-fade-up">
+    <div data-message={message.id} className="flex flex-col items-start gap-1.5 animate-fade-up">
       <div className="w-full max-w-full rounded-[18px] rounded-bl-[5px] px-3.5 py-2.5 text-[13px] leading-relaxed bg-white text-[#1B2A4E] border border-[#E8E2D6] shadow-[0_1px_3px_rgba(27,42,78,0.06)]">
         <ReplyRenderer text={message.content} query={query} />
       </div>
+      {message.reportCard && <ReportCardMessage view={message.reportCard} lang={message.lang ?? 'en'} />}
       <div className="flex flex-wrap items-center gap-0.5 pl-1">
         <button
           type="button"

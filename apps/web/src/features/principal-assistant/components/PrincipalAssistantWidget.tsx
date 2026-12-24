@@ -119,7 +119,13 @@ export const PrincipalAssistantWidget = () => {
   sendRef.current = send;
 
   useEffect(() => {
-    if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    const box = scrollRef.current;
+    if (!open || !box) return;
+    // A report card is taller than the chat: start at its name and percentage, not at its foot.
+    const last = messages[messages.length - 1];
+    const card = last?.type === 'text' && last.reportCard && !isLoading ? box.querySelector(`[data-message="${last.id}"]`) : null;
+    const top = card ? box.scrollTop + card.getBoundingClientRect().top - box.getBoundingClientRect().top - 12 : box.scrollHeight;
+    box.scrollTo({ top, behavior: 'smooth' });
   }, [open, messages, isLoading, voice.interim]);
 
   useEffect(() => {

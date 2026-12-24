@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { isClassTeacherAttendanceQuestion } from './class-teacher.data';
-import { isReportCardRequest } from './report-card.data';
+import { detailedCardFollowUp, isReportCardRequest, wantsDetailedCard } from './report-card.data';
+import { emptyState } from './conversation-state';
 import { readSlots } from './nlu/slots';
 
 const TODAY = '2026-12-24'; // a Thursday
@@ -23,6 +24,22 @@ describe('report card requests', () => {
     expect(isReportCardRequest(m)).toBe(true);
     expect(readSlots(m, TODAY).nameCandidates.map((n) => n.text)).toEqual(['Akshay Sharma']);
     expect(readSlots('report card of Divya Sharma', TODAY).nameCandidates.map((n) => n.text)).toEqual(['Divya Sharma']);
+  });
+  it('opens the full sheet only when it is asked for', () => {
+    expect(wantsDetailedCard('Show me the report card for Akshay Sharma')).toBe(false);
+    expect(wantsDetailedCard('Akshay Sharma ka report card dikhao')).toBe(false);
+    for (const m of ['detailed report card of Akshay Sharma', 'show full report card of Akshay Sharma']) {
+      expect(wantsDetailedCard(m)).toBe(true);
+      expect(readSlots(m, TODAY).nameCandidates.map((n) => n.text)).toEqual(['Akshay Sharma']);
+    }
+  });
+  it('reads "show the detailed one" as the same student\'s card', () => {
+    const after = { ...emptyState(), student: { name: 'Akshay Sharma', className: '6', section: 'A' }, lastUserQuery: 'report card of Akshay Sharma' };
+    for (const m of ['show me the detailed one', 'show in detail', 'full report card']) {
+      expect(detailedCardFollowUp(m, after)).toBe('detailed report card of Akshay Sharma (class 6A)');
+    }
+    expect(detailedCardFollowUp('show full attendance', after)).toBeNull();
+    expect(detailedCardFollowUp('show in detail', { ...after, lastUserQuery: 'fees of Akshay Sharma' })).toBeNull();
   });
   it('leaves templates and sending alone', () => {
     expect(isReportCardRequest('open report card templates')).toBe(false);
