@@ -2152,7 +2152,18 @@ export interface RejectChangeRequestPayload {
 export type LeaveRequestStatus = 'pending' | 'approved' | 'rejected';
 export type LeaveType = 'full_day' | 'half_day';
 
+/** Returned by approve when the teacher is a class teacher: those classes need someone to mark attendance. */
+export interface LeaveCoverNeeded {
+  classes: string[];
+  dateFrom: string;
+  dateTo: string;
+  /** Where to arrange it, e.g. "/timetable/substitutes?date=2026-12-28". */
+  actionPath: string;
+}
+
 export interface LeaveRequest extends BaseEntity {
+  /** Only on the approve response. */
+  coverNeeded?: LeaveCoverNeeded;
   schoolId: string;
   teacherId: string;
   teacherName: string;
@@ -3938,7 +3949,8 @@ export interface ClassMarkers {
   class: string;
   section: string;
   classTeacher: { teacherId: string; name: string } | null;
-  others: Array<{ teacherId: string; name: string; reason: AttendanceDutyReason; appointmentId?: string }>;
+  /** dateTo: set when an appointment runs past this day (YYYY-MM-DD, its last day). */
+  others: Array<{ teacherId: string; name: string; reason: AttendanceDutyReason; appointmentId?: string; dateTo?: string }>;
 }
 
 export interface AppointMarkerPayload {

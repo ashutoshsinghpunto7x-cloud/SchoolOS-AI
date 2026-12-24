@@ -61,6 +61,13 @@ export const NotificationBell = () => {
       setIsOpen(false);
       return;
     }
+    // A notification that names its own screen ("Arrange cover" → the substitutes page for that day).
+    const actionPath = typeof n.payload?.actionPath === 'string' ? n.payload.actionPath : '';
+    if (actionPath.startsWith('/') && !actionPath.startsWith('//')) {
+      navigate(actionPath);
+      setIsOpen(false);
+      return;
+    }
     // Every other type (defaulters_list, substitution, message, change_request)
     // opens the shared full-page notification detail view.
     navigate(`/notifications/${n._id}`);

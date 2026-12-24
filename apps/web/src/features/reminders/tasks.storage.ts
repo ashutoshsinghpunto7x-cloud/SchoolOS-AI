@@ -193,13 +193,47 @@ export function readTicks(storageKey: string): Record<string, boolean> {
   try { return JSON.parse(localStorage.getItem(tickKey(storageKey)) ?? '{}') as Record<string, boolean>; } catch { return {}; }
 }
 
+export type TickOp = { list: string; date: string; id: string; done: boolean };
+const tickOutboxKey = () => (userId ? `schoolos.ticks.outbox:${userId}` : null);
+export function loadTickOutbox(): TickOp[] {
+  return readJson<TickOp[]>(tickOutboxKey(), []);
+}
+export function saveTickOutbox(ops: TickOp[]) {
+  writeJson(tickOutboxKey(), ops);
+}
+/** The list keys the card has used today, so the sync knows which ticks to pull. */
+const tickLists = new Set<string>();
+export function tickListsInUse(): string[] {
+  return [...tickLists];
+}
+
+/** A tick from this device: kept here at once and queued for the server (so the phone and laptop agree). */
 export function writeTick(storageKey: string, id: string, done: boolean) {
   const next = { ...readTicks(storageKey), [id]: done };
+  try { localStorage.setItem(tickKey(storageKey), JSON.stringify(next)); } catch { /* private mode */ }
+  const date = localDateString();
+  tickLists.add(storageKey);
+  if (userId) {
+    saveTickOutbox([...loadTickOutbox().filter((o) => !(o.list === storageKey && o.date === date && o.id === id)), { list: storageKey, date, id, done }]);
+    onLocalChange?.();
+  }
+  window.dispatchEvent(new Event(TASKS_CHANGED));
+}
+
+/** Today's ticks as the server has them; anything still waiting to go up keeps this device's value. */
+export function replaceTicks(storageKey: string, date: string, ids: string[]) {
+  if (date !== localDateString()) return;
+  const next: Record<string, boolean> = Object.fromEntries(ids.map((i) => [i, true]));
+  for (const o of loadTickOutbox()) if (o.list === storageKey && o.date === date) next[o.id] = o.done;
+  const before = readTicks(storageKey);
+  const same = Object.keys({ ...before, ...next }).every((k) => !!before[k] === !!next[k]);
+  if (same) return;
   try { localStorage.setItem(tickKey(storageKey), JSON.stringify(next)); } catch { /* private mode */ }
   window.dispatchEvent(new Event(TASKS_CHANGED));
 }
 
 export function registerAutoTodos(storageKey: string, items: { id: string; label: string }[]) {
+  tickLists.add(storageKey);
   autoTodos = { storageKey, items };
 }
 

@@ -4,7 +4,11 @@
 
 import { useEffect } from 'react';
 import { apiClient } from '@/services/api';
-import { loadOutbox, loadTasks, replaceTasks, saveOutbox, setTaskUser, type OutboxOp, type PersonalTask } from './tasks.storage';
+import {
+  loadOutbox, loadTasks, loadTickOutbox, replaceTasks, replaceTicks, saveOutbox, saveTickOutbox, setTaskUser, tickListsInUse,
+  type OutboxOp, type PersonalTask, type TickOp,
+} from './tasks.storage';
+import { localDateString } from '@/lib/date';
 
 const PULL_EVERY_MS = 30_000;
 
@@ -30,6 +34,29 @@ async function send(op: OutboxOp) {
   await apiClient.put(`/personal-tasks/${op.id}`, {
     title: t.title, date: t.date, time: t.time ?? null, dueAt: dueAt(t), done: !!t.done, reminderDismissed: !!t.reminderDismissed,
   });
+}
+
+const sameTick = (a: TickOp, b: TickOp) => a.list === b.list && a.date === b.date && a.id === b.id && a.done === b.done;
+
+/** Ticks on the live to-dos: send what's waiting, then pull today's. False = stop and retry later. */
+async function syncTicks(): Promise<boolean> {
+  for (const op of loadTickOutbox()) {
+    try {
+      await apiClient.put('/personal-tasks/ticks', op);
+    } catch (err) {
+      const code = status(err);
+      if (code === undefined || code >= 500 || code === 401 || code === 408 || code === 429) return false;
+    }
+    saveTickOutbox(loadTickOutbox().filter((o) => !sameTick(o, op)));
+  }
+  const date = localDateString();
+  for (const list of tickListsInUse()) {
+    try {
+      const res = await apiClient.get<{ data: { ids: string[] } }>('/personal-tasks/ticks', { params: { list, date } });
+      replaceTicks(list, date, res.data.data.ids);
+    } catch { return false; }
+  }
+  return true;
 }
 
 let running: Promise<void> | null = null;
@@ -68,6 +95,7 @@ export function syncTasksNow(): Promise<void> {
       for (const [id, w] of waiting) if (w.op === 'put' && !merged.some((t) => t.id === id)) merged.push(local.get(id) ?? w.task);
       const before = JSON.stringify(loadTasks());
       if (JSON.stringify(merged) !== before) replaceTasks(merged);
+      if (!(await syncTicks())) return;
     } while (again);
   })().finally(() => { running = null; });
   return running;
