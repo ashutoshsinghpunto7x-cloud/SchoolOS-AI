@@ -1,13 +1,5 @@
 import { apiClient, extractErrorMessage } from '@/services/api';
 import type { ApiResponse } from '@schoolos/types';
-import type { AcademicsBundle } from '@/features/parent-workspace/types';
-
-/** A student's results as parents see them, plus the way to the full printed card. */
-export interface ReportCardView {
-  academics: AcademicsBundle;
-  rollNumber?: string;
-  detailPath?: string;
-}
 
 export interface PreviewField {
   key: string;
@@ -31,7 +23,7 @@ export interface ChatHistoryTurn {
 
 /** `lang` is the language the person used, which the reply is written in. */
 export type ChatReply = { lang?: 'en' | 'hi' } & (
-  | { type: 'text'; reply: string; quickReplies?: string[]; reportCard?: ReportCardView }
+  | { type: 'text'; reply: string; quickReplies?: string[] }
   | { type: 'navigate'; reply: string; path: string; label: string }
   | { type: 'substitution_plan'; reply: string; date: string }
   | { type: 'action_preview'; actionId: string; params: Record<string, unknown>; preview: ActionPreview }

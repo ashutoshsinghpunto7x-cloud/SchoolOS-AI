@@ -30,7 +30,7 @@ import { parseAttendanceClaim, checkAttendanceConsistency } from './attendance-m
 import { extractQueryParams, escapeRegex, seedQueryParamNames } from './query-params';
 import { peopleAssistantData } from './people.data';
 import { isClassTeacherAttendanceQuestion, buildClassTeacherAttendanceReply } from './class-teacher.data';
-import { isReportCardRequest, findReportCard, detailedCardFollowUp, type ReportCardView } from './report-card.data';
+import { isReportCardRequest, findReportCard } from './report-card.data';
 import { Teacher } from '../teachers/teacher.model';
 import { auditService } from '../audit/audit.service';
 import { attendanceRepository } from '../attendance/attendance.repository';
@@ -149,7 +149,7 @@ const allIntents: IntentDefinition<AuthContext, unknown>[] = [...attendanceInten
 interface StudentMatch { name: string; class: string; section: string }
 
 export type ChatResult =
-  | { type: 'text'; reply: string; quickReplies?: string[]; reportCard?: ReportCardView }
+  | { type: 'text'; reply: string; quickReplies?: string[] }
   | { type: 'navigate'; reply: string; path: string; label: string }
   | { type: 'substitution_plan'; reply: string; date: string }
   | { type: 'action_preview'; actionId: string; params: Record<string, unknown>; preview: ActionPreviewResult['preview'] };
@@ -285,10 +285,6 @@ export const principalAssistantService = {
     const state = await conversationStateStore.load(ctx.schoolId, ctx.userId);
     const today = attendanceRepository.todayString();
 
-    // "show me the detailed one" after a report card means that student's full printed card.
-    const detailedCard = detailedCardFollowUp(message, state);
-    if (detailedCard && !(await extractQueryParams(message, ctx).catch(() => null))?.studentName) message = detailedCard;
-
     // "all the classes?" after attendance (or standalone) → class-by-class today list
     if (ALL_CLASSES_RE.test(message) && (!state.module || state.module === 'attendance')) {
       assertIntentAllowed('ATTENDANCE_SUMMARY', ctx.role);
@@ -340,18 +336,15 @@ export const principalAssistantService = {
       }
     }
 
-    // "Show me the report card for X" shows the card parents see, here in the chat; the full
-    // printed sheet opens only when it is asked for.
+    // "Show me the report card for X" opens that student's card, not the general marks screen.
     if (isReportCardRequest(message) && isIntentAllowed('STUDENT_LOOKUP', ctx.role)) {
-      const card = await findReportCard(ctx, message, hindi);
+      const card = await findReportCard(ctx, message);
       if (card) {
         await remember(ctx, state, {
           message, topicChanged: resolution.topicChanged, reply: card.reply, intentId: 'STUDENT_LOOKUP',
           params: await extractQueryParams(message, ctx).catch(() => undefined),
         });
-        return card.kind === 'detailed'
-          ? { type: 'navigate', reply: card.reply, path: card.path, label: card.label }
-          : { type: 'text', reply: card.reply, reportCard: card.reportCard };
+        return { type: 'navigate', reply: card.reply, path: card.path, label: card.label };
       }
     }
 
