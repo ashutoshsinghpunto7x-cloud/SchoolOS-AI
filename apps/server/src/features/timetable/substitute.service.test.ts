@@ -16,6 +16,7 @@ import { notificationRepository } from '../notifications/notification.repository
 import { internalMessageRepository } from '../internal-messages/internal-message.repository';
 import { staffAttendanceRepository } from '../staff-attendance/staff-attendance.repository';
 import { PeriodSlot } from './timetable.period.model';
+import * as push from '../notifications/push.sender';
 
 // Database reads are stubbed; the service logic runs for real.
 const FRIDAY = '2026-11-27';
@@ -91,6 +92,7 @@ describe('notifySubstituteTeacher', () => {
       email === accountEmail ? { _id: 'user1', schoolId: 'S', role: 'teacher' } : null) as never);
     vi.spyOn(periodSlotRepository, 'findById')
       .mockResolvedValue({ name: 'Period 1', startTime: '08:30', endTime: '09:15' } as never);
+    vi.spyOn(push, 'sendPushToUsers').mockResolvedValue({ sent: 1, failed: 0 });
     // p1 is the school's first period on Fridays.
     vi.spyOn(PeriodSlot, 'find').mockReturnValue(query([{ _id: 'p1', orderIndex: 1 }, { _id: 'p2', orderIndex: 2 }]));
     return {
@@ -126,6 +128,9 @@ describe('notifySubstituteTeacher', () => {
       payload: expect.objectContaining({ kind: 'first_period_substitute', actionPath: '/teacher/attendance/6/A' }),
     }));
     expect(message).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringMatching(/also mark today's attendance/) }));
+    expect(push.sendPushToUsers).toHaveBeenCalledWith(expect.objectContaining({
+      userIds: ['user1'], priority: 'high', title: expect.stringMatching(/mark attendance$/),
+    }));
   });
 
   it('sends no attendance duty for a later period', async () => {
