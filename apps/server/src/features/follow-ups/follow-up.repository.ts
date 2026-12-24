@@ -1,3 +1,4 @@
+import { eq } from '../../lib/mongo-eq';
 import { FollowUp, IFollowUp, FollowUpChannel, FollowUpStatus } from './follow-up.model';
 import { Enquiry } from '../enquiries/enquiry.model';
 
@@ -41,7 +42,7 @@ export const followUpRepository = {
   },
 
   async findById(id: string, schoolId: string): Promise<IFollowUp | null> {
-    return FollowUp.findOne({ _id: id, schoolId, isDeleted: false });
+    return FollowUp.findOne({ _id: eq(id), schoolId, isDeleted: false });
   },
 
   async findAll(schoolId: string, opts: FindFollowUpsOptions = {}): Promise<PaginatedFollowUps> {
@@ -50,9 +51,9 @@ export const followUpRepository = {
     const skip  = (page - 1) * limit;
 
     const query: Record<string, unknown> = { schoolId, isDeleted: false };
-    if (opts.enquiryId)    query.enquiryId = opts.enquiryId;
-    if (opts.status)       query.status = opts.status;
-    if (opts.assignedToId) query.assignedToId = opts.assignedToId;
+    if (opts.enquiryId)    query.enquiryId = eq(opts.enquiryId);
+    if (opts.status)       query.status = eq(opts.status);
+    if (opts.assignedToId) query.assignedToId = eq(opts.assignedToId);
     if (opts.dueBy)        query.dueDate = { $lte: opts.dueBy };
 
     const [followUps, total] = await Promise.all([
@@ -72,15 +73,38 @@ export const followUpRepository = {
     },
   ): Promise<IFollowUp | null> {
     return FollowUp.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: update },
       { new: true },
     );
   },
 
+  /** The enquiry's follow-ups still waiting (pending or missed), newest first. */
+  async findOpenForEnquiry(enquiryId: string, schoolId: string): Promise<IFollowUp[]> {
+    return FollowUp.find({ schoolId, enquiryId: eq(enquiryId), isDeleted: false, status: { $in: ['pending', 'missed'] } })
+      .sort({ dueDate: -1 }).lean<IFollowUp[]>();
+  },
+
+  /** Moves an open follow-up to a new day; it is pending again until that day passes. */
+  async moveDue(id: string, schoolId: string, dueDate: Date): Promise<void> {
+    await FollowUp.updateOne(
+      { _id: eq(id), schoolId, isDeleted: false },
+      { $set: { dueDate, status: 'pending' }, $unset: { escalatedAt: '' } },
+    );
+  },
+
+  /** Closes every open follow-up of an enquiry (it was converted or lost). */
+  async closeOpenForEnquiry(enquiryId: string, schoolId: string, outcome: string): Promise<number> {
+    const r = await FollowUp.updateMany(
+      { schoolId, enquiryId: eq(enquiryId), isDeleted: false, status: { $in: ['pending', 'missed'] } },
+      { $set: { status: 'completed', completedAt: new Date(), outcome } },
+    );
+    return r.modifiedCount;
+  },
+
   async softDelete(id: string, schoolId: string, deletedBy: string): Promise<boolean> {
     const result = await FollowUp.updateOne(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: { isDeleted: true, deletedAt: new Date(), deletedBy } },
     );
     return result.modifiedCount > 0;

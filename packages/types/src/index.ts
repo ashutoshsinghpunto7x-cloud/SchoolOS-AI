@@ -2418,6 +2418,8 @@ export interface EnquiryListOptions {
   assignedCounsellor?: string;
   followUpBefore?: string;
   followUpAfter?: string;
+  /** Leave out converted and lost enquiries. */
+  openOnly?: boolean;
   createdAfter?: string;
   createdBefore?: string;
   sortBy?: 'createdAt' | 'followUpDate' | 'studentName';

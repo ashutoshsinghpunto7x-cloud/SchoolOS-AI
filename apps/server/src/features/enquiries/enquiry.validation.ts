@@ -51,6 +51,7 @@ export const listEnquiriesSchema = z.object({
   interestedClass:    z.string().optional(),
   assignedCounsellor: z.string().optional(),
   followUpBefore:     z.string().optional(),
+  openOnly:           z.enum(['true', 'false', '1', '0']).optional().transform((v) => v === 'true' || v === '1'),
   followUpAfter:      z.string().optional(),
   createdAfter:       z.string().optional(),
   createdBefore:      z.string().optional(),

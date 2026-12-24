@@ -1,3 +1,4 @@
+import { eq } from '../../lib/mongo-eq';
 import { ClientSession } from 'mongoose';
 import { Enquiry, IEnquiry, EnquiryStage, IConversionData } from './enquiry.model';
 
@@ -33,6 +34,8 @@ export interface FindEnquiriesOptions {
   interestedClass?: string;
   assignedCounsellor?: string;
   followUpBefore?: string;
+  /** Leave out converted and lost enquiries. */
+  openOnly?: boolean;
   followUpAfter?: string;
   createdAfter?: string;
   createdBefore?: string;
@@ -62,7 +65,7 @@ export const enquiryRepository = {
   },
 
   async findById(id: string, schoolId: string): Promise<IEnquiry | null> {
-    return Enquiry.findOne({ _id: id, schoolId, isDeleted: false }).lean<IEnquiry>();
+    return Enquiry.findOne({ _id: eq(id), schoolId, isDeleted: false }).lean<IEnquiry>();
   },
 
   /** Used by the import engine's duplicate check — there's no admission
@@ -95,10 +98,12 @@ export const enquiryRepository = {
         { interestedClass: regex },
       ];
     }
-    if (opts.stage)              query.stage           = opts.stage;
-    if (opts.source)             query.source          = opts.source;
-    if (opts.interestedClass)    query.interestedClass = opts.interestedClass;
-    if (opts.assignedCounsellor) query.assignedCounsellor = opts.assignedCounsellor;
+    if (opts.stage)              query.stage           = eq(opts.stage);
+    // A follow-up on a converted or lost enquiry is not due (matches the principal's count).
+    else if (opts.openOnly)      query.stage           = { $nin: ['converted', 'lost'] };
+    if (opts.source)             query.source          = eq(opts.source);
+    if (opts.interestedClass)    query.interestedClass = eq(opts.interestedClass);
+    if (opts.assignedCounsellor) query.assignedCounsellor = eq(opts.assignedCounsellor);
 
     if (opts.followUpBefore || opts.followUpAfter) {
       const range: Record<string, Date> = {};
@@ -139,7 +144,7 @@ export const enquiryRepository = {
     data: Partial<IEnquiry> & { updatedBy?: string },
   ): Promise<IEnquiry | null> {
     return Enquiry.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: data },
       { new: true, runValidators: true },
     ).lean<IEnquiry>();
@@ -152,13 +157,13 @@ export const enquiryRepository = {
    *  follow-up is completed with no next one scheduled. */
   async setFollowUpDate(id: string, schoolId: string, followUpDate: Date | null): Promise<void> {
     await Enquiry.updateOne(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       followUpDate ? { $set: { followUpDate } } : { $unset: { followUpDate: '' } },
     );
   },
 
   async setLastContactedAt(id: string, schoolId: string, lastContactedAt: Date): Promise<void> {
-    await Enquiry.updateOne({ _id: id, schoolId, isDeleted: false }, { $set: { lastContactedAt } });
+    await Enquiry.updateOne({ _id: eq(id), schoolId, isDeleted: false }, { $set: { lastContactedAt } });
   },
 
   async updateStage(
@@ -170,7 +175,7 @@ export const enquiryRepository = {
   ): Promise<IEnquiry | null> {
     const historyEntry = { stage, changedAt: new Date(), changedBy, ...(remarks ? { remarks } : {}) };
     return Enquiry.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       {
         $set:  { stage, updatedBy: changedBy, lastContactedAt: new Date() },
         $push: { stageHistory: historyEntry },
@@ -188,7 +193,7 @@ export const enquiryRepository = {
   ): Promise<IEnquiry | null> {
     const historyEntry = { stage: 'converted' as EnquiryStage, changedAt: new Date(), changedBy: updatedBy };
     return Enquiry.findOneAndUpdate(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       {
         $set:  { stage: 'converted', conversionData, updatedBy },
         $push: { stageHistory: historyEntry },
@@ -199,7 +204,7 @@ export const enquiryRepository = {
 
   async softDelete(id: string, schoolId: string, deletedBy: string): Promise<boolean> {
     const result = await Enquiry.updateOne(
-      { _id: id, schoolId, isDeleted: false },
+      { _id: eq(id), schoolId, isDeleted: false },
       { $set: { isDeleted: true, deletedAt: new Date(), deletedBy } },
     );
     return result.modifiedCount > 0;
