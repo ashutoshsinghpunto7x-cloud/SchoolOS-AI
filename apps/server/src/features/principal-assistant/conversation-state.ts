@@ -172,11 +172,12 @@ function stripPeriodWords(message: string): string[] {
 
 // ── "Show me names" ──────────────────────────────────────────────────────────
 
-const ASKS_FOR_NAMES = /\b(?:names?|naam|lists?)\b|नाम|सूची|लिस्ट|^(?:show|give|tell)\s+(?:me\s+)?(?:them\s+)?all\b|^who\s+(?:all\s+)?are\s+(?:they|these|those)\b/i;
+const ASKS_FOR_NAMES = /\b(?:names?|naam|lists?|girls|boys|ladkiyan|ladke)\b|नाम|सूची|लिस्ट|^(?:show|give|tell)\s+(?:me\s+)?(?:them\s+)?all\b|^who\s+(?:all\s+)?are\s+(?:they|these|those)\b/i;
 /** Words that add no subject of their own; any other word makes the message a request in its own right. */
 const NAMES_ASK_WORDS = new Set((
   'show give tell send share see want need i me us can could you please pls ok okay so and also just only now the a an all full complete whole entire '
   + 'name names list lists of their them they these those who are is what in with for to by it that this student students children kids '
+  + 'girls boys girl boy ladkiyan ladkiyon ladke ladkon only '
   + 'naam batao bataiye bata dikhao dikhaiye dikha do dijiye de sab sabka sabke sabhi unka unke unki inke inka ke ka ki ko mujhe hai hain bachche bachchon bacchon '
   + 'नाम सूची लिस्ट बताओ बताइए बताइये बता दिखाओ दिखाइए दिखाइये दिखा दो दीजिए दें सब सबका सबके सभी उनके उनका इनके इनका के का की को मुझे भी और है हैं छात्र छात्रों बच्चों पूरी पूरे'
 ).split(' '));
@@ -188,10 +189,14 @@ const NAMES_BEHIND: Record<string, string> = {
   FEE_SUMMARY: 'fee defaulters list',
   TOTAL_FEES_OUTSTANDING: 'fee defaulters list',
   OVERDUE_FEES_COUNT: 'fee defaulters list',
+  ATTENDANCE_SUMMARY: 'list of absent students today',
+  ATTENDANCE_PERCENTAGE: 'list of absent students today',
+  FEE_COLLECTION_PERCENTAGE: 'fee defaulters list',
 };
 /** Already lists of people: asking again means "all of them", not the shortened list. */
 const LISTS_PEOPLE = new Set([
   'ABSENT_STUDENTS_LIST', 'ABSENT_TEACHERS_LIST', 'LOW_ATTENDANCE_STUDENTS', 'FEE_DEFAULTERS', 'FAILED_STUDENTS', 'TOP_BOTTOM_STUDENTS',
+  'PENDING_FOLLOWUPS', 'TODAYS_ENQUIRIES', 'DOCUMENTS_PENDING', 'TEACHERS_ON_LEAVE', 'LATE_STAFF', 'BIRTHDAYS_TODAY', 'PENDING_LEAVE_REQUESTS',
 ]);
 
 function isNamesAsk(message: string): boolean {
@@ -200,8 +205,11 @@ function isNamesAsk(message: string): boolean {
 }
 
 /** The full question behind "show me names", or null when the last answer has no people behind it. */
-function namesQuestion(state: ConversationState): string | null {
+function namesQuestion(state: ConversationState, message = ''): string | null {
   const id = state.intentId ?? '';
+  // "show girls" / "only boys" after a class count: that half of the class.
+  const gender = /\b(?:girls?|ladkiy\w*)\b/i.test(message) ? 'girls' : /\b(?:boys?|ladk(?:e|on))\b/i.test(message) ? 'boys' : null;
+  if (gender) return state.className && !state.student && !state.teacher ? `class ${state.className}${state.section ?? ''} ${gender} list` : null;
   if (NAMES_BEHIND[id]) return NAMES_BEHIND[id];
   if (LISTS_PEOPLE.has(id) && state.lastUserQuery) return `${state.lastUserQuery.replace(/\s*\bfull list$/, '')} full list`;
   if (state.className && !state.student && !state.teacher) return `class ${state.className}${state.section ?? ''} name list`;
@@ -231,7 +239,7 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
 
   // "Show me names" after "Class 6 has 44 students" → the names behind that answer.
   if (isNamesAsk(message)) {
-    const question = namesQuestion(state);
+    const question = namesQuestion(state, message);
     return question
       ? { message: question, carried: ['lastAnswer'], topicChanged: false, deterministic: true }
       : unchanged();

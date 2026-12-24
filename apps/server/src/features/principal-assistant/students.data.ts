@@ -230,12 +230,12 @@ async function getFeeDefaulters(ctx: AuthContext, message = '') {
         owed: { $sum: '$balance' },
         overdue: { $sum: { $cond: [{ $or: [{ $eq: ['$status', 'overdue'] }, { $lt: ['$dueDate', now] }] }, '$balance', 0] } },
       } },
-      { $sort: { owed: -1 } },
+      { $sort: { owed: -1, name: 1, _id: 1 } },
     ]),
     FeeRecord.aggregate<{ _id: { c: string; s: string }; overdue: number; students: string[] }>([
       { $match: { ...match, $or: [{ status: 'overdue' }, { dueDate: { $lt: now } }] } },
       { $group: { _id: { c: '$class', s: '$section' }, overdue: { $sum: '$balance' }, students: { $addToSet: '$studentId' } } },
-      { $sort: { overdue: -1 } },
+      { $sort: { overdue: -1, '_id.c': 1, '_id.s': 1 } },
     ]),
   ]);
 
@@ -271,6 +271,8 @@ async function getFeeCollectionByPeriod(ctx: AuthContext) {
 
 /** Covers a class with several sections; a name list that stops part-way is no use. */
 const MAX_ROSTER_NAMES = 200;
+const GIRLS = /\bgirls?\b|\bladkiy?(?:an|on)?\b|\bladki\b|लड़कियाँ|लड़कियां|लड़की/i;
+const BOYS = /\bboys?\b|\bladk(?:e|on)\b|लड़के|लड़कों/i;
 
 async function getClassRoster(ctx: AuthContext, message = '') {
   const p = await extractQueryParams(message, ctx);
@@ -292,15 +294,22 @@ async function getClassRoster(ctx: AuthContext, message = '') {
   if (p.section) base.section = p.section;
   const students = await Student.find(base)
     .sort({ section: 1, rosterOrder: 1, fullName: 1 })
-    .select('fullName class section rollNumber')
-    .lean<{ fullName: string; class: string; section: string; rollNumber?: string }[]>();
+    .select('fullName class section rollNumber gender')
+    .lean<{ fullName: string; class: string; section: string; rollNumber?: string; gender?: string }[]>();
   const sections = new Map<string, number>();
   students.forEach((s) => sections.set(s.section, (sections.get(s.section) ?? 0) + 1));
+  // "boys and girls in class 6", "show girls": counts always, names only for the one asked about.
+  const boys = students.filter((s) => s.gender === 'male').length;
+  const girls = students.filter((s) => s.gender === 'female').length;
+  const onlyGirls = GIRLS.test(message) && !BOYS.test(message);
+  const onlyBoys = BOYS.test(message) && !GIRLS.test(message);
+  const listed = onlyGirls ? students.filter((s) => s.gender === 'female') : onlyBoys ? students.filter((s) => s.gender === 'male') : students;
   return {
     classFilter: `${p.className}${p.section ?? ''}`,
     strength: students.length,
     perSection: [...sections.entries()].map(([section, n]) => ({ section, students: n })),
-    students: students.slice(0, MAX_ROSTER_NAMES).map((s) => ({ name: s.fullName, section: s.section, rollNumber: s.rollNumber })),
+    ...(GIRLS.test(message) || BOYS.test(message) ? { boys, girls, genderFilter: onlyGirls ? 'girls' : onlyBoys ? 'boys' : undefined } : {}),
+    students: listed.slice(0, MAX_ROSTER_NAMES).map((s) => ({ name: s.fullName, section: s.section, rollNumber: s.rollNumber })),
     note: students.length > MAX_ROSTER_NAMES ? `Showing the first ${MAX_ROSTER_NAMES} of ${students.length}.` : undefined,
   };
 }
