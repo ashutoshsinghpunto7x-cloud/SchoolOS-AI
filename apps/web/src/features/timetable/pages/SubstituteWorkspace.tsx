@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Loader2, CalendarClock, X } from 'lucide-react';
 import { useSubstitutes, useUpdateSubstitute, useTimetables, usePeriodSlots } from '../hooks/useTimetable';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -18,9 +18,13 @@ export const SubstituteWorkspace = () => {
   const canManage = user?.role === 'admin' || isPrincipalRole(user?.role);
   const today = localDateString();
 
+  // ?date= from an "arrange cover" prompt opens that day.
+  const [params] = useSearchParams();
+  const asked = params.get('date');
+  const startDay = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today;
   const [filters, setFilters] = useState<SubstituteListOptions>({
-    dateFrom: today,
-    dateTo:   today,
+    dateFrom: startDay,
+    dateTo:   startDay,
   });
   const [showForm,  setShowForm]  = useState(false);
   const [selectedTt, setSelectedTt] = useState<Timetable | null>(null);

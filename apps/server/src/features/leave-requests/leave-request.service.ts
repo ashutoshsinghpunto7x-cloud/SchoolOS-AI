@@ -7,6 +7,8 @@ import { ForbiddenError, NotFoundError, ValidationError } from '../../middleware
 import { AuthContext } from '../../lib/auth-context';
 import { createLeaveRequestSchema, rejectLeaveRequestSchema } from './leave-request.validation';
 import type { ILeaveRequest } from './leave-request.model';
+import { ClassTeacherAssignment } from '../classes/class-teacher.model';
+import { attendanceRepository } from '../attendance/attendance.repository';
 
 // Resolve User → Teacher via email (JWT has userId = User._id) — same pattern as teacher-workspace.service.ts
 async function resolveTeacher(ctx: AuthContext): Promise<ITeacher & { _id: { toString(): string } }> {
@@ -27,6 +29,36 @@ async function resolveTeacher(ctx: AuthContext): Promise<ITeacher & { _id: { toS
     );
   }
   return teacher;
+}
+
+const prettyDay = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}`;
+};
+
+/** After a leave is approved: the classes this teacher is class teacher of, and a prompt to the approver to arrange cover. */
+async function classTeacherCover(request: ILeaveRequest, ctx: AuthContext) {
+  const today = attendanceRepository.todayString();
+  if (request.dateTo < today) return null;
+  const classes = await ClassTeacherAssignment.find({ schoolId: ctx.schoolId, teacherId: String(request.teacherId) })
+    .select('class section').lean<{ class: string; section: string }[]>();
+  if (!classes.length) return null;
+  const from = request.dateFrom > today ? request.dateFrom : today;
+  const labels = classes.map((c) => `${c.class}-${c.section}`);
+  const range = from === request.dateTo ? prettyDay(from) : `${prettyDay(from)} to ${prettyDay(request.dateTo)}`;
+  const actionPath = `/timetable/substitutes?date=${from}`;
+  await notificationService.sendToUser(
+    {
+      recipientUserId: ctx.userId,
+      type: 'substitution',
+      title: `Arrange cover for ${labels.join(', ')}`,
+      body: `${request.teacherName} is the class teacher of ${labels.join(', ')} and is on leave ${range}. `
+        + 'Assign the first-period substitute (they can then mark attendance) or appoint a teacher to mark it.',
+      payload: { kind: 'cover_needed', actionPath, dateFrom: from, dateTo: request.dateTo, classes: labels },
+    },
+    ctx,
+  ).catch(() => undefined);
+  return { classes: labels, dateFrom: from, dateTo: request.dateTo, actionPath };
 }
 
 const toApiShape = (req: ILeaveRequest) => ({
@@ -140,7 +172,9 @@ export const leaveRequestService = {
       ctx,
     );
 
-    return toApiShape(updated);
+    // A class teacher away: someone else has to mark that class's attendance on those days.
+    const coverNeeded = await classTeacherCover(request, ctx);
+    return { ...toApiShape(updated), ...(coverNeeded ? { coverNeeded } : {}) };
   },
 
   async reject(id: string, rawInput: unknown, ctx: AuthContext) {
@@ -177,6 +211,8 @@ export const leaveRequestService = {
       ctx,
     );
 
-    return toApiShape(updated);
+    // A class teacher away: someone else has to mark that class's attendance on those days.
+    const coverNeeded = await classTeacherCover(request, ctx);
+    return { ...toApiShape(updated), ...(coverNeeded ? { coverNeeded } : {}) };
   },
 };

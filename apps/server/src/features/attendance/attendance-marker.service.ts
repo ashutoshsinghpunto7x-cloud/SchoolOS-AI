@@ -123,12 +123,17 @@ export const attendanceMarkerService = {
       return {
         class: cls, section,
         classTeacher: ct ? { teacherId: ct.teacherId, name: names.get(ct.teacherId) ?? '' } : null,
-        others: (extra.get(k) ?? []).map((x) => ({
-          teacherId: x.teacherId, name: names.get(x.teacherId) ?? '', reason: x.reason as MarkReason,
-          appointmentId: x.reason === 'appointed'
-            ? String(appointments.find((a) => a.teacherId === x.teacherId && classKey(a.class, a.section) === k)?._id ?? '')
-            : undefined,
-        })),
+        others: (extra.get(k) ?? []).map((x) => {
+          const appt = x.reason === 'appointed'
+            ? appointments.find((a) => a.teacherId === x.teacherId && classKey(a.class, a.section) === k)
+            : undefined;
+          return {
+            teacherId: x.teacherId, name: names.get(x.teacherId) ?? '', reason: x.reason as MarkReason,
+            appointmentId: appt ? String(appt._id) : x.reason === 'appointed' ? '' : undefined,
+            // The last day of a run of days ("till Friday"), shown next to the name.
+            ...(appt && appt.dateTo !== date ? { dateTo: appt.dateTo } : {}),
+          };
+        }),
       };
     });
     return { date, classes: rows };

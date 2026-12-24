@@ -456,11 +456,17 @@ export function PrincipalTodo({
     if (pendingTests) list.push({ id: 'tests', label: `Sign off ${pendingTests} test paper${pendingTests === 1 ? '' : 's'}`, onClick: () => onNavigate('/principal/test-approvals') });
     if (pendingDiscounts) list.push({ id: 'discounts', label: `Decide ${pendingDiscounts} fee discount request${pendingDiscounts === 1 ? '' : 's'}`, onClick: () => onNavigate('/principal/discount-approvals') });
     if (pendingEdits) list.push({ id: 'edits', label: `Review ${pendingEdits} student record edit${pendingEdits === 1 ? '' : 's'}`, onClick: () => onNavigate('/principal/approvals') });
-    if (followUps) list.push({ id: 'followups', label: `${followUps} admission enquir${followUps === 1 ? 'y needs' : 'ies need'} a call back`, onClick: () => onNavigate('/enquiries') });
+    if (followUps) list.push({ id: 'followups', label: `${followUps} admission enquir${followUps === 1 ? 'y needs' : 'ies need'} a call back`, onClick: () => onNavigate('/enquiries?due=1') });
     alerts.slice(0, 3).forEach((a) => list.push({ id: `alert-${a.id}`, label: a.title, onClick: a.actionUrl ? () => onNavigate(a.actionUrl!) : undefined }));
+    // Every day an event covers (an exam week, a trip), not just its first.
     events
-      .filter((e) => e.startDate.slice(0, 10) === today)
-      .forEach((e) => list.push({ id: `event-${e._id}`, label: e.title, note: e.startTime, onClick: () => onNavigate(`/calendar/${e._id}`) }));
+      .filter((e) => e.startDate.slice(0, 10) <= today && (e.endDate || e.startDate).slice(0, 10) >= today)
+      .forEach((e) => {
+        const first = e.startDate.slice(0, 10) === today;
+        const last = (e.endDate || e.startDate).slice(0, 10);
+        const note = first ? e.startTime : last > today ? `till ${shortDate(last)}` : 'last day';
+        list.push({ id: `event-${e._id}`, label: e.title, note, onClick: () => onNavigate(`/calendar/${e._id}`) });
+      });
     return list;
   }, [uncovered, leaves, pendingTests, pendingDiscounts, pendingEdits, followUps, alerts, events, today, onNavigate]);
 

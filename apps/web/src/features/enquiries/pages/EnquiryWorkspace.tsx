@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Loader2, ClipboardList } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Loader2, ClipboardList, X } from 'lucide-react';
 import { useEnquiries, useEnquiryStageCounts } from '../hooks/useEnquiries';
 import { PipelineOverview } from '../components/PipelineOverview';
 import { EnquiryFilters } from '../components/EnquiryFilters';
@@ -19,11 +19,16 @@ export const EnquiryWorkspace = () => {
   const navigate = useNavigate();
   const [filters, setFilters] = useState<EnquiryFiltersState>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
+  // ?due=1 (from the principal's "N enquiries need a call back"): only those whose follow-up date has come.
+  const [params, setParams] = useSearchParams();
+  const dueOnly = params.get('due') === '1';
+  const dueBefore = useMemo(() => (dueOnly ? new Date().toISOString() : undefined), [dueOnly]);
 
   const { data: stageCounts = [], isLoading: stageLoading } = useEnquiryStageCounts();
   const { data, isLoading, isFetching } = useEnquiries({
     page,
     limit: 18,
+    ...(dueBefore ? { followUpBefore: dueBefore, sortBy: 'followUpDate' as const, sortOrder: 'asc' as const } : {}),
     search:          filters.search   || undefined,
     stage:           filters.stage    || undefined,
     source:          filters.source   || undefined,
@@ -75,6 +80,15 @@ export const EnquiryWorkspace = () => {
 
       {/* Filters */}
       <EnquiryFilters filters={filters} onChange={handleFilterChange} />
+      {dueOnly && (
+        <button
+          type="button"
+          onClick={() => { params.delete('due'); setParams(params, { replace: true }); setPage(1); }}
+          className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-amber-100 text-amber-800 text-[13px] font-semibold hover:bg-amber-200"
+        >
+          Follow-up due <X className="w-3.5 h-3.5" aria-hidden="true" /><span className="sr-only">Show all enquiries</span>
+        </button>
+      )}
 
       {/* Results info */}
       <div className="flex items-center justify-between -mb-2">
