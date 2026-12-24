@@ -345,8 +345,8 @@ async function sendClassReminder(p: Extract<Pending, { kind: 'class_remind' }>):
 
 // ── Main entry ────────────────────────────────────────────────────────────────
 
-const YES = /^(yes|yeah|yep|haan|ha|han|ok|okay|sure|send|send it|yes,? send it|go ahead|do it|confirm)$/i;
-const NO = /^(no|nope|nahi|cancel|stop|don'?t|leave it|never ?mind)$/i;
+const YES = /^(yes|yeah|yep|haan|ha|han|ok|okay|sure|send|send it|yes,? send it|go ahead|do it|confirm|हाँ|हां|जी|जी हाँ|भेजो|भेज दो)$/i;
+const NO = /^(no|nope|nahi|cancel|stop|don'?t|leave it|never ?mind|nahin|नहीं|रहने दो)$/i;
 
 /**
  * Handles the message if it's about the person's tasks / reminders, else null.
@@ -381,7 +381,7 @@ export async function handleTaskCommand(input: string, opts: { salutation?: stri
       pending = null;
       if (task) return setTime(task, when, sir);
     }
-    if (/^(no|no time|no reminder|nahi|skip|just add it|no need|leave it)$/.test(lower)) { pending = null; return { reply: 'Okay, it is on your list without a reminder.' }; }
+    if (/^(no|no time|no reminder|nahi|nahin|नहीं|रहने दो|skip|just add it|no need|leave it)$/.test(lower)) { pending = null; return { reply: 'Okay, it is on your list without a reminder.' }; }
   }
   if (pending?.kind === 'task_title' && !/\b(remind|delete|remove|mark|move|what|show|cancel)\b/.test(lower)) {
     pending = null;

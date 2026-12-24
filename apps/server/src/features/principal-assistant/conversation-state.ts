@@ -75,7 +75,7 @@ export function moduleForIntent(intentId: string | null): AssistantModule | null
 
 // ── Follow-up resolution ─────────────────────────────────────────────────────
 
-const PRONOUN = /\b(him|his|her|hers|he|she|them|their|that student|this student|same (?:student|class|teacher)|the same|that class|that one)\b|\b(uska|uski|uske|unka|unki|wahi|usi)\b|उसका|उसकी|उनका|उनकी/i;
+const PRONOUN = /\b(him|his|her|hers|he|she|them|their|that student|this student|same (?:student|class|teacher)|the same|that class|that one)\b|\b(uska|uski|uske|usne|usko|unka|unki|unke|unko|unhone|iska|iski|iske|isne|wahi|usi)\b|उसका|उसकी|उसके|उसने|उसको|उनका|उनकी|उनके|उनको|उन्होंने|इसका|इसकी|इसके|इसने/i;
 const IN_DAYS = /^(?:and\s+|so\s+)?(?:in\s+days?|(?:in\s+)?number\s+of\s+days|how\s+many\s+days|days\s+(?:wise|mein|me)|din\s+(?:mein|me)|दिनों\s+में|दिन\s+में)\s*\??$/i;
 const DETAIL = /\b(detail(?:ed|s)?|full|complete|more|breakdown|in\s+detail)\b|\bshow\s+(?:me\s+)?(?:the\s+)?report\b|\bpoori\b|विस्तार/i;
 const OPEN_IT = /^(?:please\s+)?(?:open|go\s+to|take\s+me\s+to|show)\s+(?:it|that|this|the\s+(?:page|screen))\s*\.?$/i;

@@ -72,6 +72,8 @@ export const PrincipalAssistantWidget = () => {
   const onAssistantText = useCallback(
     (text: string) => {
       if (voiceSentRef.current || speakReplies) speakRef.current(text);
+      // The mic listens next in the language just spoken, so nobody has to press the EN / हिं button to switch.
+      if (voiceSentRef.current) setLang(/[ऀ-ॿ]/.test(text) ? 'hi-IN' : 'en-IN');
       voiceSentRef.current = false;
     },
     [speakReplies],

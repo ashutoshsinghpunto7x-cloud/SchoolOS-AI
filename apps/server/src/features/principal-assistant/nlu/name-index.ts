@@ -4,6 +4,8 @@ import { Teacher } from '../../teachers/teacher.model';
 import { logger } from '../../../lib/logger';
 import type { NameCandidate } from './slots';
 import { VOCAB } from './vocab';
+import { normalize, DEVANAGARI_CHAR } from './normalize';
+import { isKnownHindiWord, matchName } from './reply-language';
 
 // ── Per-school name index ─────────────────────────────────────────────────────
 // Confirms "Riya Sharma" / "Gupta madam" against the school's own students and
@@ -116,6 +118,26 @@ export async function capitaliseKnownNames(schoolId: string, message: string): P
   if (!index) return message;
   const known = new Set(index.entries.flatMap((e) => e.tokens));
   return message.replace(/\b[a-z]{4,}\b/g, (w) => (known.has(w) && !VOCAB.has(w) ? w[0].toUpperCase() + w.slice(1) : w));
+}
+
+/** A message to send on is passed along word for word, so nothing in it may be rewritten. */
+const CARRIES_TEXT = /संदेश|मैसेज|सूचना|नोटिस|भेज/;
+
+/** "अक्षय शर्मा की फीस" → "Akshay Sharma की फीस", using the names in the school's own records. */
+export async function namesInEnglishLetters(schoolId: string, message: string): Promise<string> {
+  if (!DEVANAGARI_CHAR.test(message) || CARRIES_TEXT.test(message)) return message;
+  const n = normalize(message);
+  const unknown = n.rawTokens.filter((w, i) => DEVANAGARI_CHAR.test(w) && n.tokens[i] === w && !isKnownHindiWord(w));
+  if (!unknown.length) return message;
+  const index = await load(schoolId);
+  if (!index) return message;
+  const known = new Set(index.entries.flatMap((e) => e.tokens));
+  let out = message;
+  for (const w of unknown) {
+    const name = matchName(w, known);
+    if (name) out = out.replace(w, name[0].toUpperCase() + name.slice(1));
+  }
+  return out;
 }
 
 /** Test hook. */

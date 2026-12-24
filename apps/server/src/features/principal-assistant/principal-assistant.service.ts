@@ -1,5 +1,5 @@
 import { openaiProvider } from '../ai/providers/llm/openai.provider';
-import { chatSchema } from './principal-assistant.validation';
+import { chatSchema, ChatInput } from './principal-assistant.validation';
 import { recordUsage, UNSUPPORTED_INTENT, IntentDefinition } from './intent-router';
 import { routeMessage } from './unified-router';
 import { matchCommand, matchDeterministicRoute, formatDeterministicData, REASONING_INTENTS } from './deterministic-router';
@@ -15,7 +15,9 @@ import { buildMorningBriefing, BRIEFING_PATTERN } from './briefing.data';
 import { buildAlertsReply, ALERTS_PATTERN } from './alerts.data';
 import { buildWriteUpSystemPrompt, compactJson } from './principal-assistant.prompts';
 import { routeLocally } from './nlu/local-router';
-import { capitaliseKnownNames } from './nlu/name-index';
+import { capitaliseKnownNames, namesInEnglishLetters } from './nlu/name-index';
+import { replyLanguage, romaniseEnglish, ReplyLang } from './nlu/reply-language';
+import { localiseReply } from './reply-localise';
 import { cannedReply } from './canned-replies';
 import { renderGeneric, needsModelWriteUp } from './reply-templates';
 import { principalAssistantActionService, ActionPreviewResult } from './principal-assistant.action.service';
@@ -28,7 +30,7 @@ import { parseAttendanceClaim, checkAttendanceConsistency } from './attendance-m
 import { extractQueryParams, escapeRegex, seedQueryParamNames } from './query-params';
 import { peopleAssistantData } from './people.data';
 import { isClassTeacherAttendanceQuestion, buildClassTeacherAttendanceReply } from './class-teacher.data';
-import { isReportCardRequest, findReportCard } from './report-card.data';
+import { isReportCardRequest, findReportCard, detailedCardFollowUp, type ReportCardView } from './report-card.data';
 import { Teacher } from '../teachers/teacher.model';
 import { auditService } from '../audit/audit.service';
 import { attendanceRepository } from '../attendance/attendance.repository';
@@ -85,8 +87,6 @@ function bestLocalGuess(local: ReturnType<typeof routeLocally>, role: string): {
   if (top.kind === 'intent') return isIntentAllowed(top.id, role) ? { kind: 'intent', id: top.id } : null;
   return top.kind === 'navigate' ? { kind: 'navigate', id: top.id } : null;
 }
-
-const HAS_DEVANAGARI = /[ऀ-ॿ]/;
 
 const UNSUPPORTED_REPLY_HI =
   'मैं इसे समझ नहीं पाया। कक्षा, छात्र या स्क्रीन का नाम बताइए — जैसे "कक्षा 6A की पिछले महीने की उपस्थिति" या "छुट्टी के अनुरोध खोलो"।';
@@ -149,7 +149,7 @@ const allIntents: IntentDefinition<AuthContext, unknown>[] = [...attendanceInten
 interface StudentMatch { name: string; class: string; section: string }
 
 export type ChatResult =
-  | { type: 'text'; reply: string; quickReplies?: string[] }
+  | { type: 'text'; reply: string; quickReplies?: string[]; reportCard?: ReportCardView }
   | { type: 'navigate'; reply: string; path: string; label: string }
   | { type: 'substitution_plan'; reply: string; date: string }
   | { type: 'action_preview'; actionId: string; params: Record<string, unknown>; preview: ActionPreviewResult['preview'] };
@@ -204,8 +204,15 @@ export const principalAssistantService = {
     await conversationStateStore.clear(ctx.schoolId, ctx.userId);
   },
 
-  async chat(rawInput: unknown, ctx: AuthContext): Promise<ChatResult> {
+  /** Answers in the language the person used, whichever script speech-to-text wrote it in. */
+  async chat(rawInput: unknown, ctx: AuthContext): Promise<ChatResult & { lang: ReplyLang }> {
     const parsed = chatSchema.parse(rawInput);
+    const lang = replyLanguage(parsed.message, parsed.history);
+    const message = await namesInEnglishLetters(ctx.schoolId, romaniseEnglish(parsed.message, lang));
+    return localiseReply(await principalAssistantService.answer({ ...parsed, message }, lang === 'hi', ctx), lang);
+  },
+
+  async answer(parsed: ChatInput, hindi: boolean, ctx: AuthContext): Promise<ChatResult> {
     let message = parsed.message.replace(/\battendence\b/gi, 'attendance');
     const history = parsed.history ?? [];
 
@@ -229,7 +236,7 @@ export const principalAssistantService = {
       return {
         type: 'substitution_plan',
         date: substitution.date,
-        reply: substitutionReply(needed, substitution.dayLabel, HAS_DEVANAGARI.test(message)),
+        reply: substitutionReply(needed, substitution.dayLabel, hindi),
       };
     }
 
@@ -278,6 +285,10 @@ export const principalAssistantService = {
     const state = await conversationStateStore.load(ctx.schoolId, ctx.userId);
     const today = attendanceRepository.todayString();
 
+    // "show me the detailed one" after a report card means that student's full printed card.
+    const detailedCard = detailedCardFollowUp(message, state);
+    if (detailedCard && !(await extractQueryParams(message, ctx).catch(() => null))?.studentName) message = detailedCard;
+
     // "all the classes?" after attendance (or standalone) → class-by-class today list
     if (ALL_CLASSES_RE.test(message) && (!state.module || state.module === 'attendance')) {
       assertIntentAllowed('ATTENDANCE_SUMMARY', ctx.role);
@@ -318,7 +329,6 @@ export const principalAssistantService = {
       ? { ...resolveFollowUp(message, state, today), message, deterministic: true, topicChanged: true }
       : resolveFollowUp(message, state, today);
     message = resolution.message;
-    const hindi = HAS_DEVANAGARI.test(message);
 
     // "Was the class teacher of 6A present last Monday?" — answered from the staff register alone.
     if (isClassTeacherAttendanceQuestion(message)) {
@@ -330,15 +340,18 @@ export const principalAssistantService = {
       }
     }
 
-    // "Show me the report card for X" opens that student's card, not the general marks screen.
+    // "Show me the report card for X" shows the card parents see, here in the chat; the full
+    // printed sheet opens only when it is asked for.
     if (isReportCardRequest(message) && isIntentAllowed('STUDENT_LOOKUP', ctx.role)) {
-      const card = await findReportCard(ctx, message);
+      const card = await findReportCard(ctx, message, hindi);
       if (card) {
         await remember(ctx, state, {
           message, topicChanged: resolution.topicChanged, reply: card.reply, intentId: 'STUDENT_LOOKUP',
           params: await extractQueryParams(message, ctx).catch(() => undefined),
         });
-        return { type: 'navigate', reply: card.reply, path: card.path, label: card.label };
+        return card.kind === 'detailed'
+          ? { type: 'navigate', reply: card.reply, path: card.path, label: card.label }
+          : { type: 'text', reply: card.reply, reportCard: card.reportCard };
       }
     }
 
@@ -466,7 +479,7 @@ export const principalAssistantService = {
     if (kind === 'navigate' && routedId) {
       const target = findNavigationTarget(routedId);
       if (target) {
-        const reply = HAS_DEVANAGARI.test(message) ? `${target.label} खोल रहा हूँ…` : `Opening ${target.label}…`;
+        const reply = hindi ? `${target.label} खोल रहा हूँ…` : `Opening ${target.label}…`;
         await remember(ctx, stateForTurn, { ...baseOutcome, reply, intentId: null });
         return { type: 'navigate', reply, path: target.path, label: target.label };
       }
@@ -487,7 +500,7 @@ export const principalAssistantService = {
 
     const intentId = kind === 'intent' && routedId ? routedId : UNSUPPORTED_INTENT;
     const routerUsage = routing.usage;
-    const unsupported = HAS_DEVANAGARI.test(message) ? UNSUPPORTED_REPLY_HI : UNSUPPORTED_REPLY;
+    const unsupported = hindi ? UNSUPPORTED_REPLY_HI : UNSUPPORTED_REPLY;
 
     if (intentId === UNSUPPORTED_INTENT) {
       const isDestructive = /\b(delete|wipe|drop|erase|destroy)\b.*\b(all|database|records|everyone|students?|teachers?)\b/i.test(message);
@@ -590,7 +603,7 @@ export const principalAssistantService = {
       // A one-day attendance answer is stated by code, not by the model: "is X present today"
       // must never be phrased from numbers it could mix up with the rest of the class.
       const direct = (data as { directAnswer?: string } | null)?.directAnswer;
-      if (direct && !hindi) {
+      if (direct) {
         const matched = (data as { matches?: StudentMatch[] }).matches;
         await remember(ctx, stateForTurn, {
           ...baseOutcome, reply: direct, intentId,
@@ -616,7 +629,7 @@ export const principalAssistantService = {
           const result = await openaiProvider.complete({
             tier: REASONING_INTENTS.has(intentId) ? 'reasoning' : 'fast',
             systemPrompt: buildWriteUpSystemPrompt(),
-            userPrompt: `Data: ${compactJson(data)}\nQuestion: ${message}`,
+            userPrompt: `Data: ${compactJson(data)}\nQuestion: ${message}\nReply in ${hindi ? 'Hindi (Devanagari script)' : 'English'}.`,
             temperature: 0.3,
             maxTokens: 350,
           });
