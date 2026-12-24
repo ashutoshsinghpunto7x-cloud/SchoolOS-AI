@@ -3,6 +3,7 @@ import { Student } from '../../students/student.model';
 import { Teacher } from '../../teachers/teacher.model';
 import { logger } from '../../../lib/logger';
 import type { NameCandidate } from './slots';
+import { VOCAB } from './vocab';
 
 // ── Per-school name index ─────────────────────────────────────────────────────
 // Confirms "Riya Sharma" / "Gupta madam" against the school's own students and
@@ -107,6 +108,14 @@ export async function resolveNames(schoolId: string, candidates: NameCandidate[]
     }
   }
   return { studentName, teacherName, checked: true };
+}
+
+/** "akshay fees" → "Akshay fees": a lone lower-case word is only read as a name once it is capitalised. */
+export async function capitaliseKnownNames(schoolId: string, message: string): Promise<string> {
+  const index = await load(schoolId);
+  if (!index) return message;
+  const known = new Set(index.entries.flatMap((e) => e.tokens));
+  return message.replace(/\b[a-z]{4,}\b/g, (w) => (known.has(w) && !VOCAB.has(w) ? w[0].toUpperCase() + w.slice(1) : w));
 }
 
 /** Test hook. */

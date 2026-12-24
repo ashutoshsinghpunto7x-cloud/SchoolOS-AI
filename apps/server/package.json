@@ -27,6 +27,7 @@
     "seed:pitch-demo": "tsx src/scripts/seed-pitch-demo.ts",
     "seed:operations-demo": "tsx src/scripts/seed-operations-demo.ts",
     "demo:ashutosh": "tsx src/scripts/add-demo-ashutosh.ts",
+    "demo:akshay": "tsx src/scripts/add-demo-akshay.ts",
     "seed:whatsapp-demo": "tsx src/scripts/seed-whatsapp-demo-class.ts",
     "seed:whatsapp-demo-accountant": "tsx src/scripts/seed-whatsapp-demo-accountant.ts",
     "seed:perf-test-data": "tsx src/scripts/seed-perf-test-data.ts",

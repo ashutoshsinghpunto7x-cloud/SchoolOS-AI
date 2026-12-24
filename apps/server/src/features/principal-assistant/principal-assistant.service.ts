@@ -15,6 +15,7 @@ import { buildMorningBriefing, BRIEFING_PATTERN } from './briefing.data';
 import { buildAlertsReply, ALERTS_PATTERN } from './alerts.data';
 import { buildWriteUpSystemPrompt, compactJson } from './principal-assistant.prompts';
 import { routeLocally } from './nlu/local-router';
+import { capitaliseKnownNames } from './nlu/name-index';
 import { cannedReply } from './canned-replies';
 import { renderGeneric, needsModelWriteUp } from './reply-templates';
 import { principalAssistantActionService, ActionPreviewResult } from './principal-assistant.action.service';
@@ -26,6 +27,8 @@ import { assertIntentAllowed, isIntentAllowed, SENSITIVE_INTENTS } from './inten
 import { parseAttendanceClaim, checkAttendanceConsistency } from './attendance-math';
 import { extractQueryParams, escapeRegex, seedQueryParamNames } from './query-params';
 import { peopleAssistantData } from './people.data';
+import { isClassTeacherAttendanceQuestion, buildClassTeacherAttendanceReply } from './class-teacher.data';
+import { isReportCardRequest, findReportCard } from './report-card.data';
 import { Teacher } from '../teachers/teacher.model';
 import { auditService } from '../audit/audit.service';
 import { attendanceRepository } from '../attendance/attendance.repository';
@@ -69,6 +72,19 @@ async function rewriteFollowUpWithLlm(
 const UNSUPPORTED_REPLY =
   "I couldn't match that to anything I can look up or do. Name the class, student or screen and I'll take it from there — " +
   'for example "attendance for class 6A last month" or "open leave requests".';
+
+/** Said when the routing model is down and the wording alone did not settle what was asked. */
+const REPHRASE_REPLY = "I'm not sure which record you mean. Try naming the class or student, or tap one of these.";
+const REPHRASE_REPLY_HI = 'मुझे समझ नहीं आया कि कौन सा रिकॉर्ड चाहिए। कक्षा या छात्र का नाम बताइए, या इनमें से चुनिए।';
+const REPHRASE_CHIPS = ["Today's attendance", 'Fee summary', 'Pending leave requests', 'Upcoming exams'];
+
+/** The read-only answer or screen the local router ranked first, for when no model can confirm it. Never an action. */
+function bestLocalGuess(local: ReturnType<typeof routeLocally>, role: string): { kind: 'intent' | 'navigate'; id: string } | null {
+  const [top] = local.candidates;
+  if (!top) return null;
+  if (top.kind === 'intent') return isIntentAllowed(top.id, role) ? { kind: 'intent', id: top.id } : null;
+  return top.kind === 'navigate' ? { kind: 'navigate', id: top.id } : null;
+}
 
 const HAS_DEVANAGARI = /[ऀ-ॿ]/;
 
@@ -254,6 +270,8 @@ export const principalAssistantService = {
       }
     }
 
+    message = await capitaliseKnownNames(ctx.schoolId, message);
+
     // Context: structured state (server-side, keyed by the signed-in user) first,
     // plain-code resolution of "in days?", "last month", "his marks", "open it";
     // the LLM rewrite is only a fallback for follow-ups code could not resolve.
@@ -293,11 +311,36 @@ export const principalAssistantService = {
     // A complete command needs nothing from earlier turns; carrying context into it
     // attached the previous person to it. Pronoun commands still resolve normally.
     const isCommand = !!matchCommand(message) && !/\b(his|her|their|him|them|it|that|this)\b/i.test(message);
-    const resolution = isCommand
+    // "show me Akshay details" names its own person; it must not be read as "more detail on the last answer".
+    const namesOwnPerson = /\b(?:details?|profile|report)\b/i.test(message)
+      && !!(await extractQueryParams(message, ctx).catch(() => null))?.studentName;
+    const resolution = isCommand || namesOwnPerson
       ? { ...resolveFollowUp(message, state, today), message, deterministic: true, topicChanged: true }
       : resolveFollowUp(message, state, today);
     message = resolution.message;
     const hindi = HAS_DEVANAGARI.test(message);
+
+    // "Was the class teacher of 6A present last Monday?" — answered from the staff register alone.
+    if (isClassTeacherAttendanceQuestion(message)) {
+      assertIntentAllowed('TEACHER_ATTENDANCE', ctx.role);
+      const reply = await buildClassTeacherAttendanceReply(ctx, message);
+      if (reply) {
+        await remember(ctx, state, { message, topicChanged: true, reply, intentId: 'TEACHER_ATTENDANCE' });
+        return { type: 'text', reply };
+      }
+    }
+
+    // "Show me the report card for X" opens that student's card, not the general marks screen.
+    if (isReportCardRequest(message) && isIntentAllowed('STUDENT_LOOKUP', ctx.role)) {
+      const card = await findReportCard(ctx, message);
+      if (card) {
+        await remember(ctx, state, {
+          message, topicChanged: resolution.topicChanged, reply: card.reply, intentId: 'STUDENT_LOOKUP',
+          params: await extractQueryParams(message, ctx).catch(() => undefined),
+        });
+        return { type: 'navigate', reply: card.reply, path: card.path, label: card.label };
+      }
+    }
 
     // Tier 0 — the zero-token local router reads the message once (concepts, class, dates, names).
     const local = routeLocally(message, today);
@@ -336,7 +379,7 @@ export const principalAssistantService = {
       return { type: 'text', reply, quickReplies: ['Absent students today', 'Absent teachers today'] };
     }
 
-    if (!matchCommand(message) && NAMED_ATTENDANCE_WORDS.test(message) && !LIST_QUESTION_WORDS.test(message) && isIntentAllowed('STUDENT_LOOKUP', ctx.role)) {
+    if (!matchCommand(message) && (NAMED_ATTENDANCE_WORDS.test(message) || isReportCardRequest(message)) && !LIST_QUESTION_WORDS.test(message) && isIntentAllowed('STUDENT_LOOKUP', ctx.role)) {
       try {
         const qp = await extractQueryParams(message, ctx);
         const person = qp.studentName ?? qp.teacherName;
@@ -377,7 +420,6 @@ export const principalAssistantService = {
       // Not one school word: the model would only have said "none" anyway, so
       // answer that without it rather than reporting an outage.
       if (local.concepts.size === 0) return { type: 'text', reply: cannedReply('out_of_scope', hindi) };
-      throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
     }
 
     // Step 0 — Zero-LLM deterministic route first; otherwise ONE routing call decides:
@@ -399,12 +441,16 @@ export const principalAssistantService = {
           message === localMessage ? local : undefined,
         );
     } catch (err) {
+      // The model being down must not surface as an outage: use the local router's first choice, else ask.
       logger.error('[PrincipalAssistant] Routing call failed', { schoolId: ctx.schoolId, err: (err as Error).message });
-      throw new AppError(
-        'The AI service is busy or unreachable right now. Please try again in a moment.',
-        503,
-        'AI_UNAVAILABLE',
-      );
+      const guess = bestLocalGuess(message === localMessage ? local : routeLocally(message, today), ctx.role);
+      if (!guess) {
+        return { type: 'text', reply: hindi ? REPHRASE_REPLY_HI : REPHRASE_REPLY, quickReplies: REPHRASE_CHIPS };
+      }
+      routing = {
+        decision: guess,
+        usage: { content: '', model: 'none', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 },
+      };
     }
     if (!deterministicDecision) {
       recordUsage(routing.usage, ctx.schoolId);
