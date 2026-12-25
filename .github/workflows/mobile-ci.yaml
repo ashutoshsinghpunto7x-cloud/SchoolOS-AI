@@ -26,11 +26,11 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Did mobile or shared code change?
         id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             mobile:
@@ -44,7 +44,7 @@ jobs:
         if: ${{ steps.filter.outputs.mobile != 'true' }}
         run: echo "No mobile or shared-package changes; skipping."
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: ${{ steps.filter.outputs.mobile == 'true' }}
         with:
           node-version: "20"
@@ -80,7 +80,7 @@ jobs:
 
       - name: Set up Java
         if: ${{ steps.filter.outputs.mobile == 'true' }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
