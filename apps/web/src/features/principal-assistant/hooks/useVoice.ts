@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { cleanSpeechText, joinHeard, speechParts } from '../lib/speech';
 
 // Browser-native voice I/O (Web Speech API) — tuned for Indian English & Hindi/Hinglish:
 // 1. Uses continuous recognition with a 1.5s silence debounce so a brief breath pause
@@ -73,18 +74,6 @@ function normalizeTranscript(raw: string): string {
   return s;
 }
 
-/** Strips markdown symbols so TTS never reads "asterisk" or "bullet" aloud. */
-function cleanSpeechText(raw: string): string {
-  return raw
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/^\s*[•\-*]\s+/gm, '')
-    .replace(/#+\s*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 const SILENCE_DEBOUNCE_MS = 1500;
 
 interface UseVoiceOptions {
@@ -120,14 +109,23 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
     recognitionRef.current?.stop();
   }, [clearSilenceTimer]);
 
+  /** Stops listening and forgets what was heard (the window closed, or a new chat began). */
+  const cancelListening = useCallback(() => {
+    clearSilenceTimer();
+    const rec = recognitionRef.current;
+    recognitionRef.current = null; // its late events are ignored from here on
+    rec?.abort();
+    setListening(false);
+    setInterim('');
+  }, [clearSilenceTimer]);
+
   const startListening = useCallback(() => {
     const Ctor = getRecognitionCtor();
     if (!Ctor) return;
     // Silence any reply currently being read aloud.
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
-    clearSilenceTimer();
-    recognitionRef.current?.abort();
+    cancelListening();
     const rec = new Ctor();
     rec.lang = lang;
     rec.continuous = true;
@@ -146,20 +144,18 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
     };
 
     rec.onresult = (e) => {
-      let finals = '';
-      let interims = '';
-      for (let i = 0; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finals += `${r[0].transcript} `;
-        else interims += `${r[0].transcript} `;
-      }
-      finalRef.current = finals.trim();
-      latestInterimRef.current = interims.trim();
-      const combined = `${finalRef.current} ${latestInterimRef.current}`.trim();
+      if (recognitionRef.current !== rec) return;
+      const finals: string[] = [];
+      const interims: string[] = [];
+      for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? finals : interims).push(e.results[i][0].transcript);
+      finalRef.current = joinHeard(finals);
+      latestInterimRef.current = joinHeard(interims);
+      const combined = joinHeard([finalRef.current, latestInterimRef.current]);
       setInterim(combined);
       if (combined) scheduleAutoStop();
     };
     rec.onerror = (e) => {
+      if (recognitionRef.current !== rec) return;
       clearSilenceTimer();
       if (e.error === 'aborted') return;
       // Ignore 'no-speech' if we already captured partial words
@@ -167,10 +163,12 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
       setVoiceError(ERROR_MESSAGES[e.error] ?? 'Voice input failed. Please try again.');
     };
     rec.onend = () => {
+      if (recognitionRef.current !== rec) return;
+      recognitionRef.current = null;
       clearSilenceTimer();
       setListening(false);
       setInterim('');
-      const captured = `${finalRef.current} ${latestInterimRef.current}`.trim();
+      const captured = joinHeard([finalRef.current, latestInterimRef.current]);
       finalRef.current = '';
       latestInterimRef.current = '';
       const normalized = normalizeTranscript(captured);
@@ -182,9 +180,11 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
       rec.start();
       setListening(true);
     } catch {
+      recognitionRef.current = null;
       setListening(false);
+      setVoiceError('Voice input failed. Please try again.');
     }
-  }, [lang, clearSilenceTimer]);
+  }, [lang, clearSilenceTimer, cancelListening]);
 
   const speak = useCallback(
     (text: string) => {
@@ -192,17 +192,19 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
       const cleaned = cleanSpeechText(text);
       if (!cleaned) return;
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(cleaned);
       // The voice follows the words being read, not the mic setting: English in a Hindi voice is hard to follow.
       const targetLang: VoiceLang = /[ऀ-ॿ]/.test(cleaned) ? 'hi-IN' : 'en-IN';
-      utter.lang = targetLang;
-      utter.rate = 1;
       const voices = window.speechSynthesis.getVoices?.() ?? [];
       const matchingVoice =
         voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase() && /natural|google|siri|lekha|rishi/i.test(v.name)) ??
         voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2).toLowerCase()));
-      if (matchingVoice) utter.voice = matchingVoice;
-      window.speechSynthesis.speak(utter);
+      for (const part of speechParts(cleaned)) {
+        const utter = new SpeechSynthesisUtterance(part);
+        utter.lang = targetLang;
+        utter.rate = 1;
+        if (matchingVoice) utter.voice = matchingVoice;
+        window.speechSynthesis.speak(utter);
+      }
     },
     [ttsSupported],
   );
@@ -214,7 +216,9 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
   useEffect(
     () => () => {
       clearSilenceTimer();
-      recognitionRef.current?.abort();
+      const rec = recognitionRef.current;
+      recognitionRef.current = null;
+      rec?.abort();
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     },
     [clearSilenceTimer],
@@ -229,6 +233,7 @@ export const useVoice = ({ lang, onFinalTranscript }: UseVoiceOptions) => {
     clearVoiceError: () => setVoiceError(null),
     startListening,
     stopListening,
+    cancelListening,
     speak,
     cancelSpeech,
   };

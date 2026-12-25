@@ -54,13 +54,17 @@ export const META_TEMPLATE_MAP: Partial<Record<NotificationType, MetaTemplateCon
  *    parameter (e.g. the general notice), since the wording of any other
  *    approved template is fixed. Otherwise it goes as plain text, which Meta
  *    only delivers to parents who messaged the school in the last 24 hours.
+ *  - Typed text to someone with no child on record (a teacher): plain text,
+ *    since the notice templates name the parent's child.
  */
 export function whatsappTemplateFor(
   notificationType: NotificationType,
   customText?: string,
+  recipientData?: Record<string, string | number | undefined>,
 ): MetaTemplateConfig | undefined {
   const t = META_TEMPLATE_MAP[notificationType];
   if (!t) return undefined;
   if (!customText) return t;
+  if (recipientData && t.paramKeys.includes('student_name') && !recipientData.student_name) return undefined;
   return t.paramKeys.includes('message') && !t.hasDocumentHeader ? t : undefined;
 }

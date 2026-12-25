@@ -1,6 +1,5 @@
-import { openaiProvider, estimateCost } from '../ai/providers/llm/openai.provider';
+import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { LLMCompletionOutput } from '../ai/providers/llm/llm-provider.interface';
-import { aiUsageRepository } from '../ai/ai.repository';
 
 // ── Generic intent-routing layer ─────────────────────────────────────────────
 // Domain-agnostic: any feature (attendance today, fees/students/HR later) can
@@ -38,27 +37,14 @@ do not invent an intent id that isn't in the list above.
 `.trim();
 }
 
-/** Records OpenAI usage/cost for a router or formatting call, fire-and-forget. */
-export function recordUsage(usage: LLMCompletionOutput, schoolId: string, feature = 'principal_assistant'): void {
-  aiUsageRepository.record({
-    provider: 'openai',
-    aiModel: usage.model,
-    promptTokens: usage.promptTokens,
-    completionTokens: usage.completionTokens,
-    totalTokens: usage.totalTokens,
-    estimatedCostUsd: estimateCost(usage.model, usage.promptTokens, usage.completionTokens),
-    durationMs: usage.durationMs,
-    feature,
-    schoolId,
-  });
-}
-
 export async function classifyIntent<TCtx>(
   message: string,
   domainName: string,
   intents: IntentDefinition<TCtx, unknown>[],
+  schoolId: string,
 ): Promise<IntentClassification> {
   const result = await openaiProvider.complete({
+    usage: { schoolId, feature: 'principal_assistant' },
     systemPrompt: buildRouterSystemPrompt(domainName, intents as IntentDefinition<unknown, unknown>[]),
     userPrompt: message,
     temperature: 0,

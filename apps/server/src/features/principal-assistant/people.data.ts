@@ -8,6 +8,7 @@ import { FeeRecord } from '../fees/fee.model';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { principalService } from '../principal/principal.service';
 import { extractQueryParams, escapeRegex } from './query-params';
+import { namesOneLetterAway } from './nlu/name-index';
 import { classNameVariants } from '../../lib/class-name';
 import { AuthContext } from '../../lib/auth-context';
 import { logger } from '../../lib/logger';
@@ -77,6 +78,8 @@ export interface AbsentStudentsList {
   date: string;
   classFilter: string | null;
   absentCount: number;
+  /** False when no attendance is marked yet for what was asked, so "nobody absent" cannot be said. */
+  marked: boolean;
   absentStudents: { name: string; class: string; section: string }[];
   note?: string;
 }
@@ -110,6 +113,7 @@ async function getAbsentStudents(ctx: AuthContext, message = ''): Promise<Absent
     date,
     classFilter: cls ? `${cls.klass}${cls.section ? `-${cls.section}` : ''}` : null,
     absentCount: list.length,
+    marked: list.length > 0 || !!(await Attendance.exists({ ...query, status: { $exists: true } })),
     absentStudents: list.slice(0, MAX_NAMES),
     note: list.length > MAX_NAMES ? `Showing the first ${MAX_NAMES} of ${list.length}; ask for a specific class to narrow it.` : undefined,
   };
@@ -188,14 +192,25 @@ export function looseNameRegex(token: string): RegExp {
   return new RegExp(body, 'i');
 }
 
+/** One spelling for names that are written in several ways: Aarav = Arav, Reeya = Riya, Pooja = Puja, Joseph = Josef. */
+const spelling = (word: string): string => word.toLowerCase().replace(/[^\p{L}\p{M}]/gu, '')
+  .replace(/ph/g, 'f').replace(/w/g, 'v').replace(/ee|y/g, 'i').replace(/oo/g, 'u').replace(/(.)\1+/gu, '$1');
+
+/** Every word typed is one of the child's names. An initial ("Aarav S") may stand for a name. */
+export function isSameName(typed: string[], fullName: string): boolean {
+  const names = fullName.split(/\s+/).map(spelling).filter(Boolean);
+  const words = typed.map(spelling).filter(Boolean);
+  return words.some((w) => w.length > 1) && words.every((w) => names.some((n) => n === w || (w.length === 1 && n.startsWith(w))));
+}
+
 export async function findStudents(
   ctx: AuthContext,
   message: string,
   q: { studentName: string | null; className: string | null; section: string | null },
 ): Promise<{ students: LeanStudent[]; relaxedClass: boolean; partial?: boolean }> {
   const base = { schoolId: ctx.schoolId, isDeleted: false };
-  const run = (f: Record<string, unknown>) =>
-    Student.find({ ...base, ...f }).sort({ fullName: 1 }).limit(8).select('fullName class section rollNumber fatherName').lean<LeanStudent[]>();
+  const run = (f: Record<string, unknown>, limit = 8) =>
+    Student.find({ ...base, ...f }).sort({ fullName: 1 }).limit(limit).select('fullName class section rollNumber fatherName').lean<LeanStudent[]>();
   const classFilter: Record<string, unknown> = {};
   if (q.className) classFilter.class = { $in: classNameVariants(q.className) };
   if (q.section) classFilter.section = q.section;
@@ -214,27 +229,38 @@ export async function findStudents(
   if (!q.studentName) return { students: [], relaxedClass: false };
 
   const tokens = q.studentName.split(/\s+/).filter(Boolean).slice(0, 4);
-  const exactAll = { $and: tokens.map((t) => ({ fullName: new RegExp(escapeRegex(t), 'i') })) };
-  const looseAll = { $and: tokens.map((t) => ({ fullName: looseNameRegex(t) })) };
+  const all = (re: (t: string) => RegExp) => ({ $and: tokens.map((t) => ({ fullName: re(t) })) });
+  const wholeWords = all((t) => new RegExp(String.raw`(^|\s)${escapeRegex(t)}(?=\s|$)`, 'i'));
+  const wordStarts = all((t) => new RegExp(String.raw`(^|\s)` + escapeRegex(t), 'i'));
+  const loose = all((t) => new RegExp(String.raw`(^|\s)` + looseNameRegex(t).source, 'i'));
 
-  // Strict name (+class) → loose spelling (+class) → same two without the class
-  // (the AI-extracted class can be wrong; a name match beats "not found").
-  const startsAll = { $and: tokens.map((t) => ({ fullName: new RegExp(String.raw`(^|\s)` + escapeRegex(t), 'i') })) };
-  // Whole-word starts win over substrings ("Ansh Chauhan" must not also pull in "Reyansh Chauhan").
-  const attempts: [Record<string, unknown>, boolean][] = [
-    [startsAll, true], [exactAll, true], [looseAll, true], [startsAll, false], [exactAll, false], [looseAll, false],
-  ];
-  for (const [filter, withClass] of attempts) {
-    if (withClass && !hasClass) continue;
-    const found = await run({ ...filter, ...(withClass ? classFilter : {}) });
-    if (found.length) return { students: found, relaxedClass: hasClass && !withClass };
+  // The child meant for certain: the same name, give or take spelling (Aarav / Arav, Riya / Reeya).
+  // With the class first, then without it, because the class can be the part that is wrong.
+  for (const withClass of hasClass ? [true, false] : [false]) {
+    for (const filter of [wholeWords, wordStarts, loose]) {
+      const found = (await run({ ...filter, ...(withClass ? classFilter : {}) }, 60)).filter((s) => isSameName(tokens, s.fullName));
+      if (found.length) return { students: found.slice(0, 8), relaxedClass: hasClass && !withClass };
+    }
   }
-  // Any single name word (surname only, partial full name). These are only *guesses*:
-  // the caller must ask "did you mean…?" rather than answer about a different child.
-  if (tokens.length > 1) {
-    const anchored = (t: string) => new RegExp(String.raw`(^|\s)` + looseNameRegex(t).source, 'i');
-    const any = await run({ $or: tokens.filter((t) => t.replace(/[^\p{L}]/gu, '').length >= 3).map((t) => ({ fullName: anchored(t) })) });
-    if (any.length) return { students: any, relaxedClass: hasClass, partial: true };
+
+  // Everything below is only a *guess* (Sara is not Shaurya, Rohan is not Rehan): the caller must
+  // ask "did you mean…?" and never answer about a child nobody named.
+  const guess = (students: LeanStudent[]) => ({ students: students.slice(0, 8), relaxedClass: hasClass, partial: true });
+  const inside = all((t) => new RegExp(escapeRegex(t), 'i'));
+  for (const filter of [wordStarts, loose, inside]) {
+    const found = await run(filter);
+    if (found.length) return guess(found);
+  }
+  const typo = await namesOneLetterAway(ctx.schoolId, tokens);
+  if (typo.length) {
+    const found = await run({ fullName: { $in: typo } });
+    if (found.length) return guess(found);
+  }
+  // Any single name word (surname only, partial full name).
+  const words = tokens.filter((t) => t.replace(/[^\p{L}]/gu, '').length >= 3);
+  if (tokens.length > 1 && words.length) {
+    const found = await run({ $or: words.map((t) => ({ fullName: new RegExp(String.raw`(^|\s)` + looseNameRegex(t).source, 'i') })) });
+    if (found.length) return guess(found);
   }
   return { students: [], relaxedClass: false };
 }
@@ -422,11 +448,24 @@ export async function getStudentLookup(ctx: AuthContext, message = ''): Promise<
       : `Attendance hasn't been marked for ${who} ${day} yet, so I can't say whether they're present.`;
   }
 
+  // "uske papa ka number": the name we may show; the phone number stays on the student's own page.
+  if (matches.length === 1 && ASKS_PARENT.test(message)) {
+    const father = students[0].fatherName?.trim();
+    const m = matches[0];
+    const who = `${m.name} (class ${m.class}${m.section})`;
+    return {
+      found: true, matches,
+      directAnswer: `${father ? `${who}: father is ${father}.` : `No father's name is recorded for ${who}.`} Phone numbers are on the student's page in the Student Directory.`,
+    };
+  }
+
   // "Has he paid this month's fee?" → that month's own charges, not the all-time balance.
   if (matches.length === 1 && focus.length === 1 && focus[0] === 'fees' && /\bthis\s+month\b|\bis\s+mah?ine\b|इस\s+महीने/i.test(message)) {
     directAnswer = await monthFeeAnswer(ctx, ids[0], `${matches[0].name} (class ${matches[0].class}${matches[0].section})`, todayISO, matches[0].fees?.totalOutstanding ?? 0);
   }
   return { found: true, matches, ...(directAnswer ? { directAnswer } : {}) };
 }
+
+const ASKS_PARENT = /\b(?:papa|father|mother|mummy|mumm?y|parents?|guardian)\b.*\b(?:number|phone|mobile|contact|name|naam|kaun|who)\b|\b(?:number|phone|mobile|contact|name)\b.*\b(?:papa|father|mother|mummy|parents?|guardian)\b|(?:पापा|पिता|मम्मी|माता|अभिभावक).*(?:नंबर|फोन|फ़ोन|नाम)/i;
 
 export const peopleAssistantData = { getAbsentTeachers, getAbsentStudents, getStudentLookup };

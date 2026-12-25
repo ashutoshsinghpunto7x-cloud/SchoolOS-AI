@@ -31,6 +31,7 @@ import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { logger } from '../../lib/logger';
 import { isFirstPeriod } from '../attendance/attendance-access';
+import { isNonSchoolDay } from '../attendance/attendance-reminder.job';
 
 export interface NeedsSubstituteEntry {
   class: string;
@@ -688,7 +689,7 @@ export const timetableService = {
    * Derived live — nothing is written until the principal assigns someone.
    */
   async getNeedsSubstitute(schoolId: string, date: string): Promise<NeedsSubstituteEntry[]> {
-    if (new Date(date + 'T00:00:00').getDay() === 0) return []; // no school on Sunday — entries only exist for days 1-6
+    if (await isNonSchoolDay(schoolId, date)) return []; // Sunday or a holiday: nobody is teaching, so nobody needs cover
 
     const day = await loadSubstituteDay(schoolId, date);
     if (!day.absent.size) return [];

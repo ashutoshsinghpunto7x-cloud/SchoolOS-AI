@@ -20,6 +20,8 @@ import type { NotificationType } from '../notification-types';
  *    between them; {{n}} are numbered from 1 in order.
  *  - an example value is required for every variable.
  *  - UTILITY = transactional updates about the student; greetings are MARKETING.
+ *    The admission follow-up goes to a family not yet at the school, so it is
+ *    filed as MARKETING on purpose.
  *
  * The school name is fixed text (not a variable), matching the already
  * approved fee_payment_receipt template.
@@ -69,9 +71,9 @@ export const WHATSAPP_TEMPLATE_CATALOG: WhatsAppTemplateDef[] = [
     name: 'fnic_fee_reminder',
     notificationType: 'FEE_REMINDER',
     category: 'UTILITY', language: 'en', live: false,
-    body: `Dear Parent, this is a reminder that the school fee of ₹{{1}} for {{2}} is due on {{3}}. Please pay at the school office or online to avoid a late fee.\n\n– ${SCHOOL}`,
+    body: `Dear Parent, this is a reminder that school fees of ₹{{1}} for {{2}} are pending. The due date is {{3}}. Please pay at the school office. If you have already paid, please ignore this message.\n\n– ${SCHOOL}`,
     paramKeys: ['amount', 'student_name', 'due_date'],
-    example: ['4500', 'Aarav Sharma', '20 Dec 2026'],
+    example: ['4,500', 'Aarav Sharma', '20 Dec 2026'],
   },
   {
     name: 'fnic_fee_overdue',
@@ -109,33 +111,33 @@ export const WHATSAPP_TEMPLATE_CATALOG: WhatsAppTemplateDef[] = [
     name: 'fnic_holiday_notice',
     notificationType: 'HOLIDAY_ANNOUNCEMENT',
     category: 'UTILITY', language: 'en', live: false,
-    body: `Dear Parent, the school will remain closed on {{1}} for {{2}}. Classes resume on the next working day.\n\n– ${SCHOOL}`,
-    paramKeys: ['date', 'occasion'],
-    example: ['25 Dec 2026', 'Christmas'],
+    body: `Dear Parent, this is a school closure notice. The school will remain closed on {{1}} on account of {{2}}. Classes will resume on {{3}}.\n\n– ${SCHOOL}`,
+    paramKeys: ['date', 'occasion', 'resume_date'],
+    example: ['25 Dec 2026', 'Christmas', '26 Dec 2026'],
   },
   {
     name: 'fnic_admission_followup',
     notificationType: 'ADMISSION_FOLLOWUP',
-    category: 'UTILITY', language: 'en', live: false,
-    body: `Dear Parent, thank you for your admission enquiry for {{1}}. Our admissions team will call you shortly; you may also visit the school office between 9 AM and 1 PM.\n\n– ${SCHOOL}`,
-    paramKeys: ['student_name'],
-    example: ['Aarav Sharma'],
+    category: 'MARKETING', language: 'en', live: false,
+    body: `Dear Parent, this is an update on the admission enquiry you submitted for {{1}} on {{2}}. Your enquiry has been received and is being processed. For any questions about this enquiry, please contact the school office during working hours.\n\n– ${SCHOOL}`,
+    paramKeys: ['student_name', 'enquiry_date'],
+    example: ['Aarav Sharma', '18 Dec 2026'],
   },
   {
     name: 'fnic_emergency_alert',
     notificationType: 'EMERGENCY_ALERT',
     category: 'UTILITY', language: 'en', live: false,
-    body: `URGENT notice from the school: {{1}} Please contact the school office immediately if you have any questions.\n\n– ${SCHOOL}`,
-    paramKeys: ['message'],
-    example: ['The school will close at 11:00 AM today due to heavy rain. Please arrange early pickup.'],
+    body: `Dear Parent, this is an urgent safety or school-closure alert about your child {{1}} (Class {{2}}).\n\nDetails: {{3}}\n\nPlease follow these instructions and contact the school office if you need help.\n\n– ${SCHOOL}`,
+    paramKeys: ['student_name', 'class_section', 'message'],
+    example: ['Aarav Sharma', '10 - A', 'The school will close at 11:00 AM today due to heavy rain. Please arrange early pickup.'],
   },
   {
     name: 'fnic_general_notice',
     notificationType: 'GENERAL_BROADCAST',
     category: 'UTILITY', language: 'en', live: false,
-    body: `Important notice from the school: {{1}} For any questions, please contact the school office.\n\n– ${SCHOOL}`,
-    paramKeys: ['message'],
-    example: ['Winter uniform is compulsory from Monday, 22 Dec 2026.'],
+    body: `Dear Parent, this is a school notice about your child {{1}}, who is enrolled in Class {{2}}.\n\nNotice details: {{3}}\n\nFor any questions about this notice, please contact the school office during working hours.\n\n– ${SCHOOL}`,
+    paramKeys: ['student_name', 'class_section', 'message'],
+    example: ['Aarav Sharma', '10 - A', 'Winter uniform is compulsory from Monday, 22 Dec 2026.'],
   },
   {
     name: 'fnic_student_late',
@@ -157,7 +159,7 @@ export const WHATSAPP_TEMPLATE_CATALOG: WhatsAppTemplateDef[] = [
     name: 'fnic_report_card_ready',
     notificationType: 'REPORT_CARD_READY',
     category: 'UTILITY', language: 'en', live: false,
-    body: `Dear Parent, the {{1}} report card of {{2}} (Class {{3}}) is now available. You can view it in the SchoolOS parent app or collect it from the class teacher.\n\n– ${SCHOOL}`,
+    body: `Dear Parent, the {{1}} report card of {{2}} (Class {{3}}) is now available. You can view it in the school's parent app or collect it from the class teacher.\n\n– ${SCHOOL}`,
     paramKeys: ['term', 'student_name', 'class_section'],
     example: ['Half-Yearly', 'Aarav Sharma', '10 - A'],
   },
@@ -165,7 +167,7 @@ export const WHATSAPP_TEMPLATE_CATALOG: WhatsAppTemplateDef[] = [
     name: 'fnic_transport_delay',
     notificationType: 'TRANSPORT_DELAY',
     category: 'UTILITY', language: 'en', live: false,
-    body: `Dear Parent, school bus {{1}} is running about {{2}} minutes late today. We are sorry for the inconvenience; you can track the bus live in the SchoolOS parent app.\n\n– ${SCHOOL}`,
+    body: `Dear Parent, school bus {{1}} is running about {{2}} minutes late today. We are sorry for the inconvenience. You can check the bus location in the school's parent app when available.\n\n– ${SCHOOL}`,
     paramKeys: ['route', 'minutes'],
     example: ['Route 3 (Rajajipuram)', '15'],
   },

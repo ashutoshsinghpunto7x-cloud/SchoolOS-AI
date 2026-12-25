@@ -1,4 +1,5 @@
-import { apiClient, extractErrorMessage } from '@/services/api';
+import { apiClient } from '@/services/api';
+import { AssistantError } from '@/features/principal-assistant/lib/plainError';
 
 export interface PlanAssistantTarget {
   teacherId?: string;
@@ -56,7 +57,7 @@ export const planAssistantApi = {
         abortErr.name = 'AbortError';
         throw abortErr;
       }
-      throw new Error(extractErrorMessage(err));
+      throw new AssistantError(err);
     }
   },
 
@@ -72,7 +73,7 @@ export const planAssistantApi = {
       });
       return res.data.data;
     } catch (err) {
-      throw new Error(extractErrorMessage(err));
+      throw new AssistantError(err);
     }
   },
 };

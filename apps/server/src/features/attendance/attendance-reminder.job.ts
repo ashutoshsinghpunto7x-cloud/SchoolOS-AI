@@ -17,7 +17,8 @@ const LEADER_LOCK_TTL_SECONDS = 600;
 
 const SYSTEM_SENDER = { userId: 'system', displayName: 'SchoolOS AI', role: 'system' } as const;
 
-/** True on Sundays and on any school-wide holiday event covering `dateKey` (YYYY-MM-DD). */
+/** True on Sundays and on any school-wide holiday event covering `dateKey` (YYYY-MM-DD).
+ *  A cancelled holiday does not close the school. A draft one does: older holidays were saved as drafts and never published. */
 export async function isNonSchoolDay(schoolId: string, dateKey: string): Promise<boolean> {
   // Day of week from the calendar date itself (no timezone drift).
   if (new Date(`${dateKey}T00:00:00Z`).getUTCDay() === 0) return true;
@@ -27,6 +28,7 @@ export async function isNonSchoolDay(schoolId: string, dateKey: string): Promise
     schoolId,
     isDeleted: false,
     eventType: 'holiday',
+    status: { $ne: 'cancelled' },
     startDate: { $lte: dayEnd },
     endDate: { $gte: dayStart },
   });

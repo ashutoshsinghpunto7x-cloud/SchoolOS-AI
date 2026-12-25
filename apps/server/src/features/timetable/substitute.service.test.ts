@@ -16,6 +16,7 @@ import { notificationRepository } from '../notifications/notification.repository
 import { internalMessageRepository } from '../internal-messages/internal-message.repository';
 import { staffAttendanceRepository } from '../staff-attendance/staff-attendance.repository';
 import { PeriodSlot } from './timetable.period.model';
+import { SchoolEvent } from '../events/event.model';
 import * as push from '../notifications/push.sender';
 
 // Database reads are stubbed; the service logic runs for real.
@@ -28,7 +29,8 @@ const entry = (slotId: string, teacherId: string) => ({ dayOfWeek: 5, slotId, te
 const sub = (id: string, over: Record<string, unknown>) =>
   ({ _id: id, class: '6', section: 'A', slotId: 'p1', status: 'active', ...over }) as never;
 
-function stubSchool(substitutes: never[] = []) {
+function stubSchool(substitutes: never[] = [], holiday = false) {
+  vi.spyOn(SchoolEvent, 'exists').mockResolvedValue((holiday ? { _id: 'h' } : null) as never);
   const teachers = ['away', 'mate', 'freeOne', 'onSub'].map((id) => ({
     _id: id, fullName: id, employeeId: `EMP-${id}`, assignedClasses: [],
   }));
@@ -58,6 +60,19 @@ describe('substitution for a teacher marked absent', () => {
     const needed = await timetableService.getNeedsSubstitute('S', FRIDAY);
     expect(needed.map((n) => [n.class, n.slotId, n.originalTeacherId, n.absenceReason, n.timetableId]))
       .toEqual([['6', 'p1', 'away', 'absent', 'tt6a']]);
+  });
+
+  it('asks for nobody on a holiday or a Sunday', async () => {
+    stubSchool([], true);
+    await expect(timetableService.getNeedsSubstitute('S', FRIDAY)).resolves.toEqual([]);
+    stubSchool();
+    await expect(timetableService.getNeedsSubstitute('S', '2026-11-29')).resolves.toEqual([]);
+  });
+
+  it('does not count a cancelled holiday as a day off', async () => {
+    stubSchool();
+    await timetableService.getNeedsSubstitute('S', FRIDAY);
+    expect(vi.mocked(SchoolEvent.exists).mock.calls[0]![0]).toMatchObject({ eventType: 'holiday', status: { $ne: 'cancelled' } });
   });
 
   it('puts a period back on the list when its substitute is cancelled', async () => {

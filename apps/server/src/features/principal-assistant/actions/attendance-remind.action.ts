@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { RemindUnmarkedResult } from '@schoolos/types';
-import { ActionDefinition, ActionPreview, ActionResultSummary } from '../action-registry';
+import { ActionDefinition, ActionPreview, ActionResultSummary, cardNotes } from '../action-registry';
 import { PERMISSIONS } from '../../../lib/permissions';
 import { attendanceRepository } from '../../attendance/attendance.repository';
 import { findUnmarkedClasses, isNonSchoolDay } from '../../attendance/attendance-reminder.job';
@@ -38,23 +38,22 @@ export const remindUnmarkedAttendanceAction: ActionDefinition<Params, PreviewDat
     return { date, unmarked: list, nonSchoolDay: false };
   },
   describePreview(preview, params): ActionPreview {
-    const warnings: string[] = [];
-    if (preview.nonSchoolDay) warnings.push('Today is a holiday, so nobody will be reminded.');
-    else if (!preview.unmarked.length) warnings.push('Every class has marked attendance today. Nothing to remind.');
     return {
       title: 'Remind teachers to mark attendance',
       fields: [
-        { key: 'classes', label: 'Classes not marked', value: preview.unmarked.length ? joinClasses(preview.unmarked) : 'None', type: 'text', editable: false },
+        { key: 'classes', label: 'Classes not marked', value: preview.unmarked.length ? joinClasses(preview.unmarked) : 'None', type: 'text', editable: false, live: true },
         { key: 'message', label: 'Message (optional)', value: params.message, type: 'textarea', editable: true },
       ],
-      warnings: warnings.length ? warnings : undefined,
+      ...cardNotes([
+        preview.nonSchoolDay ? 'Today is a holiday, so nobody will be reminded.'
+          : !preview.unmarked.length && `${params.className ? `Class ${params.className}${params.section ? `-${params.section.toUpperCase()}` : ''}` : 'Every class'} has marked attendance today. Nothing to remind.`,
+      ]),
     };
   },
   async execute(ctx, params) {
-    const target = params.className && params.section
-      ? { class: params.className, section: params.section.toUpperCase(), message: params.message || undefined }
-      : { message: params.message || undefined };
-    return remindUnmarkedAttendance(ctx, new Date(), target);
+    return remindUnmarkedAttendance(ctx, new Date(), {
+      class: params.className || undefined, section: params.section.toUpperCase() || undefined, message: params.message || undefined,
+    });
   },
   describeResult(r): ActionResultSummary {
     if (r.nonSchoolDay) return { summary: 'Today is a holiday, so nobody was reminded.' };

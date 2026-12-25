@@ -76,6 +76,16 @@ export const apiLimiter = rateLimit({
   handler: makeRateLimitHandler('Too many requests. Please slow down.'),
 });
 
+// Every assistant question costs AI calls, so one signed-in person cannot run them up in a loop.
+export const assistantLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: isDevelopment ? 1000 : 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator,
+  handler: makeRateLimitHandler('That is a lot of questions at once. Please wait a minute and ask again.'),
+});
+
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: isDevelopment ? 1000 : 10,

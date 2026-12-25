@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField } from '../action-registry';
+import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField, cardNotes } from '../action-registry';
+import { choose, Choice } from '../action-choice';
+import { optionalPeriod, pickField, yesNo } from '../action-fields';
 import { AuthContext } from '../../../lib/auth-context';
 import { PERMISSIONS } from '../../../lib/permissions';
 import { classNameKey } from '../../../lib/class-name';
 import { ValidationError } from '../../../middlewares/errorHandler';
-import { escapeRegex } from '../query-params';
 import { timetableService } from '../../timetable/timetable.service';
 import { timetableRepository } from '../../timetable/timetable.repository';
 import { periodSlotRepository } from '../../timetable/timetable.period.repository';
@@ -21,11 +22,12 @@ import { IPeriodSlot } from '../../timetable/timetable.period.model';
 const schema = z.object({
   className: z.string().trim().max(20).default(''),
   section: z.string().trim().max(10).default(''),
-  period: z.coerce.number().int().min(0).max(20).default(0),
+  period: optionalPeriod,
   subject: z.string().trim().max(100).default(''),
   teacherName: z.string().trim().max(120).default(''),
   roomNumber: z.string().trim().max(50).default(''),
-  clear: z.coerce.boolean().default(false),
+  clear: yesNo,
+  pick: pickField,
 });
 type Params = z.infer<typeof schema>;
 
@@ -38,43 +40,12 @@ interface Resolved {
   academicYear: string;
   term?: string;
   current?: { subjectName: string; teacherId?: string; teacherName?: string; roomNumber?: string };
-  teachers: { _id: unknown; fullName: string }[];
+  teacher: Choice<{ _id: unknown; fullName: string }>;
 }
 
 function defaultAcademicYear(): string {
   const y = new Date().getFullYear();
   return `${y}-${String(y + 1).slice(2)}`;
-}
-
-function editDistance(a: string, b: string): number {
-  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
-  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-  }
-  return dp[a.length][b.length];
-}
-
-const NAME_NOISE = new Set(['mr', 'mrs', 'ms', 'miss', 'sir', 'madam', 'maam', 'dr', 'ji', 'sri', 'shri']);
-
-/** Teachers whose name tokens each loosely match what was typed (1-2 letters off, any order). */
-function fuzzyTeachers<T extends { fullName: string }>(all: T[], typed: string): T[] {
-  const tokens = typed.toLowerCase().split(/[^a-z]+/).filter((t) => t.length > 1 && !NAME_NOISE.has(t));
-  if (!tokens.length) return [];
-  const scored = all.map((t) => {
-    const nameTokens = t.fullName.toLowerCase().split(/[^a-z]+/).filter(Boolean);
-    let total = 0;
-    for (const tok of tokens) {
-      const best = Math.min(...nameTokens.map((n) => editDistance(tok, n)), 99);
-      if (best > (tok.length >= 4 ? 2 : 1)) return { t, score: 99 };
-      total += best;
-    }
-    return { t, score: total };
-  }).filter((x) => x.score < 99).sort((a, b) => a.score - b.score);
-  if (!scored.length) return [];
-  return scored.filter((x) => x.score === scored[0].score).slice(0, 5).map((x) => x.t);
 }
 
 function resolveSlot(slots: IPeriodSlot[], n: number): IPeriodSlot | undefined {
@@ -83,22 +54,20 @@ function resolveSlot(slots: IPeriodSlot[], n: number): IPeriodSlot | undefined {
 }
 
 async function resolve(ctx: AuthContext, p: Params): Promise<Resolved> {
-  const [classes, slots, exactTeachers] = await Promise.all([
+  const [classes, slots, allTeachers] = await Promise.all([
     schoolClassRepository.findAll(ctx.schoolId),
     periodSlotRepository.findAll(ctx.schoolId),
     p.teacherName
-      ? Teacher.find({ schoolId: ctx.schoolId, isDeleted: false, employmentStatus: 'active', fullName: new RegExp(escapeRegex(p.teacherName), 'i') })
-          .select('fullName').limit(5).lean<{ _id: unknown; fullName: string }[]>()
+      ? Teacher.find({ schoolId: ctx.schoolId, isDeleted: false, employmentStatus: 'active' })
+          .sort({ fullName: 1 }).select('fullName').limit(500).lean<{ _id: unknown; fullName: string }[]>()
       : Promise.resolve([] as { _id: unknown; fullName: string }[]),
   ]);
-
-  // Typo tolerance: "Rahul Vermaa", "rahull verma", "Verma Rahul" still find the teacher.
-  let teachers = exactTeachers;
-  if (p.teacherName && teachers.length === 0) {
-    const all = await Teacher.find({ schoolId: ctx.schoolId, isDeleted: false, employmentStatus: 'active' })
-      .select('fullName').limit(500).lean<{ _id: unknown; fullName: string }[]>();
-    teachers = fuzzyTeachers(all, p.teacherName);
-  }
+  const teacher: Resolved['teacher'] = p.teacherName
+    ? choose(allTeachers, {
+      typed: p.teacherName, pick: p.pick, id: (t) => String(t._id), name: (t) => t.fullName,
+      ask: 'Tell me which teacher.', none: `No active teacher called "${p.teacherName}" was found.`,
+    })
+    : { one: null };
 
   const cls = p.className ? classes.find((c) => classNameKey(c.name) === classNameKey(p.className)) : undefined;
   // Lenient section match: ignore case/spaces/punctuation ("a", "A.", "Section A"), and
@@ -127,19 +96,19 @@ async function resolve(ctx: AuthContext, p: Params): Promise<Resolved> {
   }
   // Warn up-front (not only on Confirm) if this teacher is already teaching another class then.
   let teacherClash: string | undefined;
-  if (klass && slot && teachers.length === 1) {
+  if (klass && slot && teacher.one) {
     // A grid period applies to every day of the week, so check each day.
     const DAY = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const found: string[] = [];
     for (const day of slot.daysApplicable ?? [1, 2, 3, 4, 5, 6]) {
       const clash = await timetableRepository.findConflictingTeacher(
-        ctx.schoolId, '', day, String(slot._id), String(teachers[0]._id), { class: klass.name, section: klass.section },
+        ctx.schoolId, '', day, String(slot._id), String(teacher.one._id), { class: klass.name, section: klass.section },
       );
       if (clash) found.push(`Class ${clash.class}-${clash.section} (${DAY[day] ?? day})`);
     }
-    if (found.length) teacherClash = `${teachers[0].fullName} already teaches this period in ${found.join(', ')}. One teacher can't be in two classes at once - pick another teacher or period.`;
+    if (found.length) teacherClash = `${teacher.one.fullName} already teaches this period in ${found.join(', ')}. One teacher can't be in two classes at once - pick another teacher or period.`;
   }
-  return { teacherClash, klass, classFound: !!cls, classSections: cls?.sections, slot, academicYear, term, current, teachers };
+  return { teacherClash, klass, classFound: !!cls, classSections: cls?.sections, slot, academicYear, term, current, teacher };
 }
 
 function problems(p: Params, r: Resolved): string[] {
@@ -153,9 +122,8 @@ function problems(p: Params, r: Resolved): string[] {
   if (!p.period) out.push('Tell me which period.');
   else if (!r.slot) out.push(`Period ${p.period} does not exist in the period setup.`);
   if (!p.clear) {
-    if (p.teacherName && r.teachers.length === 0) out.push(`No active teacher matching "${p.teacherName}" was found.`);
+    if (r.teacher.problem) out.push(r.teacher.problem);
     if (r.teacherClash) out.push(r.teacherClash);
-    if (r.teachers.length > 1) out.push(`Several teachers match: ${r.teachers.map((t) => t.fullName).join(', ')}. Use the full name.`);
     if (!p.subject && !r.current?.subjectName) out.push('This period is empty - tell me the subject too.');
   } else if (!r.current) out.push('That period is already empty.');
   return out;
@@ -181,30 +149,31 @@ Fields:
   async buildPreview(ctx, params) { return resolve(ctx, params); },
 
   describePreview(r, p): ActionPreview {
-    const warnings = problems(p, r);
+    const notes: string[] = [];
     const subject = p.subject || r.current?.subjectName || '';
-    const teacher = r.teachers.length === 1 ? r.teachers[0].fullName : (p.teacherName || r.current?.teacherName || '');
+    const teacher = r.teacher.one ? r.teacher.one.fullName : (p.teacherName || r.current?.teacherName || '');
     const fields: PreviewField[] = [
+      ...(r.teacher.field ? [{ ...r.teacher.field, label: 'Which teacher' }] : []),
       { key: 'className', label: 'Class', value: r.klass?.name ?? p.className, type: 'text', editable: true },
       { key: 'section', label: 'Section', value: r.klass?.section ?? p.section, type: 'text', editable: true },
       { key: 'period', label: 'Period', value: p.period || '', type: 'text', editable: true },
     ];
     if (p.clear) {
-      if (r.current) warnings.push(`This will empty the period (currently ${r.current.subjectName}${r.current.teacherName ? ` - ${r.current.teacherName}` : ''}).`);
+      if (r.current) notes.push(`This will empty the period (currently ${r.current.subjectName}${r.current.teacherName ? ` - ${r.current.teacherName}` : ''}).`);
     } else {
       fields.push(
         { key: 'subject', label: 'Subject', value: subject, type: 'text', editable: true },
         { key: 'teacherName', label: 'Teacher', value: teacher, type: 'text', editable: true },
         { key: 'roomNumber', label: 'Room / Lab', value: p.roomNumber || r.current?.roomNumber || '', type: 'text', editable: true },
       );
-      if (r.current) warnings.push(`Currently: ${r.current.subjectName}${r.current.teacherName ? ` - ${r.current.teacherName}` : ''}. It will be replaced.`);
+      if (r.current) notes.push(`Currently: ${r.current.subjectName}${r.current.teacherName ? ` - ${r.current.teacherName}` : ''}. It will be replaced.`);
     }
-    return { title: p.clear ? 'Clear timetable period' : 'Set timetable period', fields, warnings: warnings.length ? warnings : undefined };
+    return { title: p.clear ? 'Clear timetable period' : 'Set timetable period', fields, ...cardNotes(problems(p, r), notes) };
   },
 
   async execute(ctx, params) {
     const r = await resolve(ctx, params);
-    const issues = problems(params, r).filter((x) => !x.startsWith('Currently'));
+    const issues = problems(params, r);
     if (issues.length || !r.klass || !r.slot) throw new ValidationError(issues[0] ?? 'Could not resolve that period.');
 
     const label = `Class ${r.klass.name}-${r.klass.section}, ${r.slot.name}`;
@@ -215,7 +184,7 @@ Fields:
       return { summary: `${label} is now empty.` };
     }
 
-    const teacher = r.teachers.length === 1 ? { id: String(r.teachers[0]._id), name: r.teachers[0].fullName } : undefined;
+    const teacher = r.teacher.one ? { id: String(r.teacher.one._id), name: r.teacher.one.fullName } : undefined;
     const subjectName = params.subject || r.current?.subjectName || '';
     await timetableService.setMasterGridCell({
       class: r.klass.name, section: r.klass.section, academicYear: r.academicYear, term: r.term, slotId: String(r.slot._id),

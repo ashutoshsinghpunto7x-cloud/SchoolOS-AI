@@ -8,6 +8,7 @@ import { Employee } from '../employees/employee.model';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { AuthContext } from '../../lib/auth-context';
 import { loadSubstituteDay } from '../timetable/substitute-day';
+import { isNonSchoolDay } from '../attendance/attendance-reminder.job';
 import { classKey } from '../timetable/substitute-ranking';
 import { extractQueryParams, escapeRegex, dayOfWeekFor, addDaysISO } from './query-params';
 
@@ -150,8 +151,9 @@ async function getSubstituteLeaderboard(ctx: AuthContext) {
  *  (or nobody yet) — "who needs a substitute today", "who is covering 8B". */
 async function getSubstitutionsToday(ctx: AuthContext, message = '') {
   const { p, date } = await resolveDate(ctx, message);
-  const [day, slots] = await Promise.all([
+  const [day, closed, slots] = await Promise.all([
     loadSubstituteDay(ctx.schoolId, date),
+    isNonSchoolDay(ctx.schoolId, date),
     PeriodSlot.find({ schoolId: ctx.schoolId, isDeleted: false }).select('name orderIndex').lean<{ _id: unknown; name: string; orderIndex: number }[]>(),
   ]);
   const slotName = new Map(slots.map((s) => [String(s._id), s]));
@@ -178,7 +180,7 @@ async function getSubstitutionsToday(ctx: AuthContext, message = '') {
     .map((s) => ({ period: slotName.get(s.slotId)?.name ?? 'Period', class: `${s.class}-${s.section}`, subject: s.subjectName, teacher: s.originalTeacherName ?? '—', reason: 'substitution', substitute: s.substituteTeacherName }));
   const all = [...periods, ...extra];
   return {
-    date, isSchoolDay: day.dayOfWeek !== 0,
+    date, isSchoolDay: !closed,
     scope: want ? `Class ${p.className}${p.section ? `-${p.section}` : ''}` : 'whole school',
     teachersAway: [...day.absent.values()].map((a) => ({ name: a.teacherName, reason: a.reason === 'leave' ? 'on leave' : 'absent' })),
     periodsNeedingCover: all.length,

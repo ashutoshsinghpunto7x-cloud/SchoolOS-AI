@@ -26,12 +26,16 @@ import {
 } from '@/features/accountant-workspace/assistant/parseFeeCommand';
 import { feeAssistBus } from '@/features/accountant-workspace/assistant/feeAssistBus';
 import { localDateString } from '@/lib/date';
+import { wantsAnAnswer } from './askIntent';
+import { useStaffChat } from './useStaffAssistant';
+import { StaffChatLog } from './StaffAnswerView';
 
 const BUDDY_CONFIG = companionConfigFor('accountant')!;
 const STORAGE_LANG = 'accountantAssistant.voiceLang';
 const MODES: SimpleMode[] = ['Cash', 'UPI', 'Cheque', 'Online'];
 const EXAMPLE = 'Rakesh ko 25000 ka invoice bana do, electricity bill ka';
 const FEE_EXAMPLE = 'Priya Sharma ki April aur May ki fee collect karo, UPI se';
+const ASK_EXAMPLE = 'Class 8 mein kiski fees baki hai?';
 const FEE_ROUTE = '/accountant/collect-fee';
 
 type Stage = 'listening' | 'draft' | 'saving' | 'done' | 'fee';
@@ -75,6 +79,9 @@ export const AccountantAssistantWidget = () => {
   const [feeLog, setFeeLog] = useState<string[]>([]);
   const [feeState, setFeeState] = useState<{ student: string | null; results: number }>({ student: null, results: 0 });
 
+  const { turns, send, clear, stop, busy } = useStaffChat();
+  const bodyRef = useRef<HTMLDivElement>(null);
+
   const handleRef = useRef<(text: string) => void>(() => {});
   const approveRef = useRef<() => void>(() => {});
   const voice = useVoice({ lang, onFinalTranscript: (t) => handleRef.current(t) });
@@ -100,9 +107,10 @@ export const AccountantAssistantWidget = () => {
   const close = useCallback(() => {
     voice.stopListening();
     voice.cancelSpeech();
+    stop();
     setOpen(false);
     reset();
-  }, [voice, reset]);
+  }, [voice, reset, stop]);
 
   useEffect(() => {
     const onToggle = () => {
@@ -141,6 +149,11 @@ export const AccountantAssistantWidget = () => {
     }
     const cmds = parseFeeCommand(text, { studentOpen: !!feeState.student, results: feeState.results });
     if (!cmds.length) {
+      if (wantsAnAnswer(text)) {
+        logFee('“' + text + '”');
+        void send(text).then((a) => { if (a) logFee(a.text); });
+        return;
+      }
       if (WANTS_CLOSE.test(text)) { close(); return; }
       flash('Didn’t catch that. Try “also June”, “mode cheque”, “discount 200”');
       return;
@@ -156,6 +169,7 @@ export const AccountantAssistantWidget = () => {
     if (!text) return;
 
     if (stage === 'fee') { handleFee(text); return; }
+    if (stage === 'listening' && wantsAnAnswer(text)) { void send(text); return; }
     if (stage === 'listening' && isFeeIntent(text)) {
       const cmds = parseFeeCommand(text, { studentOpen: false, results: 0 });
       if (!cmds.some((c) => c.type === 'find')) { flash('Which student’s fee? Say the name or class'); return; }
@@ -187,10 +201,8 @@ export const AccountantAssistantWidget = () => {
     if (stage !== 'listening') return;
     if (isCancel(text)) { close(); return; }
     const d = parseInvoiceCommand(text);
-    if (!d.amount && !d.payee) {
-      flash('Didn’t catch that. Try: ' + EXAMPLE);
-      return;
-    }
+    // A draft voucher needs a real amount or the word itself; anything else is a question.
+    if (d.amount < 50 && !/\b(?:invoice|voucher|pay)\b|वाउचर|इन्?वॉ/i.test(text)) { void send(text); return; }
     setDraft(d);
     setHeard(text);
     setAmountText(d.amount ? d.amount.toLocaleString('en-IN') : '');
@@ -228,11 +240,17 @@ export const AccountantAssistantWidget = () => {
   useEffect(() => {
     if (!open || typing || !voice.supported) return;
     if (stage !== 'listening' && stage !== 'draft' && stage !== 'fee') return;
+    // Once a chat has started the mic waits for a tap, so office talk is not taken as a question.
+    if (stage === 'listening' && (busy || turns.length)) return;
     if (voice.listening || voice.voiceError) return;
     const t = window.setTimeout(() => voice.startListening(), 350);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, typing, stage, voice.listening, voice.voiceError, voice.supported]);
+  }, [open, typing, stage, voice.listening, voice.voiceError, voice.supported, busy, turns.length]);
+
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: 'smooth' });
+  }, [turns, busy]);
 
   useEffect(() => {
     if (!open) return;
@@ -358,12 +376,23 @@ export const AccountantAssistantWidget = () => {
             </div>
 
             {/* Body */}
-            <div className={cn('p-4 flex-1 overflow-y-auto min-h-0 bg-[#FBF8F3]/60 space-y-3', folded && 'hidden')}>
-              {stage === 'listening' && (
+            <div ref={bodyRef} className={cn('p-4 flex-1 overflow-y-auto min-h-0 bg-[#FBF8F3]/60 space-y-3', folded && 'hidden')}>
+              {stage === 'listening' && (turns.length > 0 || busy) && (
+                <>
+                  <StaffChatLog turns={turns} busy={busy} onOpen={(path) => { close(); navigate(path); }} onPick={(q) => handleRef.current(q)} />
+                  {!busy && (
+                    <button type="button" onClick={clear} className="min-h-9 px-1 text-[12px] font-medium text-[#55607A] hover:text-[#1B2A4E] cursor-pointer bg-transparent border-0">
+                      New chat
+                    </button>
+                  )}
+                </>
+              )}
+
+              {stage === 'listening' && turns.length === 0 && !busy && (
                 <div className="space-y-3">
                   <p className="m-0 text-[13px] leading-relaxed text-[#55607A]">
                     {voice.supported
-                      ? 'Listening… tell me who to pay, how much and for what.'
+                      ? 'Listening… ask me anything about fees and accounts, or tell me who to pay.'
                       : 'Voice isn’t supported in this browser — type the request below.'}
                   </p>
                   <p className="m-0 rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 text-[12.5px] text-[#1B2A4E]">
@@ -371,6 +400,9 @@ export const AccountantAssistantWidget = () => {
                   </p>
                   <p className="m-0 rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 text-[12.5px] text-[#1B2A4E]">
                     “{FEE_EXAMPLE}”
+                  </p>
+                  <p className="m-0 rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5 text-[12.5px] text-[#1B2A4E]">
+                    “{ASK_EXAMPLE}”
                   </p>
                   {currentRoute && (
                     <p className="m-0 text-[11.5px] text-[#7B859D]">
@@ -499,7 +531,7 @@ export const AccountantAssistantWidget = () => {
                       autoFocus
                       value={typed}
                       onChange={(e) => setTyped(e.target.value)}
-                      placeholder={stage === 'fee' ? 'Say or type: also June / mode UPI…' : stage === 'draft' ? 'Say or type: approve / mode UPI…' : 'Type: ' + EXAMPLE}
+                      placeholder={stage === 'fee' ? 'Say or type: also June / mode UPI…' : stage === 'draft' ? 'Say or type: approve / mode UPI…' : 'Ask a question or type a request…'}
                       aria-label="Type a request"
                       className="flex-1 min-w-0 bg-transparent text-[13px] text-[#1B2A4E] placeholder:text-[#8A93A8] outline-none"
                     />

@@ -5,7 +5,7 @@ import { useSchoolSettings } from '@/features/school-settings/hooks/useSchoolSet
 import { useSendFeeReminders } from '../../hooks/useAccountantHome';
 import { ConfirmButton } from './ConfirmButton';
 import type { InvoiceStudent } from './InvoiceCard';
-import { Empty, HEADING, SCROLL, Segmented, Tick, inr, plural } from './ui';
+import { Empty, HEADING, SCROLL, Segmented, Tick, dayLabel, inr, plural } from './ui';
 
 type Tab = 'list' | 'message';
 
@@ -92,9 +92,8 @@ function MessagePreview({ sample }: { sample?: AccountantHomeDefaulter }) {
     <div className="mt-2.5 flex-1 min-h-0 overflow-y-auto">
       <p className="text-[14.5px] text-[#4A3340]">Each parent gets this with their own child&apos;s name and amount.</p>
       <div className="mt-2 rounded-[18px] rounded-tl-[4px] bg-white px-4 py-3 text-[15px] leading-[22px] text-[#1B2A4E]">
-        Dear Parent, this is a reminder that the school fee of <b>{sample ? inr(sample.amount) : 'the amount'}</b> for{' '}
-        <b>{sample?.studentName ?? 'your child'}</b> is due on <b>{sample?.oldestDue ?? 'the due date'}</b>. Please pay at the school
-        office or online to avoid a late fee.
+        Dear Parent, this is a reminder that school fees of <b>{sample ? inr(sample.amount) : 'the amount'}</b> for{' '}
+        <b>{sample?.studentName ?? 'your child'}</b> are pending. The due date is <b>{sample ? dayLabel(sample.oldestDue) : 'the due date'}</b>. Please pay at the school office. If you have already paid, please ignore this message.
         {settings?.schoolName && <span className="block mt-2">– {settings.schoolName}</span>}
       </div>
     </div>

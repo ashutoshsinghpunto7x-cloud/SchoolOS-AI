@@ -1,6 +1,5 @@
 import type { GenerateMockTestPayload, GenerateMockTestResult, GeneratedMockTestQuestion, QuestionDifficulty } from '@schoolos/types';
-import { openaiProvider, estimateCost } from '../ai/providers/llm/openai.provider';
-import { aiUsageRepository } from '../ai/ai.repository';
+import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { ValidationError } from '../../middlewares/errorHandler';
 import { logger } from '../../lib/logger';
 import { chapterRepository } from '../question-bank/chapter.repository';
@@ -86,26 +85,15 @@ export const mockTestGenerationService = {
     }
 
     const systemPrompt = buildPrompt(payload.class, payload.subject, chapterNames, count, payload.difficulty);
-    const start = Date.now();
     const maxTokens = Math.min(6000, count * TOKENS_PER_QUESTION + BASE_TOKENS);
 
     const result = await openaiProvider.complete({
+      usage: { schoolId: payload.schoolId, feature: 'mock_tests' },
       systemPrompt,
       userPrompt: `Reference material:\n\n${contextText}`,
       temperature: 0.3,
       maxTokens,
       jsonResponse: true,
-    });
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs: Date.now() - start,
-      schoolId: payload.schoolId,
     });
 
     let questions: GeneratedMockTestQuestion[] = [];

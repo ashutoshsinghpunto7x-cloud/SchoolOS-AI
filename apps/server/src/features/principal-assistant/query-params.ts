@@ -1,5 +1,4 @@
 import { openaiProvider } from '../ai/providers/llm/openai.provider';
-import { recordUsage } from './intent-router';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { AuthContext } from '../../lib/auth-context';
 import { readSlots } from './nlu/slots';
@@ -111,6 +110,7 @@ async function extractQueryParamsUncached(message: string, ctx: AuthContext): Pr
 async function extractWithModel(message: string, ctx: AuthContext): Promise<QueryParams> {
   const today = attendanceRepository.todayString();
   const result = await openaiProvider.complete({
+    usage: { schoolId: ctx.schoolId, feature: 'principal_assistant' },
     systemPrompt:
       'Find the person named in a school Principal\'s message (Hindi, Hinglish or English). Write the name in English letters ' +
       '("आशुतोष सिंह" → "Ashutosh Singh"), without titles. A name next to sir/madam/ji/मैडम/सर is a teacher. ' +
@@ -120,7 +120,6 @@ async function extractWithModel(message: string, ctx: AuthContext): Promise<Quer
     maxTokens: 40,
     jsonResponse: true,
   });
-  recordUsage(result, ctx.schoolId);
 
   try {
     const p = JSON.parse(result.content) as Record<string, unknown>;

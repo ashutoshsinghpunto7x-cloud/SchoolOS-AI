@@ -41,7 +41,7 @@ hai h he hain hn ho tha thi the thy hua hui hue hoga hogi honge
 ki ka ke ko se me mein mai par pe tak bhi to aur ya ne wala wale wali walo walon liye lie sath saath baad pehle
 batao dikhao dikha bolo bol kholo khol dekhna dekh karo kar kare kariye karna karni karne krdo kardo do de dena dedo
 bhejo bhej bhejna lagao laga lagado rakho rakh daal dal daalo hatao mat dijiye diya diye di
-aaye aaya aayi aai aye aya ayi nahi nhi na sab sabhi saare sari saari koi kuch kuchh sabse zyada jyada kam acha achi accha achhe acche
+aaye aaya aayi aai aye aya ayi nahi nhi na sab sabhi saare sari saari koi kuch kuchh sabse zyada jyada covers covered covering bahut bohot bohut kaafi kafi kam acha achi accha achhe acche
 apna apne apni mera meri mere mujhe mujhse hum hamare aap aapka unka unki unke iska iski uska uski inka
 naam names list baaki pending jama kharcha shikayat jaldi urgent zaroori dhyan haal
 lkg ukg nursery prep kg

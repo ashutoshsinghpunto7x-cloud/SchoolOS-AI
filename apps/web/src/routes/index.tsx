@@ -242,6 +242,10 @@ const OpsCommunicationsPage = lazyPage(
   () => import('@/features/ops-center/pages/OpsCommunicationsPage'),
   'OpsCommunicationsPage',
 );
+const OpsAiUsagePage = lazyPage(
+  () => import('@/features/ops-center/pages/OpsAiUsagePage'),
+  'OpsAiUsagePage',
+);
 const OpsUsersPage = lazyPage(
   () => import('@/features/ops-center/pages/OpsUsersPage'),
   'OpsUsersPage',
@@ -1117,6 +1121,7 @@ export const router = createBrowserRouter([{ errorElement: <RouteError />, child
                   { path: 'database', element: <OpsDatabasePage /> },
                   { path: 'deployments', element: <OpsDeploymentsPage /> },
                   { path: 'communications', element: <OpsCommunicationsPage /> },
+                  { path: 'ai-usage', element: <OpsAiUsagePage /> },
                   { path: 'users', element: <OpsUsersPage /> },
                   { path: 'feature-flags', element: <OpsFeatureFlagsPage /> },
                   { path: 'feature-flags/:key', element: <OpsFeatureFlagDetailPage /> },

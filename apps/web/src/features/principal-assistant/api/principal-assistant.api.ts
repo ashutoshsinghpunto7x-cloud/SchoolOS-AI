@@ -1,4 +1,5 @@
-import { apiClient, extractErrorMessage } from '@/services/api';
+import { apiClient } from '@/services/api';
+import { AssistantError, faultOf } from '../lib/plainError';
 import type { ApiResponse } from '@schoolos/types';
 import type { AcademicsBundle } from '@/features/parent-workspace/types';
 
@@ -13,7 +14,8 @@ export interface PreviewField {
   key: string;
   label: string;
   value: unknown;
-  type: 'text' | 'date' | 'time' | 'multiselect' | 'textarea';
+  /** `choice`: one of `options`, picked by tapping. */
+  type: 'text' | 'date' | 'time' | 'multiselect' | 'textarea' | 'choice';
   editable: boolean;
   options?: { value: string; label: string }[];
 }
@@ -22,6 +24,10 @@ export interface ActionPreview {
   title: string;
   fields: PreviewField[];
   warnings?: string[];
+  /** Why it cannot be confirmed yet (also the first of the warnings). */
+  blocked?: string;
+  /** Fingerprint of this card; the server refuses to save if the records have changed since. */
+  stamp?: string;
 }
 
 export interface ChatHistoryTurn {
@@ -50,12 +56,20 @@ export interface ActionExecuteResponse {
 }
 
 export const principalAssistantApi = {
-  async sendMessage(message: string, history?: ChatHistoryTurn[], signal?: AbortSignal): Promise<ChatReply> {
+  async sendMessage(message: string, history?: ChatHistoryTurn[], signal?: AbortSignal, cardWaiting?: boolean): Promise<ChatReply> {
+    const ask = () => apiClient.post<ApiResponse<ChatReply>>('/principal-assistant/chat', { message: message.slice(0, 1000), history, cardWaiting }, { signal });
     try {
-      const res = await apiClient.post<ApiResponse<ChatReply>>('/principal-assistant/chat', { message, history }, { signal });
+      // Asking changes nothing, so a dropped connection or a restarting server is worth one more try.
+      const res = await ask().catch(async (err) => {
+        const status = (err as { response?: { status?: number } }).response?.status ?? 0;
+        if (signal?.aborted || !(faultOf(err) === 'offline' || [502, 503, 504].includes(status))) throw err;
+        await new Promise((r) => setTimeout(r, 1500));
+        if (signal?.aborted) throw err;
+        return ask();
+      });
       return res.data.data!;
     } catch (err) {
-      throw new Error(extractErrorMessage(err));
+      throw new AssistantError(err);
     }
   },
 
@@ -64,7 +78,7 @@ export const principalAssistantApi = {
     try {
       await apiClient.post('/principal-assistant/reset');
     } catch (err) {
-      throw new Error(extractErrorMessage(err));
+      throw new AssistantError(err);
     }
   },
 
@@ -81,7 +95,7 @@ export const principalAssistantApi = {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      throw new Error(extractErrorMessage(err));
+      throw new AssistantError(err);
     }
   },
 
@@ -93,20 +107,23 @@ export const principalAssistantApi = {
       });
       return res.data.data!;
     } catch (err) {
-      throw new Error(extractErrorMessage(err));
+      throw new AssistantError(err);
     }
   },
 
-  async executeAction(actionId: string, params: Record<string, unknown>): Promise<ActionExecuteResponse> {
+  /** `requestId` belongs to one card: sending it again never does the work twice. */
+  async executeAction(actionId: string, params: Record<string, unknown>, requestId: string, stamp?: string): Promise<ActionExecuteResponse> {
     try {
       const res = await apiClient.post<ApiResponse<ActionExecuteResponse>>('/principal-assistant/action/execute', {
         actionId,
         params,
+        requestId,
+        stamp,
         confirmed: true,
       });
       return res.data.data!;
     } catch (err) {
-      throw new Error(extractErrorMessage(err));
+      throw new AssistantError(err);
     }
   },
 };

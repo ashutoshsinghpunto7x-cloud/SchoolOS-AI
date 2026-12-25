@@ -1,9 +1,10 @@
+import { aiBudget } from '../ai/ai-budget';
+import { limitReply } from '../ai/ai-errors';
 import { z } from 'zod';
 import { AuthContext } from '../../lib/auth-context';
 import { logger } from '../../lib/logger';
 import { AppError, NotFoundError } from '../../middlewares/errorHandler';
 import { openaiProvider } from '../ai/providers/llm/openai.provider';
-import { recordUsage } from '../principal-assistant/intent-router';
 import { chapterRepository } from '../question-bank/chapter.repository';
 import { Teacher } from '../teachers/teacher.model';
 import { User } from '../users/user.model';
@@ -16,7 +17,9 @@ import { buildEligibleDaysContext, nextEligibleDay } from './academic-plan.util'
 import {
   applyPlanOperations, planOperationSchema, ApplyResult, ChapterRef, PlanChange, PlanOperation, MAX_OPERATIONS,
 } from './plan-assistant.ops';
+import type { PlanLang } from './plan-assistant.messages';
 import { buildPlanEditPrompt, buildPlanSelectionPrompt } from './plan-assistant.prompts';
+import { classLabel, daysNeeded, describePlan, weekdayOf } from './plan-assistant.context';
 import { eq } from '../../lib/mongo-eq';
 
 // ── Voice / chat editing of the Academic Plan ────────────────────────────────
@@ -64,13 +67,6 @@ interface Candidate {
 
 const dateKeyFor = (tzOffsetMinutes: number) => (date: Date) =>
   new Date(date.getTime() - tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const weekdayOf = (key: string) => WEEKDAYS[new Date(`${key}T00:00:00Z`).getUTCDay()];
-
-function classLabel(plan: IAcademicPlan): string {
-  return `Class ${plan.class}${plan.section ? `-${plan.section}` : ''} ${plan.subject}`;
-}
 
 /** The plans this user may change: a teacher's own, or any in the school for the principal. */
 async function listCandidates(target: InterpretInput['target'], ctx: AuthContext): Promise<Candidate[]> {
@@ -125,75 +121,14 @@ async function loadChapters(plan: IAcademicPlan, schoolId: string): Promise<Chap
   return refs;
 }
 
-function describePlan(
-  candidate: Candidate, chapters: ChapterRef[], today: string, dateKeyOf: (d: Date) => string,
-): string {
-  const { plan, teacherName } = candidate;
-
-  // Models are unreliable at date arithmetic, so every relative date is worked out here.
-  const periodDates = new Set(plan.days.map((d) => dateKeyOf(new Date(d.date))));
-  const dateAt = (offset: number) => {
-    const d = new Date(`${today}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + offset);
-    return d.toISOString().slice(0, 10);
-  };
-  const describeDate = (key: string) => `${key} ${weekdayOf(key)}${periodDates.has(key) ? '' : ' (no period)'}`;
-  const calendar = Array.from({ length: 22 }, (_, i) => describeDate(dateAt(i - 7))).join('\n');
-  const upcoming = Array.from({ length: 7 }, (_, i) => {
-    const key = dateAt(i + 1);
-    const name = new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-    return `- ${name} / next ${name} => ${describeDate(key)}`;
-  });
-  const mondayOffset = -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7);
-  const relative = [
-    `- yesterday => ${describeDate(dateAt(-1))}`,
-    `- today => ${describeDate(today)}`,
-    `- tomorrow => ${describeDate(dateAt(1))}`,
-    ...upcoming,
-    `- this week => ${dateAt(mondayOffset)} to ${dateAt(mondayOffset + 6)}`,
-    `- next week => ${dateAt(mondayOffset + 7)} to ${dateAt(mondayOffset + 13)}`,
-  ].join('\n');
-
-  const days = [...plan.days]
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .map((d) => {
-      const key = dateKeyOf(new Date(d.date));
-      const parts = [`${key} ${weekdayOf(key)}`, d.blockType, d.status];
-      if (d.chapterName) parts.push(`chapter: ${d.chapterName}`);
-      if (d.examName) parts.push(`exam: ${d.examName}`);
-      if (d.topicTitle) parts.push(`topic: ${d.topicTitle}`);
-      if (d.periodLabel) parts.push(`period: ${d.periodLabel}`);
-      if (d.classWork) parts.push(`classWork: ${d.classWork}`);
-      if (d.homeWork) parts.push(`homeWork: ${d.homeWork}`);
-      if (d.teachingAid) parts.push(`teachingAid: ${d.teachingAid}`);
-      if (d.remarks) parts.push(`remarks: ${d.remarks}`);
-      return parts.join(' | ');
-    })
-    .join('\n');
-
-  const monthly = (plan.monthlyRows ?? [])
-    .map((r) => [r.monthKey, r.chapterName, r.teachingMethod && `teachingMethod: ${r.teachingMethod}`,
-      r.teachingAid && `teachingAid: ${r.teachingAid}`, r.classWork && `classWork: ${r.classWork}`,
-      r.homeWork && `homeWork: ${r.homeWork}`].filter(Boolean).join(' | '))
-    .join('\n');
-
-  return [
-    `Plan: ${classLabel(plan)}, taught by ${teacherName}.`,
-    `Today is ${today} (${weekdayOf(today)}).`,
-    `Relative dates (use exactly these):\n${relative}`,
-    `Calendar:\n${calendar}`,
-    `Chapters:\n${chapters.map((c) => `- ${c.name}`).join('\n') || '(none)'}`,
-    `Plan days (date | type | status | details):\n${days}`,
-    `Monthly Planner rows:\n${monthly || '(empty)'}`,
-  ].join('\n\n');
-}
-
 const modelReplySchema = z.object({
   action: z.string(),
   message: z.string().catch(''),
   options: z.array(z.string()).catch([]),
   plan: z.string().nullable().catch(null),
   operations: z.array(z.record(z.unknown())).catch([]),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().catch(null),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().catch(null),
 });
 
 async function askModel(
@@ -211,13 +146,13 @@ async function askModel(
   let result;
   try {
     result = await openaiProvider.complete({
+      usage: { schoolId, feature: 'academic_plan_assistant' },
       tier, systemPrompt, userPrompt: conversation, temperature: 0, maxTokens, jsonResponse: true,
     });
   } catch (err) {
     logger.error('[PlanAssistant] AI call failed', { schoolId, err: (err as Error).message });
-    throw new AppError('The AI service is busy or unreachable right now. Please try again in a moment.', 503, 'AI_UNAVAILABLE');
+    throw new AppError("I couldn't do that just now. Please try again in a moment.", 503, 'AI_UNAVAILABLE');
   }
-  recordUsage(result, schoolId, 'academic_plan_assistant');
 
   try {
     return modelReplySchema.parse(JSON.parse(result.content));
@@ -225,6 +160,19 @@ async function askModel(
     return null; // cut off or malformed — the caller asks the user to narrow the request
   }
 }
+
+/** How often the model may ask to see more days before it has to answer. */
+const MAX_LOOK_UPS = 2;
+
+/** Models often send null for "leave as is" — drop those before validating. */
+const withoutNulls = (op: Record<string, unknown>) => Object.fromEntries(Object.entries(op).filter(([, v]) => v !== null));
+const validOperations = (operations: Record<string, unknown>[]): PlanOperation[] => operations.flatMap((op) => {
+  const parsed = planOperationSchema.safeParse(withoutNulls(op));
+  return parsed.success ? [parsed.data] : [];
+});
+
+/** Words of a planner request, for when the model cannot be asked. */
+const ABOUT_A_PLAN = /\b(?:plan(?:ner|s)?|lessons?|chapters?|topics?|syllabus|home\s?-?work|class\s?-?work|postpone|swap|shift|teaching\s+aid|remarks?|free\s+periods?|paath|path)\b|प्लान|पाठ|होमवर्क|गृहकार्य|सिलेबस|टॉपिक/i;
 
 const isHindi = (s: string) => /[ऀ-ॿ]/.test(s);
 
@@ -249,6 +197,7 @@ async function carryForwardLookup(plan: IAcademicPlan, operations: PlanOperation
 
 async function run(
   plan: IAcademicPlan, operations: PlanOperation[], chapters: ChapterRef[], tzOffsetMinutes: number, ctx: AuthContext,
+  lang: PlanLang = 'en',
 ): Promise<ApplyResult> {
   return applyPlanOperations({
     days: plan.days,
@@ -257,6 +206,7 @@ async function run(
     chapters,
     dateKeyOf: dateKeyFor(tzOffsetMinutes),
     nextOpenDate: await carryForwardLookup(plan, operations, ctx),
+    lang,
   });
 }
 
@@ -317,7 +267,34 @@ function answerReadOnlyPlanFromDb(
 }
 
 export const planAssistantService = {
+  /** Counts towards the school's daily assistant limit, like every other assistant. */
   async interpret(rawInput: unknown, ctx: AuthContext): Promise<InterpretResult> {
+    return aiBudget.run(ctx.schoolId, async () => {
+      try {
+        return await planAssistantService.interpretWithinLimit(rawInput, ctx);
+      } catch (err) {
+        const { message } = interpretSchema.parse(rawInput);
+        if (!aiBudget.limited()) {
+          // The principal's assistant sends everything typed on a planner screen here first. When this part is
+          // down, "how many are absent today" must still reach the normal assistant, which works without AI.
+          const down = !(err instanceof AppError) || err.statusCode >= 500;
+          if (ctx.role === 'teacher' || !down) throw err;
+          logger.error('[PlanAssistant] Could not read a planner request', { schoolId: ctx.schoolId, err: (err as Error).message });
+          if (!ABOUT_A_PLAN.test(message)) return { type: 'not_plan' };
+          return {
+            type: 'answer',
+            message: isHindi(message)
+              ? 'अभी मैं प्लान नहीं बदल पा रहा हूँ। कुछ भी बदला नहीं गया है। थोड़ी देर में फिर कोशिश करें।'
+              : "I can't work on the plan just now. Nothing has been changed. Please try again in a moment.",
+          };
+        }
+        return { type: 'answer', message: limitReply(isHindi(message) ? 'hi' : 'en') };
+      }
+      // For the principal the normal assistant answers next if this part cannot, so it may not use up the whole wait.
+    }, ctx.role === 'teacher' ? 75_000 : 25_000);
+  },
+
+  async interpretWithinLimit(rawInput: unknown, ctx: AuthContext): Promise<InterpretResult> {
     const input = interpretSchema.parse(rawInput);
     const role = ctx.role === 'teacher' ? 'teacher' : 'principal';
 
@@ -326,7 +303,7 @@ export const planAssistantService = {
     if (fastDbAnswer) return fastDbAnswer;
 
     if (!openaiProvider.isAvailable()) {
-      throw new AppError('AI Assistant is not configured. Please contact your administrator.', 503, 'AI_UNAVAILABLE');
+      throw new AppError("I couldn't do that just now. Please try again later.", 503, 'AI_UNAVAILABLE');
     }
     let candidate = candidates.length === 1 ? candidates[0] : undefined;
 
@@ -368,11 +345,30 @@ export const planAssistantService = {
     if (ctx.role === 'teacher') await assertTeacherCanManagePlan(ctx, plan.class, plan.subject);
 
     const chapters = await loadChapters(plan, ctx.schoolId);
-    const context = describePlan(candidate, chapters, input.today, dateKeyFor(input.tzOffsetMinutes));
+    const dateKeyOf = dateKeyFor(input.tzOffsetMinutes);
+    const shown = daysNeeded(plan, input, input.today, dateKeyOf);
+    const monthsWithRows = new Set((plan.monthlyRows ?? []).map((r) => r.monthKey));
     const pending = input.pendingOperations?.length ? JSON.stringify(input.pendingOperations) : null;
-    const reply = await askModel(buildPlanEditPrompt(role, context, pending, input.message), input, ctx.schoolId, 3000, 'reasoning');
+    let reply: Awaited<ReturnType<typeof askModel>> = null;
+    // Usually one call. When the days shown were not enough, they are added and the question is asked again.
+    for (let more = MAX_LOOK_UPS; more >= 0; more--) {
+      const context = describePlan({ ...candidate, chapters, today: input.today, dateKeyOf, shown });
+      reply = await askModel(buildPlanEditPrompt(role, context, pending, input.message, more > 0), input, ctx.schoolId, 3000, 'reasoning');
+      if (!reply || more === 0) break;
+      if (reply.action === 'look_up') {
+        const [from, to] = [reply.from ?? reply.to, reply.to ?? reply.from];
+        // Nothing new to show: the last try must answer with what there is.
+        if (!from || !to || !shown.add(from < to ? from : to, from < to ? to : from)) more = 1;
+        continue;
+      }
+      // A day it has not read must not be changed: its homework or remarks could be lost without a word.
+      const unseen = shown.unseenIn(validOperations(reply.operations), monthsWithRows);
+      if (reply.action !== 'propose' || !(unseen.days.length || unseen.months.length)) break;
+      const grew = [...unseen.days.map((k) => shown.add(k, k)), ...unseen.months.map((m) => shown.addMonth(m))].some(Boolean);
+      if (!grew) break;
+    }
 
-    if (!reply) return rephrase(input.message);
+    if (!reply || reply.action === 'look_up') return rephrase(input.message);
     if (reply.action === 'not_plan') return { type: 'not_plan' };
     if (reply.action === 'answer' && reply.message) return { type: 'answer', message: reply.message };
     if (reply.action !== 'propose') {
@@ -381,13 +377,10 @@ export const planAssistantService = {
         : rephrase(input.message);
     }
 
-    // Models often send null for "leave as is" — drop those before validating.
-    const parsed = z.array(planOperationSchema).min(1).max(MAX_OPERATIONS).safeParse(
-      reply.operations.map((op) => Object.fromEntries(Object.entries(op).filter(([, v]) => v !== null))),
-    );
+    const parsed = z.array(planOperationSchema).min(1).max(MAX_OPERATIONS).safeParse(reply.operations.map(withoutNulls));
     if (!parsed.success) return rephrase(input.message);
 
-    const outcome = await run(plan, parsed.data, chapters, input.tzOffsetMinutes, ctx);
+    const outcome = await run(plan, parsed.data, chapters, input.tzOffsetMinutes, ctx, isHindi(input.message) ? 'hi' : 'en');
     if (outcome.errors.length) {
       return { type: 'clarify', message: [...new Set(outcome.errors)].slice(0, 3).join(' '), options: [] };
     }

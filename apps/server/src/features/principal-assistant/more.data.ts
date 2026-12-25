@@ -16,6 +16,7 @@ import { LeaveRequest } from '../leave-requests/leave-request.model';
 import { TimetableSubstitute } from '../timetable/timetable.substitute.model';
 import { AuthContext } from '../../lib/auth-context';
 import { extractQueryParams, escapeRegex, addDaysISO } from './query-params';
+import { findStudents } from './people.data';
 
 // ── Behavior, transport, payroll, expenses, stock/assets, plan compliance ─────
 // Read-only fetchers in the same shape as the other *.data.ts files: the backend
@@ -31,8 +32,16 @@ async function getBehaviorSummary(ctx: AuthContext, message = '') {
   const match: Record<string, unknown> = { schoolId: ctx.schoolId, isDeleted: false, date: { $gte: since } };
 
   if (p.studentName) {
-    const students = await Student.find({ schoolId: ctx.schoolId, isDeleted: false, fullName: new RegExp(escapeRegex(p.studentName), 'i') })
-      .select('fullName class section').limit(5).lean<{ _id: unknown; fullName: string; class: string; section: string }[]>();
+    const { students, partial } = await findStudents(ctx, message, p);
+    if (partial) {
+      return {
+        found: true,
+        clarify: {
+          question: `I couldn't find a student named "${p.studentName}". Did you mean one of these?`,
+          options: students.slice(0, 6).map((s) => `behaviour of ${s.fullName} class ${s.class}${s.section}`),
+        },
+      };
+    }
     if (!students.length) return { found: false, note: `No student matching "${p.studentName}" was found.` };
     const out = [];
     for (const s of students) {
@@ -265,6 +274,16 @@ async function getTeacherProfile(ctx: AuthContext, message = '') {
         };
       }),
     });
+  }
+  // "Is Rahul Verma present today?" wants one sentence, not a profile.
+  const only = out.length === 1 ? out[0] : null;
+  if (only && /\b(?:present|absent|came|come|aa?ya|aa?ye|aa?yi|hazir|here)\b|उपस्थित|हाज़िर|हाजिर|आया|आई|आए|आये/i.test(message)
+    && !/\b(?:profile|report|days|times|month|week|yesterday|last|percent\w*|attendance)\b|कल|महीने|हफ्ते|हफ़्ते/i.test(message)) {
+    const st = only.attendanceToday.status.replace(/_/g, ' ');
+    return {
+      found: true, teachers: out,
+      directAnswer: st.startsWith('not checked in') ? `${only.teacher} has not checked in yet today.` : `${only.teacher} is marked ${st} today.`,
+    };
   }
   return { found: true, teachers: out, note: out.length > 1 ? 'Several teachers match - ask which one is meant.' : undefined };
 }

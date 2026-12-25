@@ -1,6 +1,6 @@
 import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { chatSchema, ChatInput } from './principal-assistant.validation';
-import { recordUsage, UNSUPPORTED_INTENT, IntentDefinition } from './intent-router';
+import { UNSUPPORTED_INTENT, IntentDefinition } from './intent-router';
 import { routeMessage } from './unified-router';
 import { matchCommand, matchDeterministicRoute, formatDeterministicData, REASONING_INTENTS } from './deterministic-router';
 import { NAVIGATION_TARGETS, findNavigationTarget } from './navigation.targets';
@@ -32,6 +32,7 @@ import { peopleAssistantData } from './people.data';
 import { isClassTeacherAttendanceQuestion, buildClassTeacherAttendanceReply } from './class-teacher.data';
 import { classInfoKind, buildClassInfoReply } from './class-info.data';
 import { readSlots } from './nlu/slots';
+import { readSmallReply, smallReplyText } from './small-replies';
 import { isUnmarkedClassesQuestion, buildUnmarkedClassesReply, UNMARKED_INTENT, REMIND_THEM } from './unmarked-classes.data';
 import { hasPermission, PERMISSIONS } from '../../lib/permissions';
 import { isReportCardRequest, findReportCard, detailedCardFollowUp, type ReportCardView } from './report-card.data';
@@ -39,11 +40,25 @@ import { Teacher } from '../teachers/teacher.model';
 import { auditService } from '../audit/audit.service';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { AuthContext } from '../../lib/auth-context';
+import * as Sentry from '@sentry/node';
 import { AppError } from '../../middlewares/errorHandler';
+import { recordErrorEvent } from '../../lib/error-events';
 import { logger } from '../../lib/logger';
+import { aiBudget } from '../ai/ai-budget';
+import { askBrain, brainAvailable } from '../assistant-brain/brain.service';
+import { brainMemory, BrainTurn } from '../assistant-brain/brain.memory';
+import { screenQuestion } from '../assistant-brain/brain.guard';
+import { asksHowTo, continuesBrainTurn, hasExtraConditions, wrongDayFor } from '../assistant-brain/brain.routing';
 import type { ClassAttendanceList } from './principal-assistant.data';
 
 const isActionAllowedForRole = (role: string) => hasPermission(role as Parameters<typeof hasPermission>[0], PERMISSIONS.ADMINISTRATION_MANAGE);
+
+/** Set while answering, for the caller. `closestOnly`: the brain could not answer, and what follows leaves part of the question out. */
+interface AnswerNotes { closestOnly?: boolean; askedBrain?: boolean }
+const CLOSEST_ONLY = {
+  en: "I couldn't check every part of your question just now. This is the closest I have:",
+  hi: 'अभी मैं आपके सवाल का हर हिस्सा नहीं देख पाया। सबसे नज़दीकी जानकारी यह है:',
+};
 
 const FOLLOW_UP_MAX_WORDS = 8;
 
@@ -58,6 +73,7 @@ async function rewriteFollowUpWithLlm(
   if ((!history.length && !stateText) || message.split(/\s+/).length > FOLLOW_UP_MAX_WORDS) return message;
   try {
     const result = await openaiProvider.complete({
+      usage: { schoolId: ctx.schoolId, feature: 'principal_assistant' },
       systemPrompt:
         "You rewrite the last message of a school Principal's chat into ONE complete standalone question or command, using the earlier turns for context " +
         '(class, subject, student, date, topic). If the last message is already complete on its own, return it unchanged. Keep the original language ' +
@@ -69,7 +85,6 @@ async function rewriteFollowUpWithLlm(
       maxTokens: 120,
       jsonResponse: true,
     });
-    recordUsage(result, ctx.schoolId);
     const rewritten = (JSON.parse(result.content) as { message?: string }).message?.trim();
     return rewritten && rewritten.length <= 1000 ? rewritten : message;
   } catch {
@@ -167,6 +182,32 @@ const ensureReply = (text: string | undefined | null): string => (text && text.t
 const SOURCE_DOWN_REPLY =
   "I couldn't reach that data just now, so I won't guess at the numbers. Please try again in a moment.";
 
+const ACTION_DOWN_REPLY = "I couldn't prepare that just now. Nothing has been sent or changed. Please try again in a moment.";
+const TOO_SLOW_REPLY = 'That is taking longer than it should. Please ask me again in a moment.';
+
+/** The screen stops waiting after 60 seconds; an answer has to be there before that, whatever is slow. */
+const ANSWER_WITHIN_MS = 45_000;
+class TooSlowError extends Error {}
+async function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new TooSlowError('No answer in time')), ms); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The person gets a sentence instead of an error, so the fault has to be reported here or nobody would know of it. */
+function report(err: unknown, ctx: AuthContext, where: string): void {
+  const e = err as Error;
+  logger.error(`[PrincipalAssistant] ${where}`, { schoolId: ctx.schoolId, err: e.message, stack: e.stack });
+  Sentry.captureException(err, { user: { id: ctx.userId } });
+  recordErrorEvent({
+    statusCode: 500, code: 'ASSISTANT_RECOVERED', message: e.message, stack: e.stack, path: '/api/v1/principal-assistant/chat', method: 'POST',
+    userId: ctx.userId, role: ctx.role, schoolId: ctx.schoolId,
+  });
+}
+
 /** Plain, faithful rendering of fetched data for when the formatting model is unavailable. Adds nothing. */
 function plainFallback(data: unknown): string {
   const lines: string[] = [];
@@ -184,19 +225,26 @@ function plainFallback(data: unknown): string {
   return lines.length ? `Here is what the records show:\n${lines.join('\n')}` : FALLBACK_REPLY;
 }
 
+/** Answers about one named teacher. */
+const TEACHER_INTENTS = new Set(['TEACHER_PROFILE', 'TEACHER_SCHEDULE']);
+
 /** Saves the structured-state update that goes with an answered turn. */
 async function remember(
   ctx: AuthContext,
   prev: ConversationState,
   outcome: Omit<TurnOutcome, 'today'>,
 ): Promise<void> {
-  const next = updateState(prev, { ...outcome, today: attendanceRepository.todayString() });
+  // A staff name is sometimes filed as a pupil's; "his timetable" next must mean the teacher.
+  const p = outcome.params;
+  const params = TEACHER_INTENTS.has(outcome.intentId ?? '') && p?.studentName && !p.teacherName
+    ? { ...p, teacherName: p.studentName, studentName: null } : p;
+  const next = updateState(prev, { ...outcome, params, today: attendanceRepository.todayString() });
   await conversationStateStore.save(ctx.schoolId, ctx.userId, next);
 }
 
 /** Words that make a question about a named person a single-student lookup. */
 const WHO_ABSENT_BARE = /^\s*(who|which|kaun)\b.*\b(absent|gair\s?hazir|nahi\s+aaya)\b/i;
-const NAMED_ATTENDANCE_WORDS = /\b(present|absent|attend\w*|hazir|haazir|gair\s?hazir|came|aaya|aayi|aaye|late|fees?|fess|shulk|dues|bakaya|baaki|marks?|grade|result|score|profile|details|phone)\b|उपस्थित|हाज़िर|हाजिर|गैरहाज़िर|फीस|शुल्क/i;
+const NAMED_ATTENDANCE_WORDS = /\b(present|absent|attend\w*|hazir|haazir|gair\s?hazir|came|aaya|aayi|aaye|aaye?n|late|fees?|fess|shulk|dues|bakaya|baaki|marks?|grade|result|score|profile|details|phone)\b|उपस्थित|हाज़िर|हाजिर|गैरहाज़िर|फीस|शुल्क|आया|आई|आए|आये/i;
 /** …unless it is clearly asking for a LIST / count of people, which other tools own. */
 const LIST_QUESTION_WORDS = /\b(who|which|list|kaun|kitne|kitni|how\s+many|count|total|all\s+students|teachers?)\b|कौन|कितने/i;
 
@@ -204,23 +252,71 @@ const GREETING_RE = /^\s*(?:hi+|hello+|hey+|hii+|namaste|namaskar|good\s+(?:morn
 const ALL_CLASSES_RE = /^\s*(?:what\s+about\s+)?(?:all\s+(?:the\s+)?class(?:es)?|every\s+class|sabhi\s+class(?:es)?|saari\s+class(?:es)?)\s*\??\s*$/i;
 const WHOLE_SCHOOL_TODAY_ATTENDANCE_RE = /\b(?:today'?s?|todays|aaj\s+ki)\s+(?:attendance|attendence|hazri|upasthiti)\b/i;
 
+/** Replies that came from the brain, which has already remembered them. */
+const brainReplies = new WeakSet<object>();
+
+/** Greetings, thanks, "who are you" and refused bulk changes keep their fixed wording. */
+const isFixedReply = (message: string): boolean =>
+  ['greeting', 'thanks', 'destructive', 'identity'].includes(routeLocally(message, attendanceRepository.todayString()).unsupportedReason ?? '');
+
 export const principalAssistantService = {
   /** Forget the remembered student / class / period (the "new chat" button). */
   async resetConversation(ctx: AuthContext): Promise<void> {
-    await conversationStateStore.clear(ctx.schoolId, ctx.userId);
+    await Promise.all([conversationStateStore.clear(ctx.schoolId, ctx.userId), brainMemory.clear(ctx)]);
   },
 
   /** Answers in the language the person used, whichever script speech-to-text wrote it in. */
   async chat(rawInput: unknown, ctx: AuthContext): Promise<ChatResult & { lang: ReplyLang }> {
     const parsed = chatSchema.parse(rawInput);
     const lang = replyLanguage(parsed.message, parsed.history);
-    const message = await namesInEnglishLetters(ctx.schoolId, romaniseEnglish(parsed.message, lang));
-    return localiseReply(await principalAssistantService.answer({ ...parsed, message }, lang === 'hi', ctx), lang);
+    try {
+      return await within(ANSWER_WITHIN_MS, principalAssistantService.chatOnce(parsed, lang, ctx));
+    } catch (err) {
+      // "No pending leave request for Rahul" and the like are written for people and belong in the chat.
+      // Signing in and permissions stay errors, so the app and the security log see them.
+      if (err instanceof AppError && err.statusCode < 500) {
+        if (err.statusCode === 401 || err.statusCode === 403) throw err;
+        return localiseReply<ChatResult>({ type: 'text', reply: ensureReply(err.message) }, lang);
+      }
+      report(err, ctx, 'Question failed; a plain reply was given');
+      return localiseReply<ChatResult>({ type: 'text', reply: err instanceof TooSlowError ? TOO_SLOW_REPLY : SOURCE_DOWN_REPLY }, lang);
+    }
   },
 
-  async answer(parsed: ChatInput, hindi: boolean, ctx: AuthContext): Promise<ChatResult> {
+  async chatOnce(parsed: ChatInput, lang: ReplyLang, ctx: AuthContext): Promise<ChatResult & { lang: ReplyLang }> {
+    const message = await namesInEnglishLetters(ctx.schoolId, romaniseEnglish(parsed.message, lang));
+    const turns = brainAvailable() ? await brainMemory.load(ctx) : [];
+    // Whatever this question spends on AI counts towards the school's daily limit; answers from code cost nothing and always work.
+    const notes: AnswerNotes = {};
+    const result = await aiBudget.run(ctx.schoolId, () => principalAssistantService.answer({ ...parsed, message }, lang === 'hi', ctx, turns, notes));
+    // The ready-made answer ignores the extra condition, so it must not read as if it had applied it.
+    if (notes.closestOnly && result.type === 'text') result.reply = `${CLOSEST_ONLY[lang === 'hi' ? 'hi' : 'en']}\n${result.reply}`;
+    // The brain records its own turns; the instant answers are noted here, so it can follow on from them too.
+    if (brainAvailable() && !brainReplies.has(result)) {
+      await brainMemory.add(ctx, turns, { question: message, reply: result.type === 'action_preview' ? result.preview.title : result.reply, by: 'code', lookups: [] });
+    }
+    return localiseReply(result, lang);
+  },
+
+  async answer(parsed: ChatInput, hindi: boolean, ctx: AuthContext, turns: BrainTurn[] = [], notes: AnswerNotes = {}): Promise<ChatResult> {
     let message = parsed.message.replace(/\battendence\b/gi, 'attendance');
     const history = parsed.history ?? [];
+    const original = message;
+    /** Hands the question to the brain. Null when it is unavailable or could not answer. */
+    const think = async (): Promise<ChatResult | null> => {
+      // Once is enough: what it could not answer a moment ago it cannot answer now, and each try takes time and money.
+      if (notes.askedBrain) return null;
+      notes.askedBrain = true;
+      const reply = await askBrain(original, ctx, { lang: hindi ? 'hi' : 'en', turns });
+      if (reply) brainReplies.add(reply);
+      return reply;
+    };
+
+    // Company, developer and "ignore your rules" messages are refused in code, before anything else reads them.
+    if (screenQuestion(message)) {
+      const refusal = await think();
+      if (refusal) return refusal;
+    }
 
     // Instant deterministic greeting — never send bare "hi" to an LLM.
     if (GREETING_RE.test(message)) {
@@ -273,6 +369,13 @@ export const principalAssistantService = {
     // follow-up (typed or tapped as a quick-reply chip) is answered directly,
     // deterministically, and without another LLM round trip.
     const earlier = await conversationStateStore.load(ctx.schoolId, ctx.userId);
+    // "yes", "cancel", "say that again": answered here, unless they answer something the brain has just asked.
+    const cardWaiting = parsed.cardWaiting ?? !!earlier.pendingAction;
+    const small = readSmallReply(message, cardWaiting);
+    if (small && (cardWaiting || small === 'repeat' || turns[turns.length - 1]?.by !== 'brain')) {
+      if (earlier.pendingAction && small === 'no') await conversationStateStore.save(ctx.schoolId, ctx.userId, { ...earlier, pendingAction: null });
+      return { type: 'text', reply: smallReplyText(small, { cardWaiting, lastReply: earlier.lastAssistantReply }, hindi) };
+    }
     const scope = ATTENDANCE_SCOPE_REPLIES[message.trim().toLowerCase()];
     // "students" / "teachers" in reply to "Which list do you want — absent students or absent teachers?"
     // is that list, not the attendance overview.
@@ -295,6 +398,15 @@ export const principalAssistantService = {
       }
     }
 
+    // The instant answers below cover exactly what they were written for. A question with an extra
+    // condition, or one that follows on from something the brain worked out, goes to the brain.
+    if (brainAvailable() && (asksHowTo(message) || (!matchCommand(message) && !isReportCardRequest(message)
+      && (continuesBrainTurn(message, turns) || hasExtraConditions(message)) && !isFixedReply(message)))) {
+      const thought = await think();
+      if (thought) return thought;
+      notes.closestOnly = hasExtraConditions(message);
+    }
+
     message = await capitaliseKnownNames(ctx.schoolId, message);
 
     // Context: structured state (server-side, keyed by the signed-in user) first,
@@ -303,6 +415,10 @@ export const principalAssistantService = {
     const state = earlier;
     // "remind them" right after the list of unmarked classes.
     if (state.intentId === UNMARKED_INTENT && REMIND_THEM.test(message)) message = 'remind teachers to mark attendance';
+    // …and right after a list of unpaid fees, their parents.
+    else if (state.intentId === 'FEE_DEFAULTERS' && REMIND_THEM.test(message)) {
+      message = `send fee reminder to ${state.className ? `class ${state.className}${state.section ?? ''} ` : ''}parents`;
+    }
     const today = attendanceRepository.todayString();
 
     // "show me the detailed one" after a report card means that student's full printed card.
@@ -402,6 +518,10 @@ export const principalAssistantService = {
       // rewrite below can still resolve; everything else gets its fixed reply with no model call.
       const mayBeFollowUp = local.unsupportedReason === 'out_of_scope' && !resolution.deterministic
         && (history.length > 0 || !!describeState(state)) && message.split(/\s+/).length <= FOLLOW_UP_MAX_WORDS;
+      if (local.unsupportedReason === 'out_of_scope') {
+        const thought = await think();
+        if (thought) return thought;
+      }
       if (!mayBeFollowUp) {
         logger.info('[PrincipalAssistant] Answered without a model', { schoolId: ctx.schoolId, route: `unsupported:${local.unsupportedReason}`, totalTokens: 0 });
         return { type: 'text', reply: cannedReply(local.unsupportedReason, hindi) };
@@ -409,7 +529,11 @@ export const principalAssistantService = {
     }
     // Fast deterministic check BEFORE any LLM rewrite so direct DB queries never wait on an LLM call.
     const preWriteDeterministic = matchDeterministicRoute(message, ctx.role, local);
-    if (!preWriteDeterministic && !resolution.deterministic && !resolution.topicChanged && openaiProvider.isAvailable()) {
+    if (preWriteDeterministic?.kind === 'intent' && wrongDayFor(preWriteDeterministic.id, message)) {
+      const thought = await think();
+      if (thought) return thought;
+    }
+    if (!preWriteDeterministic && !resolution.deterministic && !resolution.topicChanged && openaiProvider.isAvailable() && !brainAvailable()) {
       message = await rewriteFollowUpWithLlm(message, history, state, ctx);
     }
     // A standalone question or topic switch drops the old entities, so it can't inherit a stale student or class.
@@ -451,8 +575,15 @@ export const principalAssistantService = {
             if (teacher && isIntentAllowed('TEACHER_PROFILE', ctx.role)) {
               forcedIntent = 'TEACHER_PROFILE';
             } else if (qp.studentName && !qp.teacherName) {
+              // A name close to it exists: ask, with those names to tap.
+              if (probe.clarify?.options.length) {
+                await remember(ctx, stateForTurn, { message, topicChanged: resolution.topicChanged, reply: probe.clarify.question, intentId: 'STUDENT_LOOKUP', params: qp });
+                return { type: 'text', reply: probe.clarify.question, quickReplies: probe.clarify.options };
+              }
               // Nobody by that name: say so plainly. Falling through would let a whole-school
               // count tool answer, and the model could pin those numbers on a stranger.
+              const thought = await think();
+              if (thought) return thought;
               const reply = `I couldn't find anyone named "${person}" in the student or teacher records. Please check the spelling, or give the admission number.`;
               await remember(ctx, stateForTurn, { message, topicChanged: resolution.topicChanged, reply, intentId: null });
               return { type: 'text', reply };
@@ -467,6 +598,12 @@ export const principalAssistantService = {
     const deterministicDecision = forcedStudent
       ? ({ kind: 'intent', id: forcedIntent } as const)
       : (preWriteDeterministic ?? matchDeterministicRoute(message, ctx.role));
+
+    // Nothing hand-written fits: the brain works it out. What follows is the fallback for when it can't.
+    if (!deterministicDecision) {
+      const thought = await think();
+      if (thought) return thought;
+    }
 
     if (!deterministicDecision && !openaiProvider.isAvailable()) {
       // Not one school word: the model would only have said "none" anyway, so
@@ -483,6 +620,7 @@ export const principalAssistantService = {
         : await routeMessage(
           message,
           {
+            schoolId: ctx.schoolId,
             navigation: NAVIGATION_TARGETS.map((t) => ({ id: t.id, description: `${t.label} — ${t.description}` })),
             actions: principalAssistantActionService.listActions(ctx.role),
             // Only intents this role may use are even offered to the router.
@@ -505,7 +643,6 @@ export const principalAssistantService = {
       };
     }
     if (!deterministicDecision) {
-      recordUsage(routing.usage, ctx.schoolId);
       logger.info('[PrincipalAssistant] Tier 1 routing', {
         schoolId: ctx.schoolId, options: routing.optionCount, tokens: routing.usage.totalTokens, decision: `${routing.decision.kind}:${routing.decision.id ?? '-'}`,
       });
@@ -525,7 +662,14 @@ export const principalAssistantService = {
     }
 
     if (kind === 'action' && routedId) {
-      const actionResult = await principalAssistantActionService.previewForAction(routedId, message, ctx);
+      let actionResult: ActionPreviewResult;
+      try {
+        actionResult = await principalAssistantActionService.previewForAction(routedId, message, ctx);
+      } catch (err) {
+        if (err instanceof AppError && err.statusCode < 500) throw err;
+        report(err, ctx, `Could not prepare ${routedId}`);
+        return { type: 'text', reply: ACTION_DOWN_REPLY };
+      }
       await remember(ctx, stateForTurn, {
         ...baseOutcome, reply: actionResult.preview.title, intentId: null, pendingAction: { actionId: actionResult.actionId },
       });
@@ -552,6 +696,7 @@ export const principalAssistantService = {
       if (!isDestructive && openaiProvider.isAvailable()) {
         try {
           const aiReply = await openaiProvider.complete({
+            usage: { schoolId: ctx.schoolId, feature: 'principal_assistant' },
             tier: 'fast',
             systemPrompt:
               'You are the SchoolOS AI Copilot assisting a school leader or teacher. Act as a highly efficient administrative co-pilot, not a helpful guide. ' +
@@ -562,7 +707,6 @@ export const principalAssistantService = {
             temperature: 0.3,
             maxTokens: 350,
           });
-          recordUsage(aiReply, ctx.schoolId);
           const text = ensureReply(aiReply.content);
           await remember(ctx, stateForTurn, { ...baseOutcome, reply: text, intentId: null });
           return {
@@ -666,13 +810,13 @@ export const principalAssistantService = {
       } else {
         try {
           const result = await openaiProvider.complete({
+            usage: { schoolId: ctx.schoolId, feature: 'principal_assistant' },
             tier: REASONING_INTENTS.has(intentId) ? 'reasoning' : 'fast',
             systemPrompt: buildWriteUpSystemPrompt(),
             userPrompt: `Data: ${compactJson(data)}\nQuestion: ${message}\nReply in ${hindi ? 'Hindi (Devanagari script)' : 'English'}.`,
             temperature: 0.3,
             maxTokens: 350,
           });
-          recordUsage(result, ctx.schoolId);
           totalTokens += result.totalTokens;
           reply = ensureReply(result.content);
           if (reply === FALLBACK_REPLY) reply = renderGeneric(intentId, data, hindi) ?? plainFallback(data);

@@ -40,7 +40,7 @@ ${replyRules(latestMessage)}
 }
 
 export function buildPlanEditPrompt(
-  role: 'teacher' | 'principal', planContext: string, pending: string | null, latestMessage: string,
+  role: 'teacher' | 'principal', planContext: string, pending: string | null, latestMessage: string, canLookUp = true,
 ): string {
   return `
 You are the planner assistant of a school ERP. A ${role} is looking at one teaching plan and types or speaks a
@@ -64,7 +64,12 @@ Operations:
   "classWork", "homeWork"} edits the Monthly Planner only.
 
 Respond ONLY with JSON:
-{"action":"propose"|"clarify"|"answer"|"not_plan","message":"<text>","options":["..."],"operations":[...]}
+{"action":"propose"|"clarify"|"answer"|"not_plan"${canLookUp ? '|"look_up"' : ''},"message":"<text>","options":["..."],"operations":[...]${canLookUp ? ',"from":"YYYY-MM-DD","to":"YYYY-MM-DD"' : ''}}
+
+${canLookUp ? `- "look_up": you need the details of days that are NOT listed under "Plan days". Give "from" and "to", no wider than
+  needed. You are then asked again with those days. Always do this before changing or describing a day that is
+  not listed, and before asking the user something the plan itself can answer: find the dates in the outline.
+  Counts, first and last dates and unfinished lessons are already in the outline; do not look those up.` : `Every day you can get is listed now. If something is still missing, say in "message" which dates you can cover.`}
 
 - "propose": the request is completely clear. "message" summarises what will change.
 - "clarify": ANY doubt. Ask ONE specific question, with 2-4 short "options" when the choices are known, and
@@ -86,7 +91,7 @@ Respond ONLY with JSON:
   A vague request to change or update the plan or planner is NOT "not_plan": clarify what to change.
 
 Rules:
-- Only use dates that appear in the plan days. Take "today", "tomorrow", weekday names ("Monday", "next
+- Only use dates on which the plan has a day. Take "today", "tomorrow", weekday names ("Monday", "next
   Monday", "somvar") and week ranges from the "Relative dates" list. Do not ask which date such a word means.
   Use another date only if the user says it already passed or gives an explicit date.
 - Homework, class-work, remarks and teaching aid can be written on any period, including a free one. Do not ask

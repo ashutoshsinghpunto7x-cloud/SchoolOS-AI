@@ -101,15 +101,27 @@ export async function resolveNames(schoolId: string, candidates: NameCandidate[]
     const teachers = matches.filter((m) => m.kind === 'teacher');
     const students = matches.filter((m) => m.kind === 'student');
     const pick = (list: Entry[]) => (list.length === 1 ? list[0].fullName : cand.text);
+    // One letter apart is often another child (Rohan / Rehan, Akshat / Akshay). Such a name stays as it
+    // was typed, and the student lookup asks "did you mean…?".
+    const asTyped = (e: Entry) => words.every((w) => e.tokens.includes(w));
     if (cand.honorific || (teachers.length && !students.length)) {
       teacherName ??= teachers.length ? pick(teachers) : cand.text;
     } else if (students.length) {
-      studentName ??= pick(students);
+      const same = students.filter(asTyped);
+      studentName ??= same.length ? pick(same) : cand.text;
     } else {
       studentName ??= cand.text;
     }
   }
   return { studentName, teacherName, checked: true };
+}
+
+/** Students whose name differs from the words typed by at most one letter per word, for "did you mean…?". */
+export async function namesOneLetterAway(schoolId: string, words: string[]): Promise<string[]> {
+  const typed = words.flatMap(tokenize);
+  const index = typed.length ? await load(schoolId) : null;
+  if (!index) return [];
+  return [...new Set(index.entries.filter((e) => e.kind === 'student' && typed.every((w) => e.tokens.some((t) => close(w, t)))).map((e) => e.fullName))].slice(0, 8);
 }
 
 /** "akshay fees" → "Akshay fees": a lone lower-case word is only read as a name once it is capitalised. */

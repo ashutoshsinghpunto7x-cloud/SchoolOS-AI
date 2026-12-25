@@ -73,12 +73,9 @@ export async function getProactiveInsights(ctx: AuthContext): Promise<ProactiveI
 
   // 2. Absent Students Today — Reception, Principal, Admin
   if (['reception', 'principal', 'incharge', 'admin'].includes(role)) {
-    const absentToday = await Attendance.find({
-      schoolId: ctx.schoolId,
-      date: today,
-      status: 'absent',
-      isDeleted: false,
-    })
+    const absentFilter = { schoolId: ctx.schoolId, date: today, status: 'absent', isDeleted: false };
+    const absentCount = await Attendance.countDocuments(absentFilter);
+    const absentToday = await Attendance.find(absentFilter)
       .select('studentName class section')
       .limit(20)
       .lean<{ studentName?: string; class?: string; section?: string }[]>();
@@ -87,7 +84,7 @@ export async function getProactiveInsights(ctx: AuthContext): Promise<ProactiveI
       insights.push({
         id: 'absent-today',
         severity: 'info',
-        title: `${absentToday.length} students marked absent today`,
+        title: `${absentCount} student${absentCount === 1 ? '' : 's'} marked absent today`,
         message: 'Would you like to notify their parents via WhatsApp or the Ward-is-Absent voice call?',
         allowedRoles: ['reception', 'principal', 'incharge', 'admin'],
         suggestedActions: [

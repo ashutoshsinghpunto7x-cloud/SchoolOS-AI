@@ -55,6 +55,18 @@ const DEVANAGARI: Record<string, string> = {
   'कौनसा': 'kaun', 'कौनसी': 'kaun', 'किसी': 'kisi', 'जिन': 'jin', 'जिनकी': 'jin', 'उनकी': 'unki', 'नया': 'new', 'नए': 'new', 'नई': 'new',
   'मुझे': 'mujhe', 'हम': 'hum', 'आप': 'aap', 'बात': 'baat', 'बारे': 'baare', 'अच्छी': 'best', 'खराब': 'worst', 'बहुत': 'very',
   'दिन': 'day', 'दिनों': 'days', 'साल': 'year', 'रिपोर्ट': 'report', 'स्थिति': 'status', 'डिटेल्स': 'details', 'जल्दी': 'jaldi',
+  // English words as Hindi speech-to-text writes them
+  'अब्सेंट': 'absent', 'एब्सेंट': 'absent', 'ऐब्सेंट': 'absent', 'प्रेजेंट': 'present', 'प्रेज़ेंट': 'present', 'अटेंडेंट्स': 'attendance', 'अटेंडेन्स': 'attendance',
+  'अप्रूव': 'approve', 'एप्रूव': 'approve', 'रिजेक्ट': 'reject', 'कैंसिल': 'cancel', 'कैंसल': 'cancel', 'लीव': 'leave',
+  'स्टूडेंट': 'student', 'स्टूडेंट्स': 'students', 'टीचर्स': 'teachers', 'पेरेंट्स': 'parents', 'पैरेंट्स': 'parents', 'पेरेंट': 'parents',
+  'व्हाट्सएप': 'whatsapp', 'व्हाट्सऐप': 'whatsapp', 'व्हाट्सअप': 'whatsapp', 'वॉट्सऐप': 'whatsapp', 'वाट्सएप': 'whatsapp',
+  'डिफॉल्टर्स': 'defaulters', 'डिफॉल्टर': 'defaulters', 'डिफाल्टर': 'defaulters', 'मार्क्स': 'marks', 'रिजल्ट': 'result', 'एग्जाम': 'exam', 'एग्ज़ाम': 'exam',
+  'रिमाइंडर': 'remind', 'रिमाइंड': 'remind', 'शेड्यूल': 'schedule', 'इवेंट': 'event', 'हॉलिडे': 'holiday', 'पीरियड': 'period', 'रखो': 'rakho', 'रखें': 'rakho',
+  'शुक्रिया': 'thanks', 'थैंक्यू': 'thanks', 'थैंक': 'thanks', 'यू': 'you', 'मत': 'mat', 'ना': 'na', 'न': 'na', 'देना': 'dena', 'देनी': 'dena', 'दीजिए': 'do', 'दीजिये': 'do',
+  'सुबह': 'subah', 'शाम': 'shaam', 'दोपहर': 'dopahar', 'बजे': 'baje', 'तारीख': 'tarikh', 'लास्ट': 'last', 'मंथ': 'month', 'वीक': 'week', 'टुडे': 'today',
+  'नर्सरी': 'nursery', 'एलकेजी': 'lkg', 'यूकेजी': 'ukg',
+  'वन': '1', 'टू': '2', 'थ्री': '3', 'फोर': '4', 'फाइव': '5', 'सिक्स': '6', 'सेवन': '7', 'एट': '8', 'नाइन': '9', 'टेन': '10', 'इलेवन': '11', 'ट्वेल्व': '12',
+  'पहली': '1', 'दूसरी': '2', 'तीसरी': '3', 'चौथी': '4', 'पांचवीं': '5', 'पाँचवीं': '5', 'छठी': '6', 'सातवीं': '7', 'आठवीं': '8', 'नौवीं': '9', 'दसवीं': '10', 'ग्यारहवीं': '11', 'बारहवीं': '12',
   'टेस्ट': 'test', 'पेपर': 'paper', 'होमवर्क': 'homework', 'गृहकार्य': 'homework', 'वाला': 'wala', 'चाहिए': 'chahiye',
 };
 
@@ -109,9 +121,12 @@ const LATIN: Record<string, string> = {
 /** Spoken number words → digits (class and period numbers). */
 const NUMBER_WORDS: Record<string, string> = {
   one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12',
-  first: '1', second: '2', third: '3', fourth: '4', fifth: '5', sixth: '6', seventh: '7', eighth: '8', ninth: '9', tenth: '10', eleventh: '11', twelfth: '12',
+  first: '1', second: '2', third: '3', fourth: '4', fifth: '5', sixth: '6', seventh: '7', eighth: '8', ninth: '9', tenth: '10', eleventh: '11', twelfth: '12', thirteenth: '13', fourteenth: '14', fifteenth: '15', sixteenth: '16', seventeenth: '17', eighteenth: '18', nineteenth: '19', twentieth: '20',
   ek: '1', teen: '3', char: '4', chaar: '4', paanch: '5', panch: '5', chhe: '6', che: '6', saat: '7', aath: '8', nau: '9', das: '10', gyarah: '11', barah: '12',
 };
+
+/** Section letters as spoken in Hindi ("6 ए", "सात बी"); only read as letters straight after a class number. */
+const SPOKEN_LETTER: Record<string, string> = { 'ए': 'a', 'बी': 'b', 'सी': 'c', 'डी': 'd', 'ई': 'e', 'एफ': 'f', 'जी': 'g', 'एच': 'h' };
 
 const DEVANAGARI_CHAR = /[\u0900-\u097F]/;
 
@@ -141,11 +156,15 @@ function splitRaw(raw: string): string[] {
 const AMBIGUOUS_NUMBER_WORDS = new Set(['char', 'das', 'nau', 'che', 'ek', 'second']);
 
 export function normalize(message: string): NormalizedText {
-  const raw = message.trim();
-  const rawTokens = splitRaw(raw.replace(/\btime\s+table/gi, 'timetable').replace(/\bdate\s+sheet/gi, 'datesheet'));
+  // Hindi digits are digits too.
+  const raw = message.trim().replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));
+  const rawTokens = splitRaw(raw.replace(/\btime\s+table/gi, 'timetable').replace(/\bdate\s+sheet/gi, 'datesheet').replace(/टाइम\s+टेबल/g, 'टाइमटेबल'));
   const tokens = rawTokens.map((tok, i) => {
     if (DEVANAGARI_CHAR.test(tok)) {
       // Devanagari never takes a Latin case; strip the nukta-free variant only via the table.
+      const before = rawTokens[i - 1] ?? '';
+      if (SPOKEN_LETTER[tok] && (/^\d{1,2}$/.test(before) || /^\d{1,2}$/.test(DEVANAGARI[before] ?? ''))) return SPOKEN_LETTER[tok];
+      if (tok === 'दो' && /^(?:कक्षा|क्लास|class)$/i.test(before)) return '2';
       return DEVANAGARI[tok] ?? tok;
     }
     const low = tok.toLowerCase();

@@ -1,3 +1,4 @@
+import { classNameVariants } from '../../lib/class-name';
 import { communicationRepository, PaginatedCommunications, FindAllOptions } from './communication.repository';
 import {
   initiateCallSchema,
@@ -371,8 +372,10 @@ export const communicationService = {
     };
     if (studentIds && studentIds.length > 0) {
       filter._id = { $in: studentIds };
-    } else if (audience === 'class_parents' && className) {
-      filter.class = className.trim();
+    } else if (audience === 'class_parents') {
+      // No class named is nobody, never the whole school.
+      if (!className?.trim()) return [];
+      filter.class = { $in: classNameVariants(className) };
       if (section?.trim()) filter.section = section.trim().toUpperCase();
     } else if (audience === 'absent_today') {
       // Attendance is dated by the India calendar day; a UTC date is still

@@ -18,7 +18,7 @@ import { WindySnow } from '@/features/principal/winter/WindySnow';
 import { useAccountantHome, usePrintReceipts, useSendFeeReminders } from '../hooks/useAccountantHome';
 import { feeLabel, MODES, useFeeBill, type InvoiceStudent } from '../components/home/InvoiceCard';
 import { PayVendorPanel } from '../components/home/PayVendorPanel';
-import { inr, plural, whenPaid } from '../components/home/ui';
+import { dayLabel, inr, plural, whenPaid } from '../components/home/ui';
 import { parseClassQuery } from '../components/StudentPicker';
 import { ConcessionDialog } from '../components/shell/ConcessionDialog';
 import { DownloadMenu, MenuItem, RailMenu } from '../components/shell/AccountantRail';
@@ -771,8 +771,8 @@ function DefaultersCard({ box, home, onOpen }: { box: Box; home: AccountantHomeD
         <div className="absolute overflow-y-auto wh-scroll" style={{ left: 17, top: 57, width: rx(373) - 17, height: by(151) - 57 }}>
           <p style={{ fontSize: 9.6, color: '#515065' }}>Each parent gets this with their own child&apos;s name and amount.</p>
           <p className="mt-1 rounded-[10px] rounded-tl-[3px] bg-white/80" style={{ padding: '6px 9px', fontSize: 10.4, lineHeight: 1.45, color: '#161d38' }}>
-            Dear Parent, this is a reminder that the school fee of <b>{sample ? inr(sample.amount) : 'the amount'}</b> for{' '}
-            <b>{sample?.studentName ?? 'your child'}</b> is due on <b>{sample?.oldestDue ?? 'the due date'}</b>. Please pay at the school office or online to avoid a late fee.
+            Dear Parent, this is a reminder that school fees of <b>{sample ? inr(sample.amount) : 'the amount'}</b> for{' '}
+            <b>{sample?.studentName ?? 'your child'}</b> are pending. The due date is <b>{sample ? dayLabel(sample.oldestDue) : 'the due date'}</b>. Please pay at the school office. If you have already paid, please ignore this message.
           </p>
         </div>
       )}

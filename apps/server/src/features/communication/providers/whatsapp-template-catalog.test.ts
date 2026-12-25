@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { WHATSAPP_TEMPLATE_CATALOG } from './whatsapp-template-catalog';
-import { META_TEMPLATE_MAP } from './meta-template-map';
+import { META_TEMPLATE_MAP, whatsappTemplateFor } from './meta-template-map';
 import { NOTIFICATION_TYPES } from '../notification-types';
 import { templateBodyParams } from './template-params';
+import { formatFeeAmount, formatFeeDate } from '../fee-format';
 
 // Meta's template rules — a template breaking any of these is rejected at submission.
 describe('WhatsApp template catalog', () => {
@@ -50,7 +51,37 @@ describe('WhatsApp template catalog', () => {
   });
 });
 
+describe('typed notices', () => {
+  const notice = WHATSAPP_TEMPLATE_CATALOG.find((t) => t.name === 'fnic_general_notice')!;
+
+  it('names the child, and falls back to plain text for someone with no child', () => {
+    META_TEMPLATE_MAP.GENERAL_BROADCAST = { templateName: notice.name, languageCode: 'en', paramKeys: notice.paramKeys };
+    try {
+      const parent = { student_name: 'Aarav', class: '10', section: 'A', message: 'Hi' };
+      expect(whatsappTemplateFor('GENERAL_BROADCAST', 'Hi', parent)?.templateName).toBe(notice.name);
+      expect(templateBodyParams(notice.paramKeys, parent).map((p) => p.text)).toEqual(['Aarav', '10 - A', 'Hi']);
+      expect(whatsappTemplateFor('GENERAL_BROADCAST', 'Hi', { message: 'Hi' })).toBeUndefined();
+    } finally {
+      delete META_TEMPLATE_MAP.GENERAL_BROADCAST;
+    }
+  });
+});
+
+describe('fee reminder formatting', () => {
+  it('writes amounts and dates the way parents read them', () => {
+    expect(formatFeeAmount(4500)).toBe('4,500');
+    expect(formatFeeAmount(125000.5)).toBe('1,25,000.50');
+    expect(formatFeeDate('2026-12-19T18:30:00.000Z')).toBe('20 Dec 2026'); // midnight IST
+  });
+});
+
 describe('templateBodyParams', () => {
+  it('flattens line breaks, tabs and long gaps, which Meta rejects', () => {
+    const [p] = templateBodyParams(['message'], { message: 'Dear all,\r\n\r\nSchool is closed\ton      Monday\n- Bring books.\nThank you\n' });
+    expect(p.text).toBe('Dear all, School is closed on Monday. - Bring books. Thank you');
+  });
+
+
   it('derives class_section and never sends an empty parameter', () => {
     expect(templateBodyParams(['student_name', 'class_section', 'date'], { student_name: 'Aarav', class: '10', section: 'A' }))
       .toEqual([{ type: 'text', text: 'Aarav' }, { type: 'text', text: '10 - A' }, { type: 'text', text: '-' }]);

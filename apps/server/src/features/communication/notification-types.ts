@@ -94,22 +94,22 @@ export const NOTIFICATION_TYPES: Record<NotificationType, NotificationTypeMeta> 
   },
   HOLIDAY_ANNOUNCEMENT: {
     label: 'Holiday Announcement',
-    placeholders: ['date', 'occasion', 'school_name'],
+    placeholders: ['date', 'occasion', 'resume_date', 'school_name'],
     defaultChannel: 'whatsapp',
   },
   ADMISSION_FOLLOWUP: {
     label: 'Admission Follow-up',
-    placeholders: ['student_name', 'school_name'],
+    placeholders: ['student_name', 'enquiry_date', 'school_name'],
     defaultChannel: 'whatsapp',
   },
   EMERGENCY_ALERT: {
     label: 'Emergency Alert',
-    placeholders: ['message', 'school_name'],
+    placeholders: ['student_name', 'class', 'section', 'message', 'school_name'],
     defaultChannel: 'whatsapp',
   },
   GENERAL_BROADCAST: {
     label: 'General Broadcast',
-    placeholders: ['message', 'school_name'],
+    placeholders: ['student_name', 'class', 'section', 'message', 'school_name'],
     defaultChannel: 'whatsapp',
   },
   STUDENT_LATE: {

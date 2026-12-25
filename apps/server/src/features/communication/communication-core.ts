@@ -7,6 +7,7 @@ import { META_TEMPLATE_MAP, whatsappTemplateFor } from './providers/meta-templat
 import { templateBodyParams } from './providers/template-params';
 import { renderTemplate } from './templates/template-engine';
 import { INotificationLog } from './notification-log.model';
+import { estimateCharge } from './whatsapp-cost';
 import { NotificationChannel, NotificationType, NOTIFICATION_TYPES } from './notification-types';
 import { logger } from '../../lib/logger';
 
@@ -229,7 +230,7 @@ export async function sendOne(input: SendOneInput): Promise<INotificationLog> {
 
   // Typed text goes inside an approved template only when that template takes
   // the text as its `message` parameter; otherwise it is plain text.
-  const metaTemplate = channel === 'whatsapp' ? whatsappTemplateFor(notificationType, input.overrideBody) : undefined;
+  const metaTemplate = channel === 'whatsapp' ? whatsappTemplateFor(notificationType, input.overrideBody, templateData) : undefined;
 
   let result: { success: boolean; errorMessage?: string; providerMessageId?: string };
   let mediaId: string | undefined;
@@ -260,6 +261,8 @@ export async function sendOne(input: SendOneInput): Promise<INotificationLog> {
     status: result.success ? 'SENT' : 'FAILED',
     sentAt: result.success ? new Date() : undefined,
     errorMessage: result.errorMessage,
+    metaMessageId: result.providerMessageId,
+    ...(channel === 'whatsapp' && result.success ? estimateCharge(notificationType, !!templateName) : {}),
     payload: { body, templateId, templateName, mediaId, providerMessageId: result.providerMessageId },
   });
 }
@@ -293,7 +296,7 @@ export async function retryOne(log: INotificationLog): Promise<INotificationLog>
   const result = await provider.sendText({ to: log.phoneNumber, body });
 
   const updated = result.success
-    ? await notificationLogRepository.markSent(log._id.toString(), result.providerMessageId)
+    ? await notificationLogRepository.markSent(log._id.toString(), result.providerMessageId, log.channel === 'whatsapp' ? estimateCharge(log.notificationType, false) : undefined)
     : await notificationLogRepository.markFailed(log._id.toString(), result.errorMessage ?? 'Retry failed');
 
   return updated ?? log;

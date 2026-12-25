@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Search, X } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { SiriMiniOrb } from './CompanionBuddy';
 import {
@@ -10,6 +10,8 @@ import {
 } from './companionConfigs';
 import { TeacherAssistantWidget } from './TeacherAssistantWidget';
 import { AccountantAssistantWidget } from './AccountantAssistantWidget';
+import { useStaffChat } from './useStaffAssistant';
+import { StaffChatLog } from './StaffAnswerView';
 import { useMobileFloatingPanelStyle } from '@/hooks/useMobileViewport';
 
 function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
@@ -20,6 +22,9 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
   const navigate = useNavigate();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const { turns, send, clear, busy } = useStaffChat();
+  const chatting = turns.length > 0 || busy;
 
   const currentRoute = useMemo(() => findCompanionRoute(config, pathname), [config, pathname]);
 
@@ -62,6 +67,20 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (open) bodyRef.current?.scrollTo({ top: chatting ? bodyRef.current.scrollHeight : 0 });
+  }, [open, turns, busy, chatting]);
+
+  /** A page's own name opens it; anything else is a question. */
+  const submit = (text: string) => {
+    const q = text.trim();
+    if (!q || busy) return;
+    const page = config.routes.find((r) => r.label.toLowerCase() === q.toLowerCase());
+    if (page) { go(page.path); return; }
+    setQuery('');
+    void send(q);
+  };
+
   const go = (path: string) => {
     setOpen(false);
     setQuery('');
@@ -86,6 +105,15 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
                 Assistant
               </h2>
             </div>
+            {chatting && (
+              <button
+                type="button"
+                onClick={clear}
+                className="ml-auto mr-1 h-7 px-2.5 rounded-full text-[12px] font-medium text-[#55607A] hover:text-[#1B2A4E] hover:bg-[#F5F1E8] cursor-pointer"
+              >
+                New chat
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -96,8 +124,10 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
             </button>
           </div>
 
-          <div className="p-3.5 flex-1 overflow-y-auto space-y-3 min-h-0 bg-[#FBF8F3]/60">
-            {currentRoute && (
+          <div ref={bodyRef} className="p-3.5 flex-1 overflow-y-auto space-y-3 min-h-0 bg-[#FBF8F3]/60">
+            {chatting && <StaffChatLog turns={turns} busy={busy} onOpen={go} onPick={submit} />}
+
+            {!chatting && currentRoute && (
               <div className="rounded-2xl bg-white border border-[#E8E2D6] px-3.5 py-2.5">
                 <p className="m-0 text-[11px] font-semibold uppercase tracking-wider text-[#7B859D]">
                   Current Page
@@ -113,9 +143,10 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
               </div>
             )}
 
+            {(!chatting || (query.trim() && filteredRoutes.length > 0)) && (
             <div className="space-y-1.5">
               <p className="m-0 px-1 text-[11px] font-semibold uppercase tracking-wider text-[#7B859D]">
-                Quick Jump
+                {query.trim() ? 'Pages' : 'Quick Jump'}
               </p>
               <div className="space-y-1">
                 {filteredRoutes.slice(0, 8).map((r) => (
@@ -136,27 +167,38 @@ function QuickGuideAssistant({ config }: { config: CompanionConfig }) {
                 ))}
                 {filteredRoutes.length === 0 && (
                   <p className="m-0 px-2 py-4 text-center text-[12.5px] text-[#7B859D]">
-                    No matching screens found.
+                    Press Enter to ask the assistant.
                   </p>
                 )}
               </div>
             </div>
+            )}
           </div>
 
-          <div className="p-2.5 bg-white border-t border-[#EFEAE0] shrink-0">
-            <div className="flex items-center gap-2 bg-[#FBF8F3] border border-[#E8E2D6] focus-within:border-[#1B2A4E]/40 focus-within:bg-white rounded-full px-3.5 py-1.5 transition-colors">
-              <Search className="w-3.5 h-3.5 text-[#7B859D] shrink-0" aria-hidden="true" />
+          <form
+            onSubmit={(e) => { e.preventDefault(); submit(query); }}
+            className="p-2.5 bg-white border-t border-[#EFEAE0] shrink-0"
+          >
+            <div className="flex items-center gap-2 bg-[#FBF8F3] border border-[#E8E2D6] focus-within:border-[#1B2A4E]/40 focus-within:bg-white rounded-full pl-3.5 pr-1.5 py-1.5 transition-colors">
               <input
-                type="search"
+                type="text"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find any page…"
-                aria-label="Find any page"
+                placeholder="Ask a question or find a page…"
+                aria-label="Ask a question or find a page"
                 className="flex-1 min-w-0 bg-transparent text-[13px] text-[#1B2A4E] placeholder:text-[#8A93A8] outline-none"
               />
+              <button
+                type="submit"
+                disabled={!query.trim() || busy}
+                aria-label="Ask"
+                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors bg-[#1B2A4E] hover:bg-[#15223E] text-white cursor-pointer disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF] disabled:cursor-default"
+              >
+                <ArrowUp className="w-4 h-4" strokeWidth={2.2} aria-hidden="true" />
+              </button>
             </div>
-          </div>
+          </form>
           </div>
         </div>
       )}

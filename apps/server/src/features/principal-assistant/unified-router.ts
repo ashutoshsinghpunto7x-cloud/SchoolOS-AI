@@ -25,6 +25,8 @@ interface Option {
 }
 
 export interface RouteOptions {
+  /** Who the routing call is counted under (Ops Centre → AI Usage). */
+  schoolId?: string;
   navigation: Option[];
   actions: Option[];
   intents: Option[];
@@ -121,6 +123,7 @@ export async function routeMessage(
   }
 
   const result = await openaiProvider.complete({
+    usage: { schoolId: opts.schoolId, feature: 'principal_assistant' },
     systemPrompt: buildPrompt(list),
     userPrompt: contextHint ? `Earlier context: ${contextHint}\nMessage: ${message}` : message,
     temperature: 0,

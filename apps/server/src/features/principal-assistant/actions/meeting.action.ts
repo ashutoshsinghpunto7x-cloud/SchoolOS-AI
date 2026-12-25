@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { attendanceRepository } from '../../attendance/attendance.repository';
-import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField } from '../action-registry';
+import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField, cardNotes } from '../action-registry';
+import { dateField, optionalTime, timeField } from '../action-fields';
+import { ValidationError } from '../../../middlewares/errorHandler';
 import { AuthContext } from '../../../lib/auth-context';
 import { PERMISSIONS } from '../../../lib/permissions';
 import { eventService } from '../../events/event.service';
@@ -13,9 +15,6 @@ import { notifyStaffMeetingCreated } from '../action-notify';
 // Reuses eventService.createEvent untouched (EventType already has
 // 'staff_meeting'), proving the engine calls real feature services rather
 // than reimplementing business logic.
-
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_REGEX = /^\d{2}:\d{2}$/;
 
 function tomorrowISO(): string {
   // Noon UTC of India's today, so adding a day can never slip across a date boundary.
@@ -38,9 +37,9 @@ function timeRangesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: s
 
 export const meetingActionParamsSchema = z.object({
   title: z.string().trim().min(1).max(200).default('Staff Meeting'),
-  date: z.string().regex(DATE_REGEX, 'Expected YYYY-MM-DD').default(tomorrowISO),
-  startTime: z.string().regex(TIME_REGEX, 'Expected HH:MM').default('10:00'),
-  endTime: z.string().regex(TIME_REGEX, 'Expected HH:MM').optional(),
+  date: dateField(tomorrowISO),
+  startTime: timeField('10:00'),
+  endTime: optionalTime,
   location: z.string().trim().max(500).default('Conference Hall'),
   audience: z.array(z.enum(['all', 'teachers', 'staff'])).min(1).default(['teachers']),
   agenda: z.string().trim().max(2000).default(''),
@@ -48,6 +47,11 @@ export const meetingActionParamsSchema = z.object({
 });
 
 export type MeetingActionParams = z.infer<typeof meetingActionParamsSchema>;
+
+const meetingStops = (p: MeetingActionParams) => [
+  p.date < attendanceRepository.todayString() && 'That date has already passed. Press Edit to choose another.',
+  !!p.endTime && p.endTime <= p.startTime && 'The meeting ends before it starts. Press Edit to correct the time.',
+];
 
 interface MeetingPreviewData {
   endTime: string;
@@ -138,6 +142,7 @@ Fields:
         value: `${preview.attendeeCount} teacher${preview.attendeeCount === 1 ? '' : 's'}`,
         type: 'text',
         editable: false,
+        live: true,
       },
       { key: 'agenda', label: 'Agenda', value: params.agenda, type: 'textarea', editable: true },
       {
@@ -148,8 +153,6 @@ Fields:
         editable: true,
         options: [
           { value: 'app', label: 'App' },
-          { value: 'whatsapp', label: 'WhatsApp' },
-          { value: 'email', label: 'Email' },
         ],
       },
     ];
@@ -157,11 +160,17 @@ Fields:
     return {
       title: 'Staff Meeting',
       fields,
-      warnings: preview.warnings.length ? preview.warnings : undefined,
+      ...cardNotes(meetingStops(params), [
+        ...preview.warnings,
+        params.notifyChannels.some((c) => c !== 'app') && 'Teachers are told in the app only. WhatsApp and email are not sent for meetings yet.',
+        !params.notifyChannels.includes('app') && 'Nobody will be told in the app.',
+      ]),
     };
   },
 
   async execute(ctx: AuthContext, params: MeetingActionParams): Promise<MeetingActionResult> {
+    const problem = meetingStops(params).find(Boolean);
+    if (problem) throw new ValidationError(problem);
     const endTime = params.endTime ?? addMinutes(params.startTime, 45);
 
     const event = await eventService.createEvent(

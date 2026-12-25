@@ -6,6 +6,7 @@ import { LLMCompletionOutput } from '../ai/providers/llm/llm-provider.interface'
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { dateContext, dropUnstatedSection } from './action-params';
 import { localActionParams } from './action-local-params';
+import { readDecision } from './action-wording';
 import { routeLocally } from './nlu/local-router';
 import { logger } from '../../lib/logger';
 
@@ -21,8 +22,11 @@ export interface PreviewField {
   key: string;
   label: string;
   value: unknown;
-  type: 'text' | 'date' | 'time' | 'multiselect' | 'textarea';
+  /** 'choice' is one tap out of `options`. */
+  type: 'text' | 'date' | 'time' | 'multiselect' | 'textarea' | 'choice';
   editable: boolean;
+  /** Changes by itself while the card is open (how many are reached), so a new value is not a different card. */
+  live?: true;
   options?: { value: string; label: string }[];
 }
 
@@ -30,6 +34,19 @@ export interface ActionPreview {
   title: string;
   fields: PreviewField[];
   warnings?: string[];
+  /** Why this cannot be confirmed as it stands. The button is off, and execute refuses with these words. */
+  blocked?: string;
+  /** The one record it changes, so a different one can never take its place unseen. */
+  target?: string;
+  /** Fingerprint of what was shown; sent back with Confirm. */
+  stamp?: string;
+}
+
+/** What stops the card first, then what is only worth knowing. */
+export function cardNotes(problems: (string | undefined | false)[], notes: (string | undefined | false)[] = []): Pick<ActionPreview, 'warnings' | 'blocked'> {
+  const stop = problems.filter((p): p is string => !!p);
+  const all = [...stop, ...notes.filter((n): n is string => !!n)];
+  return { ...(stop.length ? { blocked: stop[0] } : {}), warnings: all.length ? all : undefined };
 }
 
 export interface ActionResultSummary {
@@ -81,7 +98,7 @@ do not invent an action id that isn't in the list above.
 }
 
 /** Classifies a free-text message against the action registry. Returns UNSUPPORTED_ACTION if none match. */
-export async function classifyAction(message: string, actions: AnyActionDefinition[]): Promise<ActionClassification> {
+export async function classifyAction(message: string, actions: AnyActionDefinition[], schoolId: string): Promise<ActionClassification> {
   const none: LLMCompletionOutput = { content: '', model: 'none', promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 };
   // The local router first: no tokens, and it still works when the AI service is down.
   const localTop = routeLocally(message, attendanceRepository.todayString()).candidates.find((c) => c.kind === 'action');
@@ -90,11 +107,12 @@ export async function classifyAction(message: string, actions: AnyActionDefiniti
   let result: LLMCompletionOutput;
   try {
     result = await openaiProvider.complete({
-    systemPrompt: buildActionRouterSystemPrompt(actions),
-    userPrompt: message,
-    temperature: 0,
-    maxTokens: 30,
-    jsonResponse: true,
+      usage: { schoolId, feature: 'principal_assistant' },
+      systemPrompt: buildActionRouterSystemPrompt(actions),
+      userPrompt: message,
+      temperature: 0,
+      maxTokens: 30,
+      jsonResponse: true,
     });
   } catch {
     return { actionId: UNSUPPORTED_ACTION, usage: none };
@@ -134,6 +152,7 @@ export interface ParamExtraction<TParams> {
 export async function extractActionParams<TParams>(
   message: string,
   action: ActionDefinition<TParams, unknown, unknown>,
+  schoolId: string,
 ): Promise<ParamExtraction<TParams>> {
   const systemPrompt = `
 You extract structured parameters for the "${action.id}" action from a school Principal's
@@ -157,6 +176,7 @@ did not state.
   let result: LLMCompletionOutput;
   try {
     result = await openaiProvider.complete({
+      usage: { schoolId, feature: 'principal_assistant' },
       systemPrompt,
       userPrompt: message,
       temperature: 0,
@@ -178,6 +198,8 @@ did not state.
 
   const cleaned = stripNullish(raw);
   dropUnstatedSection(cleaned, message);
+  // A refusal read by code always wins: the model must never turn "don't approve" into an approval.
+  if ('decision' in cleaned && readDecision(message) === 'reject') cleaned.decision = 'reject';
   const parsed = action.paramsSchema.safeParse({ ...(local as Record<string, unknown>), ...cleaned });
   // Every action's paramsSchema must supply a default for every field, so this
   // fallback always succeeds even when extraction returns nothing usable.

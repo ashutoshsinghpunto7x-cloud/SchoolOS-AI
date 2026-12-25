@@ -26,6 +26,10 @@ export interface INotificationLog extends Document {
   deliveredAt?: Date;
   readAt?: Date;
   metaMessageId?: string;
+  // WhatsApp only: see whatsapp-cost.ts
+  waCategory?: string;
+  costInr?: number;
+  costConfirmed?: boolean;
   errorMessage?: string;
   retryCount: number;
   // What was actually sent (rendered body + template placeholders used) — kept
@@ -61,6 +65,9 @@ const notificationLogSchema = new Schema<INotificationLog>(
     deliveredAt: { type: Date },
     readAt: { type: Date },
     metaMessageId: { type: String },
+    waCategory: { type: String },
+    costInr: { type: Number },
+    costConfirmed: { type: Boolean },
     errorMessage: { type: String },
     retryCount: { type: Number, default: 0, min: 0 },
     payload: { type: Schema.Types.Mixed, default: {} },
@@ -75,6 +82,7 @@ notificationLogSchema.index({ schoolId: 1, createdAt: -1 });
 notificationLogSchema.index({ schoolId: 1, notificationType: 1, createdAt: -1 });
 notificationLogSchema.index({ schoolId: 1, status: 1, createdAt: -1 });
 notificationLogSchema.index({ schoolId: 1, studentId: 1, createdAt: -1 });
+notificationLogSchema.index({ createdAt: -1 }); // Ops Centre: every school at once
 notificationLogSchema.index({ bulkJobId: 1 });
 notificationLogSchema.index({ metaMessageId: 1 }); // webhook status-update lookups
 // Idempotency guard — at most one log per (schoolId, notificationType, sourceId).

@@ -112,7 +112,8 @@ const INTENT_RULES: Rule[] = [
     && !x.cls && !x.name && !foreign(x, 'FEE'), 3)),
   I('FEE_COLLECTION_PERCENTAGE', (x) => when(all(x, 'FEE', 'PERCENT') && !has(x, 'HIGH', 'LOW', 'CLASS') && !x.cls && !x.name && !foreign(x, 'FEE'), 4)),
   I('OVERDUE_FEES_COUNT', (x) => when(all(x, 'OVERDUE', 'COUNT') && !has(x, 'WHO', 'LIST') && !x.cls && !x.name && !foreign(x, 'FEE'), 4)),
-  I('FEE_DEFAULTERS', (x) => when((has(x, 'DEFAULTER') || (all(x, 'FEE', 'PENDING') && (has(x, 'WHO', 'LIST', 'STUDENT') || x.cls))
+  // "fees of class 7B": what that class still owes. The whole-school totals would answer another question.
+  I('FEE_DEFAULTERS', (x) => when((has(x, 'DEFAULTER') || (has(x, 'FEE') && x.cls && !collected(x) && !has(x, 'SUMMARY', 'PERCENT', 'TREND', 'OVERDUE', 'HIGH', 'LOW', 'SEND', 'REMIND')) || (all(x, 'FEE', 'PENDING') && (has(x, 'WHO', 'LIST', 'STUDENT') || x.cls))
     || (has(x, 'OVERDUE') && has(x, 'LIST', 'WHO', 'CLASS'))) && !has(x, 'LOW') && !(has(x, 'HIGH') && !has(x, 'DEFAULTER'))
     && !x.name && !foreign(x, 'FEE'), 4)),
   I('HIGHEST_FEE_COLLECTION_CLASS', (x) => when(has(x, 'FEE') && collected(x) && has(x, 'HIGH') && has(x, 'CLASS', 'WHO') && !has(x, 'LOW', 'PENDING') && !foreign(x, 'FEE'), 4.5)),
@@ -199,6 +200,9 @@ function collected(x: Ctx): boolean {
 }
 
 // ── Actions (always previewed and approved before anything changes) ────────
+const HALF_DAY = /\bhalf[\s-]?days?\b|\baadhe\s+din\b/;
+/** "kaam zyada hai" is a reason, not a job to hand out. */
+const BUSY = /\bkaam\s+(?:bahut|bohot|itna|kaafi|kafi)?\s*(?:zyada|jyada|hai|h)\b|\b(?:zyada|jyada|bahut|bohot)\s+kaam\b/;
 const ACTION_RULES: Rule[] = [
   A('REVIEW_STUDENT_CHANGE_REQUEST', (x) => when(has(x, 'CHANGE_REQUEST') && has(x, 'APPROVE', 'REJECT'), 6)),
   A('REVIEW_PURCHASE_REQUEST', (x) => when(has(x, 'PURCHASE') && has(x, 'APPROVE', 'REJECT'), 5.5)),
@@ -208,7 +212,11 @@ const ACTION_RULES: Rule[] = [
     || when(/^\s*(?:please\s+)?(?:select|shortlist|hire)\b/.test(x.t) && x.name, 5)),
   A('REVIEW_LEAVE_REQUEST', (x) => when(has(x, 'LEAVE') && has(x, 'APPROVE', 'REJECT') && !has(x, 'STUDENT', 'EXCUSED'),
     has(x, 'REJECT') || x.tName || /\bapprove\b|\bmanzoor\b/.test(x.t) ? 5.5 : 4.5)
-    || when(has(x, 'LEAVE') && x.tName && /\b(?:de\s+do|dedo)\b/.test(x.t), 5.5)),
+    // "Priya ne half day maanga hai, mana kar do": a half day is leave too.
+    || when(HALF_DAY.test(x.t) && has(x, 'APPROVE', 'REJECT') && !has(x, 'STUDENT', 'EXCUSED', 'MARK'), 6)
+    || when(has(x, 'LEAVE') && x.tName && /\b(?:de\s+do|dedo)\b/.test(x.t), 5.5)
+    // "Anjali ki leave cancel karo": a named person's request is being refused.
+    || when(all(x, 'LEAVE', 'CANCEL') && x.name && !has(x, 'STUDENT', 'HOLIDAY'), 5)),
   A('MARK_STUDENT_EXCUSED', (x) => when(has(x, 'MARK') && has(x, 'EXCUSED') && !x.tName, 5.5)
     || when(has(x, 'LEAVE') && /\b(?:de\s+do|dedo|do\s+do)\b/.test(x.t) && !x.tName && !has(x, 'REJECT'), has(x, 'STUDENT') ? 5.5 : 4.5)),
   A('MARK_TEACHER_ABSENT', (x) => when(all(x, 'MARK', 'ABSENT') && !has(x, 'STUDENT', 'ALL', 'PARENT'), 5)),
@@ -217,18 +225,22 @@ const ACTION_RULES: Rule[] = [
   A('SEND_WHATSAPP_BROADCAST', (x) => when(has(x, 'WHATSAPP') && (has(x, 'SEND', 'PARENT', 'ALL') || /^\s*whatsapp\b/.test(x.t)) && !has(x, 'CREDITS'), 5)),
   A('CALL_PARENTS_BROADCAST', (x) => when(has(x, 'CALL') && (has(x, 'PARENT', 'ALL') || /\beveryone\b/.test(x.t)) && !has(x, 'FOLLOWUP', 'ENQUIRY'), 5)),
   A('SEND_NOTICE', (x) => when((has(x, 'NOTICE') && (has(x, 'SEND') || /\b(post|daal|daalo|bhej|bhejo)\b/.test(x.t)))
-    || (has(x, 'PARENT') && has(x, 'SEND', 'MESSAGE') && !has(x, 'WHATSAPP', 'CALL', 'REMIND')), 4.5)),
-  A('ASSIGN_RECEPTION_TASK', (x) => when((has(x, 'TASK') && (has(x, 'RECEPTION') || x.name)) || (has(x, 'SEND') && has(x, 'ENQUIRY', 'FOLLOWUP') && !has(x, 'PARENT')), 5.5)),
+    || (has(x, 'PARENT') && has(x, 'SEND', 'MESSAGE') && !has(x, 'WHATSAPP', 'CALL', 'REMIND')), 4.5)
+    // "send message to all teachers saying …" is a notice; a private message is for one person or desk.
+    || when(all(x, 'ALL', 'TEACHER') && has(x, 'SEND', 'MESSAGE') && !x.name && !has(x, 'WHATSAPP', 'CALL', 'REMIND', 'TASK', 'MEETING'), 5.5)),
+  A('ASSIGN_RECEPTION_TASK', (x) => when((has(x, 'TASK') && !BUSY.test(x.t) && (has(x, 'RECEPTION') || x.name)) || (has(x, 'SEND') && has(x, 'ENQUIRY', 'FOLLOWUP') && !has(x, 'PARENT')), 5.5)),
   A('SEND_STAFF_MESSAGE', (x) => when(has(x, 'MESSAGE', 'SEND') && (x.tName || has(x, 'TEACHER', 'STAFF', 'RECEPTION') || (x.name && has(x, 'MESSAGE')))
     && !has(x, 'PARENT', 'NOTICE', 'REMIND', 'TASK', 'WHATSAPP', 'CALL'), 4.5)),
-  A('SCHEDULE_STAFF_MEETING', (x) => when(has(x, 'MEETING') && (has(x, 'CREATE') || /\b(call|arrange|bulao)\b/.test(x.t)) && !has(x, 'PARENT', 'MESSAGE', 'NOTICE', 'SEND'), 5)),
+  A('SCHEDULE_STAFF_MEETING', (x) => when(has(x, 'MEETING') && (has(x, 'CREATE') || /\b(call|arrange|bulao|rakho|keep)\b/.test(x.t) || (has(x, 'STAFF', 'TEACHER') && !!x.s.date && /\d\s?(?:am|pm|baje)\b/.test(x.t))) && !has(x, 'PARENT', 'MESSAGE', 'NOTICE', 'SEND'), 5)),
   A('EDIT_EVENT', (x) => when(has(x, 'EVENT', 'HOLIDAY') && has(x, 'EDIT', 'CANCEL') && !has(x, 'PERIOD'), 5.5)),
   A('CREATE_EVENT', (x) => when((has(x, 'EVENT', 'HOLIDAY') || (has(x, 'LEAVE') && /\bcalendar\b/.test(x.t))) && (has(x, 'CREATE') || /\b(daal|daalo)\b/.test(x.t))
     && !has(x, 'EDIT', 'CANCEL', 'NOTICE', 'MESSAGE', 'SEND', 'MEETING'), 5)),
   A('MOVE_TIMETABLE_PERIOD', (x) => when(has(x, 'EDIT') && (has(x, 'PERIOD') || x.s.period !== null) && !has(x, 'EVENT'), 5.5)),
   A('ASSIGN_SUBSTITUTE', (x) => when(has(x, 'SUBSTITUTE') && has(x, 'ASSIGN'), 5.5)
     || when(has(x, 'ASSIGN') && x.name && x.cls && x.s.period !== null && !x.s.subject, 5)),
-  A('SET_TIMETABLE_PERIOD', (x) => when(has(x, 'ASSIGN') && has(x, 'PERIOD') && !!x.s.subject && !has(x, 'SUBSTITUTE', 'EDIT'), 5)),
+  A('SET_TIMETABLE_PERIOD', (x) => when(has(x, 'ASSIGN') && has(x, 'PERIOD') && !!x.s.subject && !has(x, 'SUBSTITUTE', 'EDIT'), 5)
+    // "clear period 4 of 8A"
+    || when(/\b(?:clear|empty|khali)\b/.test(x.t) && x.cls && (x.s.period !== null || has(x, 'PERIOD')) && !has(x, 'WHO', 'TEACHER', 'FEE'), 6)),
 ];
 
 // ── Screens ─────────────────────────────────────────────────────────────────
@@ -314,7 +326,7 @@ export function routeLocally(message: string, today: string): LocalRoute {
   const schoolTopic = DOMAINS.some((d) => c.has(d)) || ['ATTEND', 'STUDENT', 'TEACHER', 'PARENT', 'STAFF', 'SEND', 'CALL', 'NOTICE', 'MESSAGE'].some((k) => c.has(k as Concept));
   if (SMALL_TALK.test(n.text) && !schoolTopic) return { ...base, decision: { kind: 'unsupported', id: null }, unsupportedReason: 'out_of_scope', candidates: [] };
 
-  const strongImperative = /^(?:please\s+|pls\s+|kindly\s+)?(?:send|notify|broadcast|remind|approve|reject|decline|mark|assign|appoint|create|add|schedule|set\s+up|cancel|move|reschedule|call|whatsapp|message|text|post|select|shortlist|tell(?!\s+me\b)|ask(?!\s+me\b))\b/.test(n.text);
+  const strongImperative = /^(?:please\s+|pls\s+|kindly\s+)?(?:(?:don'?t|do\s+not|never)\s+)?(?:clear|empty|staff\s+meeting|teachers?\s+meeting|send|notify|broadcast|remind|approve|reject|decline|mark|assign|appoint|create|add|schedule|set\s+up|cancel|move|reschedule|call|whatsapp|message|text|post|select|shortlist|tell(?!\s+me\b)|ask(?!\s+me\b))\b/.test(n.text);
   // "whatsapp credits left" is a question about the account, not a broadcast.
   const asksForBalance = c.has('CREDITS');
   const x: Ctx = {

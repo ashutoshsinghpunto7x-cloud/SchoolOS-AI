@@ -2,6 +2,11 @@ import OpenAI, { toFile } from 'openai';
 import { ISTTProvider, TranscribeInput, TranscribeOutput } from './stt-provider.interface';
 import { env } from '../../../../config/env';
 import { logger } from '../../../../lib/logger';
+import { WHISPER_USD_PER_MINUTE } from '../../ai-models';
+import { aiUsageRepository } from '../../ai.repository';
+
+/** Charged by length, which the reply does not give: worked out from a browser recording's usual size. */
+const BYTES_PER_MINUTE = 16_000 * 60;
 
 let _client: OpenAI | null = null;
 
@@ -37,7 +42,13 @@ export const openaiWhisperProvider: ISTTProvider = {
         model: 'whisper-1',
       });
 
-      logger.info('[OpenAiWhisperProvider] Translation OK', { durationMs: Date.now() - start });
+      const durationMs = Date.now() - start;
+      logger.info('[OpenAiWhisperProvider] Translation OK', { durationMs });
+      aiUsageRepository.record({
+        provider: 'openai', aiModel: 'whisper-1', promptTokens: 0, completionTokens: 0, totalTokens: 0,
+        estimatedCostUsd: (input.buffer.length / BYTES_PER_MINUTE) * WHISPER_USD_PER_MINUTE,
+        durationMs, feature: input.usage.feature, schoolId: input.usage.schoolId ?? 'SHARED',
+      });
 
       return { text: response.text };
     } catch (err) {

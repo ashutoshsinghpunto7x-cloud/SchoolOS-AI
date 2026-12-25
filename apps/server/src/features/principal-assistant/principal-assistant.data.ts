@@ -23,10 +23,13 @@ export interface TeacherCounts {
   teachersTotal: number;
 }
 
+/** `shared`: every class with this same figure. */
+interface ClassExtreme { class: string; section: string; percentage: number; shared: { class: string; section: string }[] }
+
 export interface ClassExtremes {
   date: string;
-  highestAttendanceClass: { class: string; section: string; percentage: number } | null;
-  lowestAttendanceClass: { class: string; section: string; percentage: number } | null;
+  highestAttendanceClass: ClassExtreme | null;
+  lowestAttendanceClass: ClassExtreme | null;
 }
 
 export type FullAttendanceSummary = StudentCounts & TeacherCounts & ClassExtremes;
@@ -78,16 +81,20 @@ export const principalAssistantData = {
     const today = attendanceRepository.todayString();
     const breakdown = (await attendanceRepository.getClassBreakdown(ctx.schoolId, today)).filter((c) => c.total > 0);
 
-    const highest = breakdown.length ? breakdown.reduce((a, b) => (b.attendanceRate > a.attendanceRate ? b : a)) : null;
-    const lowest = breakdown.length ? breakdown.reduce((a, b) => (b.attendanceRate < a.attendanceRate ? b : a)) : null;
+    breakdown.sort((a, b) => a.class.localeCompare(b.class, undefined, { numeric: true }) || a.section.localeCompare(b.section));
+    // Several classes often share the same figure; all of them are named.
+    const at = (rate: number) => breakdown.filter((c) => c.attendanceRate === rate).map((c) => ({ class: c.class, section: c.section }));
+    const rates = breakdown.map((c) => c.attendanceRate);
+    const [highest] = breakdown.filter((c) => c.attendanceRate === Math.max(...rates));
+    const [lowest] = breakdown.filter((c) => c.attendanceRate === Math.min(...rates));
 
     return {
       date: today,
       highestAttendanceClass: highest
-        ? { class: highest.class, section: highest.section, percentage: highest.attendanceRate }
+        ? { class: highest.class, section: highest.section, percentage: highest.attendanceRate, shared: at(highest.attendanceRate) }
         : null,
       lowestAttendanceClass: lowest
-        ? { class: lowest.class, section: lowest.section, percentage: lowest.attendanceRate }
+        ? { class: lowest.class, section: lowest.section, percentage: lowest.attendanceRate, shared: at(lowest.attendanceRate) }
         : null,
     };
   },

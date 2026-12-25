@@ -38,6 +38,10 @@ function listReply(headline: string, lines: string[], l: Lang, total?: number): 
 
 const withNote = (text: string, d: D) => (str(d.note) ? `${text}\n${d.note}` : text);
 
+/** Before the first class is marked, "0 absent" would sound like good news. */
+const NOT_MARKED = (l: Lang) => pick(l, 'No class has attendance marked yet today.', 'आज अभी किसी कक्षा की उपस्थिति दर्ज नहीं हुई है।');
+const sharedClasses = (c: D): string[] | null => (Array.isArray(c.shared) && c.shared.length > 1 ? (c.shared as D[]).map((x) => cls(x.class, x.section)) : null);
+
 // ── Bespoke templates ────────────────────────────────────────────────────────
 const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
   ATTENDANCE_SUMMARY: (d, l) => {
@@ -58,12 +62,12 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     }
     return lines.join('\n');
   },
-  STUDENT_PRESENT_COUNT: (d, l) => num(d.studentsPresent) === null ? null
+  STUDENT_PRESENT_COUNT: (d, l) => num(d.studentsPresent) === null ? null : d.studentsTotal === 0 ? NOT_MARKED(l)
     : pick(l, `${d.studentsPresent} of ${d.studentsTotal} students are present today.`, `आज ${d.studentsTotal} में से ${d.studentsPresent} छात्र उपस्थित हैं।`),
-  STUDENT_ABSENT_COUNT: (d, l) => num(d.studentsAbsent) === null ? null
+  STUDENT_ABSENT_COUNT: (d, l) => num(d.studentsAbsent) === null ? null : d.studentsTotal === 0 ? NOT_MARKED(l)
     : pick(l, `${plural(d.studentsAbsent as number, 'student is', 'students are')} absent today${num(d.studentsOnLeave) ? ` (${d.studentsOnLeave} more on approved leave)` : ''}.`,
       `आज ${d.studentsAbsent} छात्र अनुपस्थित हैं${num(d.studentsOnLeave) ? ` (${d.studentsOnLeave} स्वीकृत छुट्टी पर)` : ''}।`),
-  ATTENDANCE_PERCENTAGE: (d, l) => num(d.attendanceRate) === null ? null
+  ATTENDANCE_PERCENTAGE: (d, l) => num(d.attendanceRate) === null ? null : d.studentsTotal === 0 ? NOT_MARKED(l)
     : pick(l, `Today's student attendance is ${d.attendanceRate}% (${d.studentsPresent} of ${d.studentsTotal} present).`,
       `आज की छात्र उपस्थिति ${d.attendanceRate}% है (${d.studentsTotal} में से ${d.studentsPresent} उपस्थित)।`),
   TEACHER_ATTENDANCE: (d, l) => num(d.teachersPresent) === null ? null
@@ -73,12 +77,16 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     : pick(l, `${plural(d.teachersAbsent as number, 'teacher is', 'teachers are')} absent today.`, `आज ${d.teachersAbsent} शिक्षक अनुपस्थित हैं।`),
   HIGHEST_ATTENDANCE_CLASS: (d, l) => {
     const c = d.highestAttendanceClass as D | null;
-    if (!c) return pick(l, 'No class has attendance marked yet today.', 'आज अभी किसी कक्षा की उपस्थिति दर्ज नहीं हुई है।');
+    if (!c) return NOT_MARKED(l);
+    const same = sharedClasses(c);
+    if (same) return pick(l, `Classes ${same.join(', ')} share the highest attendance today: ${c.percentage}%.`, `आज सबसे अधिक उपस्थिति कक्षा ${same.join(', ')} की है: ${c.percentage}%।`);
     return pick(l, `Class ${cls(c.class, c.section)} has the highest attendance today: ${c.percentage}%.`, `आज सबसे अधिक उपस्थिति कक्षा ${cls(c.class, c.section)} की है: ${c.percentage}%।`);
   },
   LOWEST_ATTENDANCE_CLASS: (d, l) => {
     const c = d.lowestAttendanceClass as D | null;
-    if (!c) return pick(l, 'No class has attendance marked yet today.', 'आज अभी किसी कक्षा की उपस्थिति दर्ज नहीं हुई है।');
+    if (!c) return NOT_MARKED(l);
+    const same = sharedClasses(c);
+    if (same) return pick(l, `Classes ${same.join(', ')} share the lowest attendance today: ${c.percentage}%.`, `आज सबसे कम उपस्थिति कक्षा ${same.join(', ')} की है: ${c.percentage}%।`);
     return pick(l, `Class ${cls(c.class, c.section)} has the lowest attendance today: ${c.percentage}%.`, `आज सबसे कम उपस्थिति कक्षा ${cls(c.class, c.section)} की है: ${c.percentage}%।`);
   },
   ABSENT_TEACHERS_LIST: (d, l) => {
@@ -92,6 +100,7 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     const list = arr<D>(d.absentStudents);
     const n = num(d.absentCount) ?? list.length;
     const where = str(d.classFilter) ? pick(l, ` in Class ${d.classFilter}`, ` कक्षा ${d.classFilter} में`) : '';
+    if (!n && d.marked === false) return where ? pick(l, `No attendance is marked${where} today.`, `आज${where} कोई उपस्थिति दर्ज नहीं हुई है।`) : NOT_MARKED(l);
     if (!n) return withNote(pick(l, `No students are marked absent${where} today.`, `आज${where} कोई छात्र अनुपस्थित दर्ज नहीं है।`), d);
     const lines = list.map((s) => `${s.name} (${cls(s.class, s.section)})`);
     return withNote(listReply(pick(l, `${plural(n, 'student is', 'students are')} absent${where} today:`, `आज${where} ${n} छात्र अनुपस्थित हैं:`), lines, l, n), d);

@@ -45,6 +45,17 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   OPENAI_REASONING_MODEL: z.string().default('gpt-4o'),
+  // The in-app assistant's brain (features/assistant-brain); both must support tool calling in Chat
+  // Completions. SIMPLE answers direct questions, the other one the hard ones and anything SIMPLE
+  // was not sure of. OpenAI switches these two off on 2027-01-14; ai/ai-models.ts then moves to
+  // gpt-6-luna and gpt-6-sol by itself. Test those first and set them here when they pass.
+  OPENAI_ASSISTANT_SIMPLE_MODEL: z.string().default('gpt-4.1-mini'),
+  OPENAI_ASSISTANT_MODEL: z.string().default('gpt-4.1'),
+  // What one school's assistant may spend per day (USD) unless the Ops Centre sets another figure.
+  ASSISTANT_DAILY_LIMIT_USD: z.coerce.number().min(0).default(0.5),
+  // Meta's price per delivered WhatsApp message in India, before GST (checked 2026-12-25). Change them when Meta does.
+  WHATSAPP_RATE_UTILITY_INR: z.coerce.number().min(0).default(0.115),
+  WHATSAPP_RATE_MARKETING_INR: z.coerce.number().min(0).default(0.8631),
   // Caps how many OpenAI calls this server instance has in flight at once, across every
   // concurrent teacher/job — the actual defense against a burst of extraction jobs blowing
   // through the org's shared tokens-per-minute budget (a per-job concurrency cap alone doesn't
@@ -70,6 +81,8 @@ const envSchema = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   // Arbitrary string this server expects back from Meta during webhook (GET) verification.
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+  // The Meta app's App Secret. Meta signs every webhook with it; without it we refuse them all.
+  WHATSAPP_APP_SECRET: z.string().trim().optional(),
   WHATSAPP_API_VERSION: z.string().default('v21.0'),
   // Ops Center Performance Testing — path to the k6 binary. Defaults to
   // relying on PATH (winget install -e --id GrafanaLabs.k6), override if k6

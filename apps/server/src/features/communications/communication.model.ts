@@ -100,5 +100,6 @@ communicationSchema.index({ schoolId: 1, createdAt: -1 });
 communicationSchema.index({ schoolId: 1, type: 1, createdAt: -1 });
 communicationSchema.index({ schoolId: 1, status: 1, createdAt: -1 });
 communicationSchema.index({ status: 1 }); // for webhook lookups
+communicationSchema.index({ 'metadata.metaMessageId': 1 }, { partialFilterExpression: { 'metadata.metaMessageId': { $type: 'string' } } }); // WhatsApp delivery reports
 
 export const Communication = mongoose.model<ICommunication>('Communication', communicationSchema);

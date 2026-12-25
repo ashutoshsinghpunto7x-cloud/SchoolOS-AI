@@ -2,6 +2,8 @@
 // Every LLM (OpenAI, Gemini, Claude, Grok) must implement this contract.
 // Business logic calls this interface — never a concrete provider directly.
 
+export interface AiCallTag { schoolId?: string; feature: string; communicationId?: string; conversationId?: string }
+
 export interface LLMCompletionInput {
   systemPrompt: string;
   userPrompt: string;
@@ -11,12 +13,12 @@ export interface LLMCompletionInput {
   jsonResponse?: boolean;
   /** Optional image (data URI) to attach for vision-capable models. */
   imageDataUri?: string;
-  /** Optional explicit model name or complexity tier ('fast' => gpt-4o-mini, 'reasoning' => gpt-4o). */
+  /** Optional explicit model name or complexity tier ('fast' => OPENAI_MODEL, 'reasoning' => OPENAI_REASONING_MODEL). */
   model?: string;
   tier?: 'fast' | 'reasoning';
-  /** When given, the provider records this call's tokens and cost itself,
-   *  tagged with the feature, so no caller can forget to (four callers did). */
-  usage?: { schoolId?: string; feature: string };
+  /** Who the call is for. Required: the provider writes down every call's cost under it (Ops Centre →
+   *  AI Usage). Leave schoolId out only for work shared by all schools, such as translations. */
+  usage: AiCallTag;
 }
 
 export interface LLMCompletionOutput {
@@ -30,10 +32,40 @@ export interface LLMCompletionOutput {
   finishReason?: string;
 }
 
+/** A function the model may ask to have run. It only names it; the caller's own code decides and does the work. */
+export interface LLMTool {
+  name: string;
+  description: string;
+  /** JSON schema of the arguments. */
+  parameters: Record<string, unknown>;
+}
+
+export interface LLMToolCall { id: string; name: string; arguments: string }
+
+export type LLMChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; toolCalls?: LLMToolCall[] }
+  | { role: 'tool'; toolCallId: string; content: string };
+
+export interface LLMChatInput {
+  model?: string;
+  messages: LLMChatMessage[];
+  tools: LLMTool[];
+  /** 'required' = must use a tool this turn; 'none' = must answer in words. */
+  toolChoice: 'auto' | 'required' | 'none';
+  maxTokens?: number;
+  /** Gives up after this long. A chat turn is better answered another way than kept waiting. */
+  timeoutMs?: number;
+  usage: AiCallTag;
+}
+
+export interface LLMChatOutput extends LLMCompletionOutput { toolCalls: LLMToolCall[] }
+
 export interface ILLMProvider {
   readonly name: string;
   readonly model: string;
   isAvailable(): boolean;
   complete(input: LLMCompletionInput): Promise<LLMCompletionOutput>;
+  chat?(input: LLMChatInput): Promise<LLMChatOutput>;
   embed?(texts: string[], model?: string, dimensions?: number): Promise<number[][]>;
 }

@@ -1,6 +1,6 @@
-import { aiConversationRepository, aiUsageRepository } from './ai.repository';
+import { aiConversationRepository } from './ai.repository';
 import { IAiConversation } from './ai.model';
-import { openaiProvider, estimateCost } from './providers/llm/openai.provider';
+import { openaiProvider } from './providers/llm/openai.provider';
 import { vapiProvider } from './providers/voice/vapi.provider';
 import { promptLibrary } from './prompts/prompt.library';
 import { vapiWebhookSchema } from './ai.validation';
@@ -289,9 +289,9 @@ export const aiService = {
     schoolId: string
   ): Promise<{ summary: string; recommendation?: string; nextFollowUp?: string }> {
     const template = promptLibrary.get(conv.promptId);
-    const start = Date.now();
 
     const result = await openaiProvider.complete({
+      usage: { schoolId, feature: 'call_summary', communicationId: conv.communicationId, conversationId: conv._id.toString() },
       systemPrompt: `You are an AI analyst for ${env.SCHOOL_NAME}.
 Analyze this phone call transcript and return a JSON object with:
 - "summary": 1-2 sentence plain-English summary of the call outcome
@@ -304,22 +304,6 @@ Return ONLY valid JSON. No markdown.`,
       temperature: 0.2,
       maxTokens: 300,
       jsonResponse: true,
-    });
-
-    const durationMs = Date.now() - start;
-
-    // Fire-and-forget usage record
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs,
-      communicationId: conv.communicationId,
-      conversationId: conv._id.toString(),
-      schoolId,
     });
 
     auditService.log({

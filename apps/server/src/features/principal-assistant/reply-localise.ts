@@ -32,6 +32,12 @@ const PRESENCE: Record<string, string> = {
   'on approved leave': 'स्वीकृत छुट्टी पर', late: 'देर से', 'half day': 'आधा दिन', 'leave approved': 'स्वीकृत छुट्टी',
 };
 
+const CHECKS: Record<string, string> = {
+  'student attendance': 'छात्र उपस्थिति', 'periods without a teacher': 'बिना शिक्षक वाले पीरियड', 'leave requests': 'छुट्टी अनुरोध', 'mock tests': 'मॉक टेस्ट', exams: 'परीक्षाएँ',
+  maintenance: 'मरम्मत', 'admission follow-ups': 'प्रवेश फॉलो-अप', stock: 'स्टॉक', 'teachers on leave': 'छुट्टी पर शिक्षक', 'purchases and expenses': 'खरीद और खर्च',
+  events: 'कार्यक्रम', visitors: 'आगंतुक',
+};
+
 type Rule = [RegExp, string | ((m: string[]) => string)];
 const DAY = '(today|on .+?)';
 
@@ -40,6 +46,8 @@ const RULES: Rule[] = [
   [/^Hi\. Ask about attendance.*$/, 'नमस्ते। उपस्थिति, फीस, अंक, फॉलो-अप के बारे में पूछिए, या शिक्षकों/अभिभावकों को संदेश भेजने को कहिए।'],
   [/^I couldn't put an answer together.*$/, 'अभी इसका जवाब तैयार नहीं हो पाया। कृपया फिर से कोशिश करें या सवाल दूसरे शब्दों में पूछें।'],
   [/^I couldn't reach that data just now.*$/, 'अभी यह जानकारी नहीं मिल पाई, इसलिए मैं अंदाज़ा नहीं लगाऊँगा। थोड़ी देर में फिर कोशिश करें।'],
+  [/^I couldn't prepare that just now.*$/, 'अभी यह तैयार नहीं हो पाया। कुछ भी भेजा या बदला नहीं गया है। थोड़ी देर में फिर कोशिश करें।'],
+  [/^That is taking longer than it should.*$/, 'इसमें ज़रूरत से ज़्यादा समय लग रहा है। थोड़ी देर में फिर पूछिए।'],
   [/^You don't have access to that information\.$/, 'आपको यह जानकारी देखने की अनुमति नहीं है।'],
   [/^Would you like to see today's attendance.*$/, 'आज की उपस्थिति किसकी देखनी है — छात्रों की, शिक्षकों की, या दोनों की?'],
   [/^Which list do you want.*$/, 'कौन सी सूची चाहिए — अनुपस्थित छात्र या अनुपस्थित शिक्षक?'],
@@ -113,12 +121,14 @@ const RULES: Rule[] = [
   [/^The system tracks candidates per position.*$/, 'ये वे पद हैं जिनके लिए अभी उम्मीदवार प्रक्रिया में हैं।'],
 
   // Alerts
+  [/^Not checked just now, please ask again in a moment: (.+)\.$/, (m) => `अभी इनकी जाँच नहीं हो पाई, थोड़ी देर में फिर पूछिए: ${m[1].split(', ').map((x) => CHECKS[x] ?? x).join(', ')}।`],
   [/^Nothing needs your attention right now\.$/, 'अभी ऐसा कुछ नहीं है जिस पर आपका ध्यान चाहिए।'],
   [/^(\d+) things? needs? your attention:$/, (m) => `${m[1]} बातों पर आपका ध्यान चाहिए:`],
   [/^URGENT$/, 'ज़रूरी'], [/^TO CHECK$/, 'देखने लायक'],
   [/^(\d+) periods? today (?:has|have) no teacher.*$/, (m) => `आज ${m[1]} पीरियड में शिक्षक नहीं है (छुट्टी या अनुपस्थिति) — सब्स्टीट्यूट लगाइए।`],
   [/^Student attendance today is only (\d+)%\.$/, (m) => `आज छात्र उपस्थिति केवल ${m[1]}% है।`],
   [/^(\d+) exams? starting within 2 days: (.+)\.$/, (m) => `2 दिन के अंदर ${m[1]} परीक्षा शुरू: ${m[2]}।`],
+  [/^(\d+) leave requests? for today or tomorrow still needs? your decision\.$/, (m) => `आज या कल की ${m[1]} छुट्टी के अनुरोध पर आपका निर्णय बाकी है।`],
   [/^(\d+) leave requests? ha(?:s|ve) been waiting more than 2 days\.$/, (m) => `${m[1]} छुट्टी अनुरोध 2 दिन से ज़्यादा समय से बाकी हैं।`],
   [/^(\d+) mock tests? waiting for your approval\.$/, (m) => `${m[1]} मॉक टेस्ट आपकी स्वीकृति के लिए बाकी हैं।`],
   [/^(\d+) urgent\/high-priority maintenance requests? .*$/, (m) => `${m[1]} ज़रूरी मरम्मत अनुरोध अभी खुले हैं।`],

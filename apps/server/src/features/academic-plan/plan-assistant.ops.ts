@@ -5,6 +5,7 @@
 // this same function, so what they approve is exactly what gets written.
 
 import { z } from 'zod';
+import { planMessages, PlanLang } from './plan-assistant.messages';
 import type { IAcademicPlanDay, IAcademicPlanMonthlyRow } from './academic-plan.model';
 
 const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD');
@@ -67,6 +68,8 @@ export interface ApplyInput {
   dateKeyOf: (date: Date) => string;
   /** Next open teaching slot after a date, for carrying unfinished work forward. */
   nextOpenDate?: (after: Date, taken: Date[]) => Date | null;
+  /** Language of the errors. */
+  lang?: PlanLang;
 }
 
 export interface ApplyResult {
@@ -136,6 +139,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
   const days: IAcademicPlanDay[] = input.days.map((d) => ({ ...d }));
   const monthlyRows: IAcademicPlanMonthlyRow[] = input.monthlyRows.map((r) => ({ ...r }));
   const errors: string[] = [];
+  const say = planMessages(input.lang ?? 'en');
   const monthlyChanges: PlanChange[] = [];
 
   const indexByKey = new Map<string, number>();
@@ -144,11 +148,11 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
   const findDay = (key: string): IAcademicPlanDay | null => {
     const i = indexByKey.get(key);
     if (i === undefined) {
-      errors.push(`There is no period on ${key} in this plan.`);
+      errors.push(say.noPeriod(key));
       return null;
     }
     if (days[i].blockType === 'assessment') {
-      errors.push(`${key} is set by an exam's own dates, so it can't be changed here.`);
+      errors.push(say.examDay(key));
       return null;
     }
     return days[i];
@@ -162,7 +166,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
       if (op.chapterName) {
         const chapter = chapters.find((c) => sameName(c.name, op.chapterName!));
         if (!chapter) {
-          errors.push(`I couldn't find a chapter called "${op.chapterName}" for this subject.`);
+          errors.push(say.noChapter(op.chapterName));
           continue;
         }
         if (!day.chapterName || !sameName(day.chapterName, chapter.name)) {
@@ -197,7 +201,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
       const b = findDay(op.toDate);
       if (!a || !b) continue;
       if (isEmptyBuffer(contentOf(a)) && isEmptyBuffer(contentOf(b))) {
-        errors.push(`${op.fromDate} and ${op.toDate} are both free periods, so there is nothing to swap.`);
+        errors.push(say.bothFree(op.fromDate, op.toDate));
         continue;
       }
       const contentA = contentOf(a);
@@ -207,7 +211,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
       const day = findDay(op.date);
       if (!day) continue;
       if (day.blockType === 'buffer') {
-        errors.push(`${op.date} is a free period, so there is no lesson to mark.`);
+        errors.push(say.nothingToMark(op.date));
         continue;
       }
       if (day.status === op.status) continue;
@@ -229,7 +233,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
       const start = findDay(op.fromDate);
       if (!start) continue;
       if (isEmptyBuffer(contentOf(start))) {
-        errors.push(`${op.fromDate} is a free period, so there is no lesson to push forward.`);
+        errors.push(say.nothingToShift(op.fromDate));
         continue;
       }
       const from = new Date(start.date).getTime();
@@ -241,7 +245,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
         .sort((x, y) => new Date(x.date).getTime() - new Date(y.date).getTime());
 
       if (slots[0] !== start) {
-        errors.push(`The lesson on ${op.fromDate} can't be pushed forward (it is finished or tied to an exam).`);
+        errors.push(say.fixedLesson(op.fromDate));
         continue;
       }
 
@@ -256,10 +260,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
         }
       }
       if (absorbed < op.by) {
-        errors.push(
-          `There ${absorbed === 1 ? 'is only 1 free period' : `are only ${absorbed} free periods`} after ${op.fromDate}, ` +
-          `so the lessons can't be pushed forward by ${op.by}.`,
-        );
+        errors.push(say.noRoom(op.fromDate, absorbed, op.by));
         continue;
       }
       // A free period with every other lesson field cleared.
@@ -274,7 +275,7 @@ export function applyPlanOperations(input: ApplyInput): ApplyResult {
         && new Date(d.date).toISOString().slice(0, 7) === op.monthKey
         && sameName(d.chapterName ?? (d.blockType === 'revision' ? 'Revision' : ''), op.chapterName));
       if (!inMonth) {
-        errors.push(`"${op.chapterName}" is not scheduled in ${op.monthKey}.`);
+        errors.push(say.notThatMonth(op.chapterName, op.monthKey));
         continue;
       }
       const name = inMonth.chapterName ?? 'Revision';

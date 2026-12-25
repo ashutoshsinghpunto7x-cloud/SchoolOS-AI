@@ -1,3 +1,4 @@
+import { usageAlerts } from './ops-usage.service';
 import { opsRepository } from './ops.repository';
 import { auditRepository } from '../audit/audit.repository';
 import { getSecurityEvents, getSecuritySummary } from '../../lib/security-events';
@@ -251,6 +252,7 @@ export const opsService = {
     // number and flags a school when they've silently drifted apart — see
     // consistency-checks.ts for why this exists.
     candidates.push(...(await runConsistencyChecks(schools)));
+    candidates.push(...(await usageAlerts()));
 
     const states = await AlertState.find({ alertKey: { $in: candidates.map((c) => c.alertKey) } }).lean();
     const stateByKey = new Map(states.map((s) => [s.alertKey, s]));

@@ -22,6 +22,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Test Engine', path: '/ops/test-engine' },
   { label: 'Schools', path: '/ops/schools' },
   { label: 'Database', path: '/ops/database' },
+  { label: 'AI Usage', path: '/ops/ai-usage' },
   { label: 'Communications', path: '/ops/communications' },
   { label: 'Security Center', path: '/ops/security' },
   { label: 'Logs', path: '/ops/logs' },

@@ -24,11 +24,12 @@ export const whatsAppCloudLegacyProvider: ICommunicationProvider = {
             communicationId: payload.communicationId,
             errorMessage: result.errorMessage,
           });
-          return Communication.findByIdAndUpdate(payload.communicationId, { $set: { status: 'FAILED' } });
+          return Communication.findByIdAndUpdate(payload.communicationId, { $set: { status: 'FAILED', metadata: { errorMessage: result.errorMessage } } });
         }
         logger.info('[WhatsAppCloudLegacy] Message sent', { communicationId: payload.communicationId });
         return Communication.findByIdAndUpdate(payload.communicationId, {
-          $set: { status: 'COMPLETED', metadata: { metaMessageId: result.providerMessageId } },
+          // Plain text, so a "service" message: free unless Meta reports otherwise (webhook.service).
+          $set: { status: 'COMPLETED', metadata: { metaMessageId: result.providerMessageId, waCategory: 'service', costInr: 0, costConfirmed: false } },
         });
       })
       .catch((err: unknown) => {

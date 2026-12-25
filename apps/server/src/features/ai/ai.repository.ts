@@ -51,10 +51,10 @@ export const aiConversationRepository = {
 type CreateUsageData = Pick<
   IAiUsage,
   'provider' | 'aiModel' | 'promptTokens' | 'completionTokens' | 'totalTokens' | 'estimatedCostUsd' | 'schoolId'
-> & Partial<Pick<IAiUsage, 'durationMs' | 'communicationId' | 'conversationId' | 'feature'>>;
+> & Partial<Pick<IAiUsage, 'durationMs' | 'communicationId' | 'conversationId' | 'feature' | 'cachedTokens' | 'failure'>>;
 
 export const aiUsageRepository = {
-  /** Fire-and-forget — never awaited by callers. */
+  /** Fire-and-forget. Called by the AI providers for every call; callers never do it themselves. */
   record(data: CreateUsageData): void {
     AiUsage.create(data).catch(() => {
       // Usage logging must never fail silently-loudly — absorb errors here

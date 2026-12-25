@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { principalAssistantController } from './principal-assistant.controller';
 import { authenticate } from '../../middlewares/authenticate';
 import { authorize } from '../../middlewares/authorize';
+import { assistantLimiter } from '../../middlewares/rateLimiter';
 
 const router = Router();
 
@@ -16,7 +17,7 @@ router.get(
 
 router.use(authorize('admin', 'principal'));
 
-router.post('/chat', principalAssistantController.chat);
+router.post('/chat', assistantLimiter, principalAssistantController.chat);
 router.post('/reset', principalAssistantController.reset);
 router.post('/export', principalAssistantController.exportAnswer);
 router.post('/action/preview', principalAssistantController.previewAction);

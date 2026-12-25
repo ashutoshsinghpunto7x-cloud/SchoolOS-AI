@@ -1,7 +1,6 @@
 import { randomUUID } from 'crypto';
 import { createHash } from 'crypto';
-import { openaiProvider, estimateCost } from '../ai/providers/llm/openai.provider';
-import { aiUsageRepository } from '../ai/ai.repository';
+import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { usageEventRepository } from '../../lib/usage-event.repository';
 import { ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
@@ -720,20 +719,8 @@ async function completeQuestionsWithRetry(
 
   for (let attempt = 0; attempt <= MAX_RETRIES_ON_TRUNCATION; attempt++) {
     const { systemPrompt, userPrompt } = buildPrompts(attemptCount);
-    const start = Date.now();
     const maxTokens = structuringTokenBudget(attemptCount, headroom);
-    const result = await openaiProvider.complete({ systemPrompt, userPrompt, temperature: 0.2, maxTokens, jsonResponse: true });
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs: Date.now() - start,
-      schoolId: ctx.schoolId,
-    });
+    const result = await openaiProvider.complete({ usage: { schoolId: ctx.schoolId, feature: 'question_bank' }, systemPrompt, userPrompt, temperature: 0.2, maxTokens, jsonResponse: true });
 
     const truncated = result.finishReason === 'length';
     const parsed = tryParseQuestions(result.content);
@@ -873,20 +860,8 @@ async function completeDirectExtractionWithRetry(
 
   for (let attempt = 0; attempt <= MAX_RETRIES_ON_TRUNCATION; attempt++) {
     const { systemPrompt, userPrompt } = buildPrompts(attemptCount);
-    const start = Date.now();
     const maxTokens = structuringTokenBudget(attemptCount, headroom) + PAGE_TEXT_TOKEN_ALLOWANCE;
-    const result = await openaiProvider.complete({ systemPrompt, userPrompt, imageDataUri, temperature: 0.2, maxTokens, jsonResponse: true });
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs: Date.now() - start,
-      schoolId: ctx.schoolId,
-    });
+    const result = await openaiProvider.complete({ usage: { schoolId: ctx.schoolId, feature: 'question_bank' }, systemPrompt, userPrompt, imageDataUri, temperature: 0.2, maxTokens, jsonResponse: true });
 
     const truncated = result.finishReason === 'length';
     const parsed = tryParseDirectExtraction(result.content, pageNumber);

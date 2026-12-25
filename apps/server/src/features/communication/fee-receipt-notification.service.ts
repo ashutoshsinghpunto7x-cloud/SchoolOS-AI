@@ -4,6 +4,7 @@ import { studentRepository } from '../students/student.repository';
 import { schoolSettingsService } from '../school-settings/school-settings.service';
 import { generateReceiptPdf } from '../fees/fee-receipt-pdf.service';
 import { sendOne, sendWhatsAppAttachmentTemplate } from './communication-core';
+import { estimateCharge } from './whatsapp-cost';
 import { notificationLogRepository } from './notification-log.repository';
 import { INotificationLog } from './notification-log.model';
 import { AuthContext } from '../../lib/auth-context';
@@ -183,6 +184,7 @@ export const feeReceiptNotificationService = {
       success: attempt.success,
       providerMessageId: attempt.providerMessageId,
       errorMessage: attempt.errorMessage,
+      charge: estimateCharge(NOTIFICATION_TYPE, true),
       payload: { templateName: attempt.templateName, mediaId: attempt.mediaId, providerMessageId: attempt.providerMessageId },
     });
 

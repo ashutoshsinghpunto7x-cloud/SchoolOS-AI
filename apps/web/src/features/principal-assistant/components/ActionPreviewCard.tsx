@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, AlertTriangle, X, Check, Pencil } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AssistantMessage } from '../hooks/usePrincipalAssistant';
@@ -16,10 +16,45 @@ interface ActionPreviewCardProps {
 // Generic renderer for every AI action type: the field list and its types
 // come entirely from the backend's describePreview() — this component never
 // needs action-specific branches as new actions are registered.
-function FieldInput({ field, onChange }: { field: PreviewField; onChange: (value: unknown) => void }) {
+const labelOf = (field: PreviewField, value: unknown) => field.options?.find((o) => o.value === value)?.label ?? String(value ?? '');
+const shown = (field: PreviewField) => (Array.isArray(field.value) ? field.value : [field.value]).map((v) => labelOf(field, v)).join(', ') || '—';
+
+/** One of a few answers, tapped. Long ones (a leave with its dates) take a line each. */
+function ChoiceButtons({ field, onChange, disabled }: { field: PreviewField; onChange: (value: unknown) => void; disabled?: boolean }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={field.label}>
+      {field.options?.map((opt) => {
+        const active = field.value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            aria-pressed={active}
+            disabled={disabled}
+            onClick={() => { if (!active) onChange(opt.value); }}
+            className={cn(
+              'min-h-[36px] px-3 py-1.5 rounded-2xl text-left text-xs font-medium border transition-colors disabled:opacity-50',
+              active ? 'bg-[#1B2A4E] border-[#1B2A4E] text-white' : 'bg-white border-[#CFC7B6] text-[#1B2A4E] hover:border-[#1B2A4E]',
+            )}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Typed text not yet handed over, by field: some phones keep the box focused when a button is tapped, so leaving it is not enough. */
+type Unsent = Map<string, () => void>;
+interface InputProps { field: PreviewField; onChange: (value: unknown) => void; labelledBy: string; unsent: Unsent }
+
+function FieldInput({ field, onChange, labelledBy, unsent }: InputProps) {
   if (!field.editable) {
-    return <div className="text-sm text-gray-700">{String(field.value)}</div>;
+    return <div className="text-sm text-gray-700">{shown(field)}</div>;
   }
+
+  if (field.type === 'choice') return <ChoiceButtons field={field} onChange={onChange} />;
 
   if (field.type === 'multiselect' && field.options) {
     const selected = Array.isArray(field.value) ? (field.value as string[]) : [];
@@ -49,25 +84,14 @@ function FieldInput({ field, onChange }: { field: PreviewField; onChange: (value
     );
   }
 
-  if (field.type === 'textarea') {
-    return (
-      <textarea
-        value={String(field.value ?? '')}
-        onChange={(e) => onChange(e.target.value)}
-        rows={2}
-        className="w-full text-sm rounded-lg border border-gray-200 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300 resize-none"
-      />
-    );
-  }
-
-  return <DraftInput field={field} onChange={onChange} />;
+  return <DraftInput field={field} onChange={onChange} labelledBy={labelledBy} unsent={unsent} />;
 }
 
 // Keeps what the user is typing in local state and only sends it to the server
 // on blur / Enter. Committing on every keystroke fired one re-preview per
 // character; out-of-order responses then overwrote the box and left stray
 // characters (e.g. section "A" became "Aa") in the saved params.
-function DraftInput({ field, onChange }: { field: PreviewField; onChange: (value: unknown) => void }) {
+function DraftInput({ field, onChange, labelledBy, unsent }: InputProps) {
   const serverValue = String(field.value ?? '');
   const [draft, setDraft] = useState(serverValue);
   const [lastServer, setLastServer] = useState(serverValue);
@@ -76,15 +100,27 @@ function DraftInput({ field, onChange }: { field: PreviewField; onChange: (value
     setDraft(serverValue);
   }
   const inputType = field.type === 'date' ? 'date' : field.type === 'time' ? 'time' : 'text';
-  const commit = () => { if (draft !== serverValue) onChange(draft); };
+  const commit = () => {
+    unsent.delete(field.key);
+    if (draft !== serverValue) onChange(draft);
+  };
+  useEffect(() => {
+    if (draft !== serverValue) unsent.set(field.key, () => onChange(draft));
+    else unsent.delete(field.key);
+  });
+  const look = 'w-full text-sm rounded-lg border border-gray-200 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300';
+  if (field.type === 'textarea') {
+    return <textarea aria-labelledby={labelledBy} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} rows={3} className={`${look} resize-none`} />;
+  }
   return (
     <input
+      aria-labelledby={labelledBy}
       type={inputType}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') commit(); }}
-      className="w-full text-sm rounded-lg border border-gray-200 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300"
+      className={look}
     />
   );
 }
@@ -92,6 +128,17 @@ function DraftInput({ field, onChange }: { field: PreviewField; onChange: (value
 export const ActionPreviewCard = ({ message, onEditField, onApprove, onCancel }: ActionPreviewCardProps) => {
   const [editing, setEditing] = useState(false);
   const isExecuting = message.status === 'executing';
+  const isChecking = message.status === 'editing';
+  const cannotConfirm = isExecuting || isChecking || !!message.unchecked || !!message.preview.blocked;
+  const ids = useId();
+  const unsent = useRef<Unsent>(new Map()).current;
+  /** Hands over anything still only typed. True when there was something. */
+  const sendTyped = () => {
+    const waiting = [...unsent.values()];
+    unsent.clear();
+    waiting.forEach((send) => send());
+    return waiting.length > 0;
+  };
 
   return (
     <div className="w-full rounded-2xl border border-[#E8E2D6] bg-white overflow-hidden">
@@ -99,7 +146,8 @@ export const ActionPreviewCard = ({ message, onEditField, onApprove, onCancel }:
         <span className="text-[13px] font-semibold text-[#1B2A4E]">{message.preview.title}</span>
         <button
           type="button"
-          onClick={() => setEditing((v) => !v)}
+          onClick={() => { sendTyped(); setEditing((v) => !v); }}
+          disabled={isExecuting}
           className="flex items-center gap-1 text-xs font-medium text-[#55607A] hover:text-[#1B2A4E]"
         >
           <Pencil className="w-3 h-3" /> {editing ? 'Done' : 'Edit'}
@@ -116,13 +164,15 @@ export const ActionPreviewCard = ({ message, onEditField, onApprove, onCancel }:
 
         {message.preview.fields.map((field) => (
           <div key={field.key} className="grid grid-cols-3 gap-3 items-start">
-            <span className="text-xs font-medium text-gray-500 pt-1.5">{field.label}</span>
+            <span id={`${ids}-${field.key}`} className="text-xs font-medium text-gray-500 pt-1.5">{field.label}</span>
             <div className="col-span-2">
               {editing ? (
-                <FieldInput field={field} onChange={(value) => onEditField(message.id, field.key, value)} />
+                <FieldInput field={field} unsent={unsent} labelledBy={`${ids}-${field.key}`} onChange={(value) => onEditField(message.id, field.key, value)} />
+              ) : field.type === 'choice' && !field.value ? (
+                <ChoiceButtons field={field} disabled={isExecuting || isChecking} onChange={(value) => onEditField(message.id, field.key, value)} />
               ) : (
-                <div className="text-sm text-gray-800">
-                  {Array.isArray(field.value) ? field.value.join(', ') : String(field.value ?? '—')}
+                <div className="text-sm text-gray-800 whitespace-pre-line break-words">
+                  {shown(field)}
                 </div>
               )}
             </div>
@@ -145,12 +195,13 @@ export const ActionPreviewCard = ({ message, onEditField, onApprove, onCancel }:
         </button>
         <button
           type="button"
-          onClick={() => onApprove(message.id)}
-          disabled={isExecuting}
+          // Text typed a moment ago is checked and shown first; Confirm then saves exactly what is on the card.
+          onClick={() => { if (!sendTyped()) onApprove(message.id); }}
+          disabled={cannotConfirm}
           className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-[#1B2A4E] hover:bg-[#15223E] disabled:opacity-60"
         >
-          {isExecuting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-          {isExecuting ? 'Saving…' : 'Confirm'}
+          {isExecuting || isChecking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+          {isExecuting ? 'Saving…' : isChecking ? 'Checking…' : 'Confirm'}
         </button>
       </div>
     </div>

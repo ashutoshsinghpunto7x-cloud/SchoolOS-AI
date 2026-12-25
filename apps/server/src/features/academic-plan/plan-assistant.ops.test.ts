@@ -14,7 +14,7 @@ const PLAN: IAcademicPlanDay[] = [
   day('2026-12-04', { blockType: 'assessment', examName: 'Unit Test' }),
 ];
 
-const apply = (operations: PlanOperation[], nextOpenDate?: (after: Date) => Date | null) =>
+const apply = (operations: PlanOperation[], nextOpenDate?: (after: Date) => Date | null, lang?: 'en' | 'hi') =>
   applyPlanOperations({
     days: PLAN,
     monthlyRows: [],
@@ -22,6 +22,7 @@ const apply = (operations: PlanOperation[], nextOpenDate?: (after: Date) => Date
     chapters: [{ id: 'a', name: 'Algebra' }, { id: 'g', name: 'Geometry' }],
     dateKeyOf: (d) => d.toISOString().slice(0, 10),
     nextOpenDate,
+    lang,
   });
 
 describe('applyPlanOperations', () => {
@@ -63,7 +64,33 @@ describe('applyPlanOperations', () => {
 
   it('will not push further than the free periods allow, or move a finished lesson', () => {
     expect(apply([{ type: 'postpone', fromDate: '2026-12-01', by: 2 }]).errors[0]).toContain('only 1 free period');
-    expect(apply([{ type: 'postpone', fromDate: '2026-11-30', by: 1 }]).errors[0]).toContain("can't be pushed");
+    expect(apply([{ type: 'postpone', fromDate: '2026-11-30', by: 1 }]).errors[0]).toContain("can't be moved forward");
+  });
+
+  it('explains why in plain words, in the language asked, with dates people read', () => {
+    const why = (op: PlanOperation, lang: 'en' | 'hi') => apply([op], undefined, lang).errors[0];
+    const full: PlanOperation = { type: 'postpone', fromDate: '2026-12-01', by: 2 };
+    expect(why(full, 'en')).toBe("There is only 1 free period after Tue 1 December, so the lessons can't be moved forward by 2. I can move them by 1 if you like.");
+    expect(why(full, 'hi')).toContain('मंगल 1 दिसंबर के बाद सिर्फ़ 1 पीरियड खाली है');
+
+    const noneFree = (lang: 'en' | 'hi') => applyPlanOperations({
+      days: PLAN.filter((d) => d.blockType !== 'buffer'), monthlyRows: [], chapters: [], lang,
+      operations: [{ type: 'postpone', fromDate: '2026-12-01', by: 1 }], dateKeyOf: (d) => d.toISOString().slice(0, 10),
+    }).errors[0];
+    expect(noneFree('en')).toBe("There is no free period after Tue 1 December, so the lessons can't be moved forward. You can swap this lesson with one on another date instead.");
+    expect(noneFree('hi')).toContain('मंगल 1 दिसंबर के बाद कोई पीरियड खाली नहीं है');
+
+    const refused: PlanOperation[] = [
+      full, { type: 'edit_day', date: '2026-12-25', remarks: 'x' }, { type: 'edit_day', date: '2026-12-04', remarks: 'x' },
+      { type: 'edit_day', date: '2026-12-01', chapterName: 'Optics' }, { type: 'swap_days', fromDate: '2026-12-03', toDate: '2026-12-03' },
+      { type: 'set_status', date: '2026-12-03', status: 'completed' }, { type: 'postpone', fromDate: '2026-12-03', by: 1 },
+      { type: 'postpone', fromDate: '2026-11-30', by: 1 }, { type: 'monthly_row', monthKey: '2027-01', chapterName: 'Algebra', classWork: 'x' },
+    ];
+    for (const op of refused) {
+      expect(why(op, 'en'), JSON.stringify(op)).not.toMatch(/\d{4}-\d{2}|[\u0900-\u097F]/);
+      expect(why(op, 'hi'), JSON.stringify(op)).not.toMatch(/\d{4}-\d{2}/);
+      expect(why(op, 'hi'), JSON.stringify(op)).toMatch(/[\u0900-\u097F].*।$/);
+    }
   });
 
   it('says so when asked to push a free period', () => {

@@ -306,6 +306,7 @@ export type AuditAction =
   | 'ai_action.failed'
   | 'ai_assistant.queried'
   | 'ai_assistant.denied'
+  | 'ai_assistant.limit_changed'
   | 'communication_settings.updated'
   | 'message_template.created'
   | 'message_template.updated'

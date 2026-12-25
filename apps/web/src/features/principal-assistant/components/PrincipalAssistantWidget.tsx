@@ -2,7 +2,6 @@ import { AssistantCursorOverlay } from './AssistantCursorOverlay';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowUp, X, Mic, Square, MessageSquarePlus, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { extractErrorMessage } from '@/services/api';
 import { usePrincipalAssistant } from '../hooks/usePrincipalAssistant';
 import { useVoice, type VoiceLang } from '../hooks/useVoice';
 import { ChatMessage } from './ChatMessage';
@@ -80,7 +79,7 @@ export const PrincipalAssistantWidget = () => {
   );
 
   const {
-    messages, sendMessage, regenerate, onEditField, onApprove, onCancel, isLoading, stop, error,
+    messages, sendMessage, regenerate, onEditField, onApprove, onCancel, isLoading, stop, error, retry,
     planActive, planControls, addPlanReply, newChat, isExecuting,
   } = usePrincipalAssistant({ onAssistantText });
 
@@ -103,6 +102,12 @@ export const PrincipalAssistantWidget = () => {
     },
   });
   speakRef.current = voice.speak;
+  // Someone who asked by voice may not be looking at the screen: say when there is no answer, too.
+  useEffect(() => {
+    if (!error || !voiceSentRef.current) return;
+    voiceSentRef.current = false;
+    speakRef.current(error);
+  }, [error]);
   const emptyRef = useRef(true);
   emptyRef.current = messages.length === 0;
 
@@ -153,7 +158,7 @@ export const PrincipalAssistantWidget = () => {
 
   useEffect(() => {
     if (!open) {
-      voice.stopListening();
+      voice.cancelListening();
       voice.cancelSpeech();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,7 +177,7 @@ export const PrincipalAssistantWidget = () => {
   };
   const onMic = () => (voice.listening ? voice.stopListening() : voice.startListening());
   const onNewChat = () => {
-    voice.stopListening();
+    voice.cancelListening();
     voice.cancelSpeech();
     voiceSentRef.current = false;
     setInput('');
@@ -324,7 +329,20 @@ export const PrincipalAssistantWidget = () => {
                 {loadingPhase}
               </div>
             )}
-            {error && <p className="text-[12px] text-red-600 m-0">{extractErrorMessage(error)}</p>}
+            {error && (
+              <div role="alert" className="flex flex-wrap items-center gap-2 text-[12px] text-red-600">
+                <span>{error}</span>
+                {retry && (
+                  <button
+                    type="button"
+                    onClick={retry}
+                    className="min-h-[36px] rounded-full border border-[#E8E2D6] bg-white px-3 font-semibold text-[#1B2A4E] hover:bg-[#F5F1E8] cursor-pointer"
+                  >
+                    {/[ऀ-ॿ]/.test(error) ? 'फिर कोशिश करें' : 'Try again'}
+                  </button>
+                )}
+              </div>
+            )}
             {voice.voiceError && <p className="text-[12px] text-red-600 m-0">{voice.voiceError}</p>}
           </div>
 
@@ -367,6 +385,7 @@ export const PrincipalAssistantWidget = () => {
               <input
                 type="text"
                 autoFocus
+                maxLength={1000}
                 value={
                   voice.listening
                     ? voice.interim || (lang === 'hi-IN' ? 'सुन रहा हूँ…' : 'Listening…')
@@ -397,7 +416,7 @@ export const PrincipalAssistantWidget = () => {
               {isLoading ? (
                 <button
                   type="button"
-                  onClick={stop}
+                  onClick={() => { voiceSentRef.current = false; stop(); }}
                   aria-label="Stop"
                   title="Stop"
                   className="w-9 h-9 rounded-full bg-red-500 text-white flex items-center justify-center shrink-0 cursor-pointer hover:bg-red-600 transition-colors"

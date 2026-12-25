@@ -62,7 +62,11 @@ export interface IAiUsage extends Document {
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
+  /** The part of promptTokens OpenAI had seen before and charges less for. */
+  cachedTokens?: number;
   estimatedCostUsd: number;
+  /** Why the call failed; absent when it worked. */
+  failure?: string;
   durationMs?: number;
   communicationId?: string;
   conversationId?: string;
@@ -80,7 +84,9 @@ const aiUsageSchema = new Schema<IAiUsage>(
     promptTokens: { type: Number, default: 0 },
     completionTokens: { type: Number, default: 0 },
     totalTokens: { type: Number, default: 0 },
+    cachedTokens: { type: Number },
     estimatedCostUsd: { type: Number, default: 0 },
+    failure: { type: String },
     durationMs: { type: Number },
     communicationId: { type: String },
     conversationId: { type: String },
@@ -92,5 +98,6 @@ const aiUsageSchema = new Schema<IAiUsage>(
 
 aiUsageSchema.index({ schoolId: 1, createdAt: -1 });
 aiUsageSchema.index({ communicationId: 1 });
+aiUsageSchema.index({ createdAt: -1 }); // Ops Centre: every school at once
 
 export const AiUsage = mongoose.model<IAiUsage>('AiUsage', aiUsageSchema);

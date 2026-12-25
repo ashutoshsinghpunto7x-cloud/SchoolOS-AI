@@ -6,6 +6,7 @@ import { SendRecipientInput } from './communication-core';
 import { AuthContext } from '../../lib/auth-context';
 import { auditService } from '../audit/audit.service';
 import { BulkSendSummary } from './attendance-notification.service';
+import { formatFeeAmount, formatFeeDate } from './fee-format';
 
 interface DefaulterAggregate {
   _id: string; // studentId
@@ -81,8 +82,8 @@ export const feeNotificationService = {
           student_name: defaulter.studentName,
           class: defaulter.class,
           section: defaulter.section,
-          amount: defaulter.totalBalance.toFixed(2),
-          due_date: new Date(defaulter.earliestDueDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+          amount: formatFeeAmount(defaulter.totalBalance),
+          due_date: formatFeeDate(defaulter.earliestDueDate),
         },
       });
     }

@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUp, X, ChevronDown, ArrowRight, Phone, Mic, Square, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SiriMiniOrb } from './CompanionBuddy';
-import { FAQ_CATEGORIES, TEACHER_FAQ, searchFaq, type FaqItem } from './teacherFaq';
+import { FAQ_CATEGORIES, TEACHER_FAQ, exactFaq, searchFaq, type FaqItem } from './teacherFaq';
+import { asksHow, saysOnly, wantsAnAnswer } from './askIntent';
+import { useStaffAssistant, type StaffAnswer } from './useStaffAssistant';
+import { LookingUp, StaffAnswerView } from './StaffAnswerView';
 import { SUPPORT_PHONE } from '@/lib/support';
 import { useVoice, type VoiceLang } from '@/features/principal-assistant/hooks/useVoice';
 import { PlanReplyCard } from '@/features/academic-plan/assistant/PlanReplyCard';
@@ -14,7 +17,7 @@ import { useTeacherWorkspace } from '@/features/teacher-workspace/hooks/useTeach
 import { useMyLeaveRequests } from '@/features/leave-requests/hooks/useLeaveRequests';
 import { useMobileFloatingPanelStyle } from '@/hooks/useMobileViewport';
 
-type Turn = { id: number; role: 'user' | 'assistant'; text: string; items?: FaqItem[]; plan?: PlanReply };
+type Turn = { id: number; role: 'user' | 'assistant'; text: string; items?: FaqItem[]; plan?: PlanReply; answer?: StaffAnswer };
 
 const STORAGE_SPEAK = 'teacherAssistant.speakReplies';
 const STORAGE_LANG = 'teacherAssistant.voiceLang';
@@ -81,7 +84,7 @@ function answerTeacherWorkspaceDb(
   myLeaves: ReturnType<typeof useMyLeaveRequests>['data'],
 ): { text: string; items?: FaqItem[] } | null {
   for (const nav of TEACHER_NAV_SHORTCUTS) {
-    if (nav.pattern.test(q)) {
+    if (saysOnly(q, nav.pattern)) {
       return {
         text: `You can open ${nav.label} directly below:`,
         items: [{ id: `nav-${nav.path}`, category: 'Quick Action', question: nav.label, answer: `Tap below to open ${nav.label}.`, keywords: [], path: nav.path, pathLabel: nav.label }],
@@ -89,7 +92,7 @@ function answerTeacherWorkspaceDb(
     }
   }
 
-  if (/\b(my\s+leaves?|leave\s+requests?|pending\s+leaves?|chh?utti)\b/i.test(q) && myLeaves) {
+  if (saysOnly(q, /\b(my\s+leaves?|leave\s+requests?|pending\s+leaves?|chh?utti)\b/i) && myLeaves) {
     if (!myLeaves.length) return { text: 'You have no leave requests on record.' };
     const pending = myLeaves.filter((l) => l.status === 'pending').length;
     const approved = myLeaves.filter((l) => l.status === 'approved').length;
@@ -100,7 +103,7 @@ function answerTeacherWorkspaceDb(
 
   if (!ws) return null;
 
-  if (/\b(next\s+period|current\s+period|next\s+class|abhi\s+kaun\s+si\s+class)\b/i.test(q)) {
+  if (saysOnly(q, /\b(next\s+period|current\s+period|next\s+class|abhi\s+kaun\s+si\s+class)\b/i)) {
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
     const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
     const current = ws.todayClasses.find((c) => nowMin >= toMin(c.startTime) && nowMin < toMin(c.endTime));
@@ -120,7 +123,7 @@ function answerTeacherWorkspaceDb(
     return { text: 'You have no remaining periods scheduled for today.' };
   }
 
-  if (/\b(classes?\s+today|today'?s\s+(?:classes|schedule|timetable|periods)|my\s+timetable\s+today|aaj\s+(?:ki\s+)?(?:class|classes|timetable))\b/i.test(q)) {
+  if (saysOnly(q, /\b(classes?\s+today|today'?s\s+(?:classes|schedule|timetable|periods)|my\s+timetable\s+today|aaj\s+(?:ki\s+)?(?:class|classes|timetable))\b/i)) {
     if (!ws.todayClasses.length) {
       return { text: 'You have 0 classes scheduled for today.' };
     }
@@ -133,7 +136,7 @@ function answerTeacherWorkspaceDb(
     };
   }
 
-  if (/\b(my\s+classes|assigned\s+classes|which\s+classes\s+do\s+i\s+teach|kitni\s+classes)\b/i.test(q)) {
+  if (saysOnly(q, /\b(my\s+classes|assigned\s+classes|which\s+classes\s+do\s+i\s+teach|kitni\s+classes)\b/i)) {
     const classSet = new Set<string>();
     for (const d of ws.weekSchedule) {
       for (const e of d.entries) classSet.add(`Class ${e.class}–${e.section} (${e.subjectName})`);
@@ -178,6 +181,8 @@ export const TeacherAssistantWidget = () => {
   const askRef = useRef<(text: string) => void>(() => {});
 
   const plan = usePlanAssistant();
+  const assistant = useStaffAssistant();
+  const busy = plan.busy || assistant.busy;
   const planControls = { statuses: plan.statuses, apply: plan.apply, cancel: plan.cancel };
 
   const voice = useVoice({
@@ -190,7 +195,7 @@ export const TeacherAssistantWidget = () => {
 
   useEffect(() => {
     if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [open, turns, view, plan.busy]);
+  }, [open, turns, view, busy]);
 
   useEffect(() => {
     if (!open) {
@@ -231,7 +236,7 @@ export const TeacherAssistantWidget = () => {
 
   const ask = async (text: string) => {
     const q = text.trim();
-    if (!q || plan.busy) return;
+    if (!q || busy) return;
     const spoken = voiceSentRef.current;
     voiceSentRef.current = false;
     setView('chat');
@@ -242,28 +247,36 @@ export const TeacherAssistantWidget = () => {
     const liveAnswer = answerTeacherWorkspaceDb(q, workspace, myLeaves);
     if (liveAnswer) {
       addTurn({ role: 'assistant', text: liveAnswer.text, items: liveAnswer.items });
+      assistant.note(q, liveAnswer.text);
       if (spoken || speakReplies) voice.speak(liveAnswer.text);
       return;
     }
 
-    // 2. Academic Plan requests (on the Academic Plan screen OR whenever the query mentions plans/lessons/topics)
-    if (plan.active || PLAN_QUERY_HINT.test(q)) {
+    // 2. Built-in guides, only for a request they cover completely ("Mark attendance", "How do I add homework?")
+    const guide = exactFaq(q) ?? (asksHow(q) ? searchFaq(q, 1)[0] : undefined);
+    if (guide) {
+      addTurn({ role: 'assistant', text: guide.answer, items: [guide] });
+      assistant.note(q, guide.answer);
+      if (spoken || speakReplies) voice.speak(guide.answer);
+      return;
+    }
+
+    // 3. Academic Plan requests. A question about something else goes straight to the assistant.
+    if (PLAN_QUERY_HINT.test(q) || (plan.active && !wantsAnAnswer(q))) {
       const reply = await plan.handle(q);
       if (reply) {
         addPlanReply(reply, spoken);
+        assistant.note(q, reply.text);
         return;
       }
     }
 
-    // 3. Local FAQ search
-    const items = searchFaq(q);
-    const answer = items.length
-      ? items.length === 1
-        ? items[0].answer
-        : 'Here are the closest guides:'
-      : "I can check your classes today, next period, leaves, academic plan, or open any teacher screen — try asking \"What are my classes today?\" or \"What is planned this week?\".";
-    addTurn({ role: 'assistant', text: answer, items });
-    if (spoken || speakReplies) voice.speak(answer);
+    // 4. Everything else: the assistant looks it up in the records this login may see
+    const answer = await assistant.ask(q);
+    if (!answer) return;
+    const items = answer.failed ? searchFaq(q) : [];
+    addTurn({ role: 'assistant', text: answer.text, answer, items });
+    if (spoken || speakReplies) voice.speak(answer.text);
   };
   askRef.current = ask;
 
@@ -408,7 +421,7 @@ export const TeacherAssistantWidget = () => {
                     />
                   ) : (
                     <div key={t.id} className="space-y-2">
-                      <p className="m-0 text-[12.5px] text-[#55607A] dark:text-white/70">{t.text}</p>
+                      <StaffAnswerView answer={t.answer ?? { text: t.text }} onOpen={go} onPick={ask} />
                       {t.items?.map((item) => <FaqCard key={item.id} item={item} onOpen={go} />)}
                     </div>
                   ),
@@ -419,6 +432,7 @@ export const TeacherAssistantWidget = () => {
                     Thinking…
                   </div>
                 )}
+                {assistant.busy && <LookingUp />}
                 {voice.voiceError && <p className="m-0 text-[12px] text-red-600">{voice.voiceError}</p>}
               </>
             ) : (
@@ -493,7 +507,7 @@ export const TeacherAssistantWidget = () => {
                 <button
                   type="button"
                   onClick={() => (voice.listening ? voice.stopListening() : voice.startListening())}
-                  disabled={plan.busy}
+                  disabled={busy}
                   aria-label={voice.listening ? 'Stop listening' : 'Speak a command'}
                   aria-pressed={voice.listening}
                   className={cn(
@@ -522,19 +536,19 @@ export const TeacherAssistantWidget = () => {
                 value={
                   voice.listening
                     ? voice.interim || (lang === 'hi-IN' ? 'सुन रहा हूँ…' : 'Listening…')
-                    : plan.busy
+                    : busy
                       ? (lang === 'hi-IN' ? 'समझ रहा हूँ…' : 'Understanding…')
                       : input
                 }
                 onChange={(e) => setInput(e.target.value)}
-                readOnly={voice.listening || plan.busy}
+                readOnly={voice.listening || busy}
                 placeholder={
                   voice.listening
                     ? (lang === 'hi-IN' ? 'सुन रहा हूँ…' : 'Listening…')
-                    : plan.busy
+                    : busy
                       ? (lang === 'hi-IN' ? 'समझ रहा हूँ…' : 'Understanding…')
                       : plan.active
-                        ? 'Change your plan or tap mic…'
+                        ? 'Ask, or change your plan…'
                         : 'Ask a question or tap mic…'
                 }
                 aria-label="Ask the assistant"
@@ -543,16 +557,17 @@ export const TeacherAssistantWidget = () => {
                   !voice.supported && 'pl-2.5',
                   voice.listening && !voice.interim
                     ? 'text-[#254A9A] dark:text-sky-300 font-medium animate-pulse'
-                    : plan.busy
+                    : busy
                       ? 'text-[#55607A] dark:text-white/70 font-medium animate-pulse'
                       : 'text-[#1B2A4E] dark:text-white placeholder:text-[#8A93A8]',
                 )}
               />
-              {plan.busy ? (
+              {busy ? (
                 <button
                   type="button"
                   onClick={() => {
                     plan.stop();
+                    assistant.stop();
                     voice.cancelSpeech();
                   }}
                   aria-label="Stop"

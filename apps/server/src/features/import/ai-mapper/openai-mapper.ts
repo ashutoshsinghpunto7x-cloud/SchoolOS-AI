@@ -1,5 +1,4 @@
-import { openaiProvider, estimateCost } from '../../ai/providers/llm/openai.provider';
-import { aiUsageRepository } from '../../ai/ai.repository';
+import { openaiProvider } from '../../ai/providers/llm/openai.provider';
 import { getTemplate } from '../templates/template.registry';
 import { ImportType } from '../import-session.model';
 import { ColumnMappingRequest, ColumnMappingSuggestion, IAIMapper } from './ai-mapper.interface';
@@ -26,9 +25,9 @@ export class OpenAiMapper implements IAIMapper {
     }
 
     const expectedFields = getTemplate(request.importType as ImportType).headers;
-    const start = Date.now();
 
     const result = await openaiProvider.complete({
+      usage: { schoolId, feature: 'import_mapping' },
       systemPrompt: `You map spreadsheet column headers from a school's data export onto a fixed set of target field names.
 
 Target fields (choose ONLY from this list, or null if nothing fits): ${expectedFields.join(', ')}
@@ -50,19 +49,6 @@ No markdown, no explanation, no extra keys.`,
       temperature: 0.1,
       maxTokens: 800,
       jsonResponse: true,
-    });
-
-    const durationMs = Date.now() - start;
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs,
-      schoolId,
     });
 
     let parsed: RawSuggestion[];

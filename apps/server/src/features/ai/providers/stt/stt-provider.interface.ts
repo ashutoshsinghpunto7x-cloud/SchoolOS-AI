@@ -8,6 +8,8 @@ export interface TranscribeInput {
   mimetype: string;
   /** Original filename — some providers use the extension to pick a decoder. */
   filename: string;
+  /** Who the recording is for; its cost is written down under it. */
+  usage: { schoolId?: string; feature: string };
 }
 
 export interface TranscribeOutput {

@@ -23,24 +23,32 @@ const today = () => attendanceRepository.todayString();
 
 export interface AlertLine { level: 'urgent' | 'attention'; text: string }
 
-async function safe<T>(label: string, p: Promise<T>): Promise<T | null> {
-  try { return await p; } catch (err) {
-    logger.warn('[PrincipalAssistant] Alert check failed', { label, err: (err as Error).message });
-    return null;
-  }
-}
+/** `unchecked`: what could not be looked at. "Nothing urgent" must never be said about those. */
+export interface AttentionAlerts { alerts: AlertLine[]; unchecked: string[] }
 
-export async function getAttentionAlerts(ctx: AuthContext): Promise<AlertLine[]> {
+export const uncheckedLine = (unchecked: string[]): string => `Not checked just now, please ask again in a moment: ${unchecked.join(', ')}.`;
+
+export async function getAttentionAlerts(ctx: AuthContext): Promise<AttentionAlerts> {
+  const unchecked: string[] = [];
+  const safe = async <R>(label: string, p: Promise<R>): Promise<R | null> => {
+    try { return await p; } catch (err) {
+      logger.warn('[PrincipalAssistant] Alert check failed', { label, err: (err as Error).message });
+      unchecked.push(label);
+      return null;
+    }
+  };
   const t = today();
   const twoDaysAgo = new Date(Date.now() - 2 * 86400000);
-  const [students, uncovered, oldLeaves, tests, exams, urgentMaint, missed, lowStock] = await Promise.all([
-    safe('students', principalAssistantData.getStudentCounts(ctx)),
-    safe('uncovered', timetableService.getNeedsSubstitute(ctx.schoolId, t)),
-    safe('leaves', LeaveRequest.countDocuments({ schoolId: ctx.schoolId, status: 'pending', createdAt: { $lte: twoDaysAgo } })),
-    safe('tests', MockTest.countDocuments({ schoolId: ctx.schoolId, status: 'pending_approval' })),
+  const [students, uncovered, soonLeaves, oldLeaves, tests, exams, urgentMaint, missed, lowStock] = await Promise.all([
+    safe('student attendance', principalAssistantData.getStudentCounts(ctx)),
+    safe('periods without a teacher', timetableService.getNeedsSubstitute(ctx.schoolId, t)),
+    // One that starts today or tomorrow cannot wait, however new it is. Each request is counted on one line only.
+    safe('leave requests', LeaveRequest.countDocuments({ schoolId: ctx.schoolId, status: 'pending', dateFrom: { $lte: addDaysISO(t, 1) }, dateTo: { $gte: t } })),
+    safe('leave requests', LeaveRequest.countDocuments({ schoolId: ctx.schoolId, status: 'pending', createdAt: { $lte: twoDaysAgo }, $nor: [{ dateFrom: { $lte: addDaysISO(t, 1) }, dateTo: { $gte: t } }] })),
+    safe('mock tests', MockTest.countDocuments({ schoolId: ctx.schoolId, status: 'pending_approval' })),
     safe('exams', Exam.find({ schoolId: ctx.schoolId, isDeleted: false, startDate: { $gte: new Date(`${t}T00:00:00`), $lte: new Date(`${addDaysISO(t, 2)}T23:59:59`) } }).select('name startDate').lean<{ name: string; startDate?: Date }[]>()),
-    safe('maint', FacilityRequest.countDocuments({ schoolId: ctx.schoolId, isDeleted: false, status: { $in: ['open', 'assigned', 'in_progress'] }, priority: { $in: ['urgent', 'high'] } })),
-    safe('missed', FollowUp.countDocuments({ schoolId: ctx.schoolId, isDeleted: false, status: 'missed' })),
+    safe('maintenance', FacilityRequest.countDocuments({ schoolId: ctx.schoolId, isDeleted: false, status: { $in: ['open', 'assigned', 'in_progress'] }, priority: { $in: ['urgent', 'high'] } })),
+    safe('admission follow-ups', FollowUp.countDocuments({ schoolId: ctx.schoolId, isDeleted: false, status: 'missed' })),
     safe('stock', InventoryItem.countDocuments({ schoolId: ctx.schoolId, isDeleted: false, $expr: { $lte: ['$qtyAvailable', '$minStockLevel'] } })),
   ]);
 
@@ -48,17 +56,19 @@ export async function getAttentionAlerts(ctx: AuthContext): Promise<AlertLine[]>
   if (uncovered && uncovered.length) out.push({ level: 'urgent', text: `${uncovered.length} period${uncovered.length === 1 ? '' : 's'} today ${uncovered.length === 1 ? 'has' : 'have'} no teacher (leave or absence) - assign substitutes.` });
   if (students && students.studentsTotal > 0 && students.attendanceRate < 75) out.push({ level: 'urgent', text: `Student attendance today is only ${Math.round(students.attendanceRate)}%.` });
   if (exams && exams.length) out.push({ level: 'attention', text: `${exams.length} exam${exams.length === 1 ? '' : 's'} starting within 2 days: ${exams.map((e) => e.name).join(', ')}.` });
+  if (soonLeaves) out.push({ level: 'urgent', text: `${soonLeaves} leave request${soonLeaves === 1 ? '' : 's'} for today or tomorrow still need${soonLeaves === 1 ? 's' : ''} your decision.` });
   if (oldLeaves) out.push({ level: 'attention', text: `${oldLeaves} leave request${oldLeaves === 1 ? ' has' : 's have'} been waiting more than 2 days.` });
   if (tests) out.push({ level: 'attention', text: `${tests} mock test${tests === 1 ? '' : 's'} waiting for your approval.` });
   if (urgentMaint) out.push({ level: 'attention', text: `${urgentMaint} urgent/high-priority maintenance request${urgentMaint === 1 ? ' is' : 's are'} still open.` });
   if (missed) out.push({ level: 'attention', text: `${missed} admission follow-up${missed === 1 ? ' was' : 's were'} missed.` });
   if (lowStock) out.push({ level: 'attention', text: `${lowStock} inventory item${lowStock === 1 ? ' is' : 's are'} at or below minimum stock.` });
-  return out;
+  return { alerts: out, unchecked: [...new Set(unchecked)] };
 }
 
 export async function buildAlertsReply(ctx: AuthContext): Promise<string> {
-  const alerts = await getAttentionAlerts(ctx);
-  if (!alerts.length) return 'Nothing needs your attention right now.';
+  const { alerts, unchecked } = await getAttentionAlerts(ctx);
+  const notChecked = unchecked.length ? [uncheckedLine(unchecked)] : [];
+  if (!alerts.length) return notChecked[0] ?? 'Nothing needs your attention right now.';
   const line = (a: AlertLine) => `- ${a.text}`;
   const urgent = alerts.filter((a) => a.level === 'urgent');
   const rest = alerts.filter((a) => a.level === 'attention');
@@ -66,6 +76,7 @@ export async function buildAlertsReply(ctx: AuthContext): Promise<string> {
     `${alerts.length} thing${alerts.length === 1 ? '' : 's'} need${alerts.length === 1 ? 's' : ''} your attention:`,
     ...(urgent.length ? ['URGENT', ...urgent.map(line)] : []),
     ...(rest.length ? ['TO CHECK', ...rest.map(line)] : []),
+    ...notChecked,
   ].join('\n');
 }
 

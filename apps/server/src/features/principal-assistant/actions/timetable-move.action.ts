@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { attendanceRepository } from '../../attendance/attendance.repository';
-import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField } from '../action-registry';
+import { ActionDefinition, ActionPreview, ActionResultSummary, PreviewField, cardNotes } from '../action-registry';
+import { dateField } from '../action-fields';
 import { AuthContext } from '../../../lib/auth-context';
 import { PERMISSIONS } from '../../../lib/permissions';
 import { ValidationError } from '../../../middlewares/errorHandler';
@@ -19,7 +20,6 @@ import { notifyTimetableMoved } from '../action-notify';
 // the real Timetable doc — never trusted from the LLM's extraction.
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function tomorrowISO(): string {
   // Noon UTC of India's today, so adding a day can never slip across a date boundary.
@@ -39,14 +39,21 @@ function dateToDayOfWeek(dateStr: string): number {
   return dow === 0 ? 1 : dow; // no Monday-Saturday-only school day for Sunday; treat as Monday
 }
 
+/** The preview shows "Period 2", so an edited field comes back as text. */
+const periodNumber = (standard: number) => z.preprocess(
+  (v) => (typeof v === 'string' ? Number(/\d+/.exec(v)?.[0] ?? NaN) : v), z.number({ invalid_type_error: 'Please give the period as a number, such as 3' }).int().min(1).default(standard),
+);
+
 export const timetableMoveActionParamsSchema = z.object({
-  class: z.string().trim().min(1).max(20).default(''),
-  section: z.string().trim().min(1).max(10).default(''),
-  date: z.string().regex(DATE_REGEX, 'Expected YYYY-MM-DD').default(tomorrowISO),
+  // Empty when the message names no class; the preview then asks for it.
+  class: z.string().trim().max(20).default(''),
+  section: z.string().trim().max(10).default(''),
+  date: dateField(tomorrowISO),
   subject: z.string().trim().max(60).default(''),
-  fromPeriod: z.number().int().min(1).default(1),
-  toPeriod: z.number().int().min(1).default(2),
-  bumpedSlotAction: z.array(z.enum(['swap', 'overwrite'])).max(1).default(['swap']),
+  fromPeriod: periodNumber(1),
+  toPeriod: periodNumber(2),
+  // The card sends the one tapped as plain text.
+  bumpedSlotAction: z.preprocess((v) => (typeof v === 'string' && v ? [v] : v || undefined), z.array(z.enum(['swap', 'overwrite'])).max(1).default(['swap'])),
 });
 
 export type TimetableMoveActionParams = z.infer<typeof timetableMoveActionParamsSchema>;
@@ -62,6 +69,8 @@ interface MoveContext {
 }
 
 interface TimetableMovePreviewData {
+  /** Found, but it would put a teacher in two places or change nothing. */
+  stop?: string;
   fatal: boolean;
   fatalReason?: string;
   dayName: string;
@@ -119,6 +128,22 @@ async function resolveMoveContext(ctx: AuthContext, params: TimetableMoveActionP
   return { tt, fromSlot, toSlot, sourceEntry, targetEntry, dayOfWeek, dayName: DAY_NAMES[dayOfWeek] };
 }
 
+const alreadyThere = ({ fromSlot, toSlot, sourceEntry, targetEntry }: MoveContext): string | undefined =>
+  String(fromSlot._id) === String(toSlot._id) || targetEntry?.subjectName === sourceEntry.subjectName
+    ? `${toSlot.name} already has ${sourceEntry.subjectName}, so there is nothing to move.` : undefined;
+
+/** Each lesson that changes place, if its teacher is busy with another class then. */
+async function teacherClash(ctx: AuthContext, m: MoveContext, swap: boolean): Promise<string | undefined> {
+  const moves: [ITimetableEntry, IPeriodSlot][] = [[m.sourceEntry, m.toSlot], ...(swap && m.targetEntry ? [[m.targetEntry, m.fromSlot] as [ITimetableEntry, IPeriodSlot]] : [])];
+  for (const [entry, slot] of moves) {
+    if (!entry.teacherId) continue;
+    const clash = await timetableRepository.findConflictingTeacher(ctx.schoolId, m.tt._id.toString(), m.dayOfWeek, slot._id.toString(), entry.teacherId, { class: m.tt.class, section: m.tt.section });
+    if (clash) return `${entry.teacherName ?? 'The teacher'} is already teaching Class ${clash.class}-${clash.section} in ${slot.name} on ${m.dayName}, so this cannot be done.`;
+  }
+  return undefined;
+}
+const wantsSwap = (p: TimetableMoveActionParams) => (p.bumpedSlotAction[0] ?? 'swap') === 'swap';
+
 export const timetableMoveAction: ActionDefinition<TimetableMoveActionParams, TimetableMovePreviewData, TimetableMoveResult> = {
   id: 'MOVE_TIMETABLE_PERIOD',
   description:
@@ -143,7 +168,7 @@ Fields:
     if (!moveCtx) {
       return {
         fatal: true,
-        fatalReason: `Couldn't find ${params.subject ? `${params.subject} in` : 'an entry in'} Period ${params.fromPeriod} for Class ${params.class}-${params.section} on ${dayName} — check the class, section, and period are correct.`,
+        fatalReason: !params.class ? 'Which class is this for? Please add the class and section.' : `Couldn't find ${params.subject ? `${params.subject} in` : 'an entry in'} Period ${params.fromPeriod} for Class ${params.class}-${params.section} on ${dayName} — check the class, section, and period are correct.`,
         dayName,
         warnings: [],
       };
@@ -153,27 +178,11 @@ Fields:
     const warnings: string[] = [];
 
     if (targetEntry && targetEntry.subjectName !== sourceEntry.subjectName) {
-      warnings.push(
-        `Period ${params.toPeriod} (${toSlot.name}) currently has "${targetEntry.subjectName}"${
-          targetEntry.teacherName ? ` — ${targetEntry.teacherName}` : ''
-        }. It will be swapped into Period ${params.fromPeriod} (${fromSlot.name}).`,
-      );
+      const who = `${targetEntry.subjectName}${targetEntry.teacherName ? ` (${targetEntry.teacherName})` : ''}`;
+      warnings.push(wantsSwap(params) ? `${toSlot.name} now has ${who}. It will move into ${fromSlot.name}.` : `${toSlot.name} now has ${who}. It will be removed from ${moveCtx.dayName}.`);
     }
+    warnings.push(`This changes the timetable for every ${moveCtx.dayName}, not just one date.`);
 
-    if (sourceEntry.teacherId) {
-      const clash = await timetableRepository.findConflictingTeacher(
-        ctx.schoolId,
-        tt._id.toString(),
-        dayOfWeek,
-        toSlot._id.toString(),
-        sourceEntry.teacherId,
-      );
-      if (clash) {
-        warnings.push(
-          `${sourceEntry.teacherName ?? 'This teacher'} is already teaching Class ${clash.class}-${clash.section} at ${toSlot.name} on this day — the move will be blocked unless resolved.`,
-        );
-      }
-    }
     if (sourceEntry.roomNumber) {
       const clash = await timetableRepository.findConflictingRoom(
         ctx.schoolId,
@@ -188,6 +197,7 @@ Fields:
     }
 
     return {
+      stop: alreadyThere(moveCtx) ?? await teacherClash(ctx, moveCtx, wantsSwap(params)),
       fatal: false,
       dayName,
       fromSlotName: fromSlot.name,
@@ -206,8 +216,11 @@ Fields:
         fields: [
           { key: 'class', label: 'Class', value: params.class, type: 'text', editable: true },
           { key: 'section', label: 'Section', value: params.section, type: 'text', editable: true },
+          { key: 'date', label: 'Day', value: params.date, type: 'date', editable: true },
+          { key: 'fromPeriod', label: 'From Period', value: params.fromPeriod, type: 'text', editable: true },
+          { key: 'toPeriod', label: 'To Period', value: params.toPeriod, type: 'text', editable: true },
         ],
-        warnings: [preview.fatalReason ?? 'This move could not be resolved.'],
+        ...cardNotes([preview.fatalReason ?? 'This move could not be resolved.']),
       };
     }
 
@@ -224,8 +237,8 @@ Fields:
       fields.push({
         key: 'bumpedSlotAction',
         label: 'If Period Already Occupied',
-        value: params.bumpedSlotAction,
-        type: 'multiselect',
+        value: params.bumpedSlotAction[0] ?? 'swap',
+        type: 'choice',
         editable: true,
         options: [
           { value: 'swap', label: `Swap with ${preview.targetSubjectName}` },
@@ -237,7 +250,7 @@ Fields:
     return {
       title: 'Move Timetable Period',
       fields,
-      warnings: preview.warnings.length ? preview.warnings : undefined,
+      ...cardNotes([preview.stop], preview.warnings),
     };
   },
 
@@ -250,40 +263,27 @@ Fields:
     }
     const { tt, fromSlot, toSlot, sourceEntry, targetEntry, dayOfWeek } = moveCtx;
 
-    const willSwap =
-      !!targetEntry && targetEntry.subjectName !== sourceEntry.subjectName && (params.bumpedSlotAction[0] ?? 'swap') === 'swap';
+    const willSwap = !!targetEntry && wantsSwap(params);
+    const stop = alreadyThere(moveCtx) ?? await teacherClash(ctx, moveCtx, willSwap);
+    if (stop) throw new ValidationError(stop);
 
-    await timetableService.removeEntry(tt._id.toString(), dayOfWeek, fromSlot._id.toString(), ctx);
+    const id = tt._id.toString();
+    const put = (entry: ITimetableEntry, slot: IPeriodSlot) => timetableService.upsertEntry(id, {
+      dayOfWeek, slotId: slot._id.toString(), subjectName: entry.subjectName,
+      teacherId: entry.teacherId, teacherName: entry.teacherName, roomNumber: entry.roomNumber,
+    }, ctx);
 
-    const updated = await timetableService.upsertEntry(
-      tt._id.toString(),
-      {
-        dayOfWeek,
-        slotId: toSlot._id.toString(),
-        subjectName: sourceEntry.subjectName,
-        teacherId: sourceEntry.teacherId,
-        teacherName: sourceEntry.teacherName,
-        roomNumber: sourceEntry.roomNumber,
-      },
-      ctx,
-    );
-
-    let bumpedEntry: ITimetableEntry | undefined;
-    if (willSwap && targetEntry) {
-      await timetableService.upsertEntry(
-        tt._id.toString(),
-        {
-          dayOfWeek,
-          slotId: fromSlot._id.toString(),
-          subjectName: targetEntry.subjectName,
-          teacherId: targetEntry.teacherId,
-          teacherName: targetEntry.teacherName,
-          roomNumber: targetEntry.roomNumber,
-        },
-        ctx,
-      );
-      bumpedEntry = targetEntry;
+    // The new place is filled before the old one is emptied: if anything fails, no lesson is lost.
+    let updated = await put(sourceEntry, toSlot);
+    try {
+      if (willSwap && targetEntry) updated = await put(targetEntry, fromSlot);
+      else updated = (await timetableService.removeEntry(id, dayOfWeek, fromSlot._id.toString(), ctx)) ?? updated;
+    } catch (err) {
+      if (targetEntry) await put(targetEntry, toSlot);
+      else await timetableService.removeEntry(id, dayOfWeek, toSlot._id.toString(), ctx);
+      throw err;
     }
+    const bumpedEntry = willSwap && targetEntry ? targetEntry : undefined;
 
     const notifiedCount = await notifyTimetableMoved(
       {

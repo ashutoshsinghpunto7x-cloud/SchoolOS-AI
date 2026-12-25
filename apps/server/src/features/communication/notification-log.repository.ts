@@ -1,5 +1,6 @@
 import { NotificationLog, INotificationLog, NotificationStatus } from './notification-log.model';
 import { NotificationChannel, NotificationType } from './notification-types';
+import type { WhatsAppCharge } from './whatsapp-cost';
 
 export interface FindLogsOptions {
   page?: number;
@@ -29,6 +30,11 @@ export interface CreateLogInput {
   status: NotificationStatus;
   sentAt?: Date;
   errorMessage?: string;
+  /** Meta's id for the message. Its delivered/read reports are matched on this. */
+  metaMessageId?: string;
+  waCategory?: string;
+  costInr?: number;
+  costConfirmed?: boolean;
   payload: Record<string, unknown>;
   bulkJobId?: string;
   sourceId?: string;
@@ -80,10 +86,10 @@ export const notificationLogRepository = {
     return NotificationLog.find({ schoolId, status: 'FAILED' }).sort({ createdAt: -1 }).limit(limit);
   },
 
-  async markSent(id: string, providerMessageId?: string): Promise<INotificationLog | null> {
+  async markSent(id: string, providerMessageId?: string, charge?: WhatsAppCharge): Promise<INotificationLog | null> {
     return NotificationLog.findByIdAndUpdate(
       id,
-      { $set: { status: 'SENT', sentAt: new Date(), metaMessageId: providerMessageId } },
+      { $set: { status: 'SENT', sentAt: new Date(), metaMessageId: providerMessageId, ...charge } },
       { new: true },
     );
   },
@@ -102,14 +108,14 @@ export const notificationLogRepository = {
    *  templateName, providerMessageId) into payload for audit visibility. */
   async recordRetryAttempt(
     id: string,
-    outcome: { success: boolean; providerMessageId?: string; errorMessage?: string; payload?: Record<string, unknown> },
+    outcome: { success: boolean; providerMessageId?: string; errorMessage?: string; payload?: Record<string, unknown>; charge?: WhatsAppCharge },
   ): Promise<INotificationLog | null> {
     return NotificationLog.findByIdAndUpdate(
       id,
       {
         $set: {
           status: outcome.success ? 'SENT' : 'FAILED',
-          ...(outcome.success ? { sentAt: new Date(), metaMessageId: outcome.providerMessageId } : {}),
+          ...(outcome.success ? { sentAt: new Date(), metaMessageId: outcome.providerMessageId, ...outcome.charge } : {}),
           errorMessage: outcome.errorMessage,
           ...(outcome.payload ? { payload: outcome.payload } : {}),
         },
@@ -119,21 +125,30 @@ export const notificationLogRepository = {
     );
   },
 
+  /**
+   * Applies one of Meta's reports. They can arrive late or out of order, so a status only ever moves
+   * forward: a "delivered" that comes after "read" adds its time and price but does not undo the "read".
+   */
   async updateDeliveryStatus(
     metaMessageId: string,
-    status: Extract<NotificationStatus, 'DELIVERED' | 'READ' | 'FAILED'>,
-    errorMessage?: string,
+    status: Extract<NotificationStatus, 'SENT' | 'DELIVERED' | 'READ' | 'FAILED'>,
+    details: { errorMessage?: string; charge?: WhatsAppCharge | null } = {},
   ): Promise<INotificationLog | null> {
+    const movesFrom: Record<typeof status, NotificationStatus[]> = {
+      SENT: ['QUEUED'], DELIVERED: ['QUEUED', 'SENT', 'FAILED'], READ: ['QUEUED', 'SENT', 'DELIVERED', 'FAILED'], FAILED: ['QUEUED', 'SENT'],
+    };
     const timestampField = status === 'DELIVERED' ? 'deliveredAt' : status === 'READ' ? 'readAt' : undefined;
     return NotificationLog.findOneAndUpdate(
       { metaMessageId },
-      {
+      [{
         $set: {
-          status,
-          ...(timestampField ? { [timestampField]: new Date() } : {}),
-          ...(errorMessage ? { errorMessage } : {}),
+          status: { $cond: [{ $in: ['$status', movesFrom[status]] }, status, '$status'] },
+          updatedAt: '$$NOW',
+          ...(timestampField ? { [timestampField]: { $ifNull: [`$${timestampField}`, '$$NOW'] } } : {}),
+          ...(details.errorMessage ? { errorMessage: { $literal: details.errorMessage } } : {}),
+          ...(details.charge ? { waCategory: { $literal: details.charge.waCategory }, costInr: details.charge.costInr, costConfirmed: true } : {}),
         },
-      },
+      }],
       { new: true },
     );
   },

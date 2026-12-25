@@ -1,4 +1,5 @@
 import { DateRange, parseDateRange } from './date-range';
+import { readSlots } from './nlu/slots';
 
 // ── Structured conversation state (pure logic) ───────────────────────────────
 // The assistant used to rely on the last few chat lines and an LLM rewrite of
@@ -128,7 +129,7 @@ function leansOnEarlierTurn(message: string): boolean {
   if (words.length <= 1) return true;
   if (CONTINUATION.test(message) || BACK_REFERENCE.test(message)) return true;
   if (PRONOUN.test(message) && !OWN_ANTECEDENT.test(message)) return true;
-  if (IN_DAYS.test(message) || OPEN_IT.test(message)) return true;
+  if (IN_DAYS.test(message) || OPEN_IT.test(message) || HOW_MUCH.test(message)) return true;
   if (DETAIL.test(message) && words.length <= 8 && !detectModule(message)) return true;
   if (!NAMES_A_SUBJECT.test(message)
     && ((BARE_ASK.test(message) && words.length <= 3) || (BARE_COUNT.test(message) && words.length <= 4))) return true;
@@ -219,8 +220,58 @@ function namesQuestion(state: ConversationState, message = ''): string | null {
 // ── "and class 7?" ───────────────────────────────────────────────────────────
 
 const CLASS_IN_QUERY = /\bclass\s+(?:\d{1,2}(?:st|nd|rd|th)?|nursery|lkg|ukg|prep|kg|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s*-?\s*[a-k]\b|\s+section\s+[a-z]\b)?|\b\d{1,2}\s?-?[a-k]\b/i;
-const ONLY_A_CLASS = /^(?:(?:ok(?:ay)?|so|and|aur|also|now|same|what\s+about|how\s+about|for|of|in)[\s,]+)*(?:class\s*)?(\d{1,2}|nursery|lkg|ukg|prep|kg)(?:st|nd|rd|th)?(?:\s*-?\s*(?:section\s+)?([a-k]))?(?:\s+(?:ka|ki|ke|bhi|also|too|please|batao|dikhao))*\s*[?.!]*$/i;
+const ONLY_A_CLASS = /^(?:(?:ok(?:ay)?|so|and|aur|also|now|same|only|just|sirf|what\s+about|how\s+about|for|of|in)[\s,]+)*(?:class\s*)?(\d{1,2}|nursery|lkg|ukg|prep|kg)(?:st|nd|rd|th)?(?:\s*-?\s*(?:section\s+)?([a-k]))?(?:\s+(?:ka|ki|ke|bhi|also|too|please|batao|dikhao))*\s*[?.!]*$/i;
 const ONLY_A_SECTION = /^(?:(?:ok(?:ay)?|so|and|aur|also|now|same|what\s+about|how\s+about|for|of|in)[\s,]+)*sec(?:tion)?\s+([a-k])(?:\s+(?:ka|ki|ke|bhi|also|too|please|batao|dikhao))*\s*[?.!]*$/i;
+
+// ── Short follow-ups that name only what changed ─────────────────────────────
+
+const HOW_MUCH = /^(?:(?:so|and|aur|to)\s+)?(?:(?:in\s+)?total(?:\s+(?:amount|kitna|kitne|how\s+m(?:any|uch)))?|how\s+(?:many|much)(?:\s+(?:in\s+)?(?:total|all|pending|due|is\s+(?:left|due|pending)))?|(?:kul\s+)?kitn[aei](?:\s+(?:baa?ki|pending))?(?:\s+(?:hai|hain))?|कुल|(?:कुल\s+)?कितन[ाेी](?:\s+(?:बाकी|बाक़ी))?(?:\s+(?:है|हैं))?)\s*[?.!।]*$/i;
+const TOPIC_ONLY: [AssistantModule, RegExp][] = [
+  ['marks', /^(?:marks?|results?|scores?|number|अंक|मार्क्स|नंबर)$/i], ['fees', /^(?:fees?|dues|फीस|फ़ीस)$/i], ['attendance', /^(?:attendance|hazri|haziri|उपस्थिति|हाज़िरी|हाजिरी)$/i],
+];
+const JOINING = /^(?:(?:ok(?:ay)?|so)[\s,]+)?(?:and|also|what\s+about|how\s+about|aur|और)\s+/i;
+const ENDING = /\s+(?:ka|ki|ke|bhi|also|too|please|batao|dikhao|का|की|के|भी|बताओ)(?=\s|$)|[?.!,।]+/gi;
+
+/** "and marks" about the pupil just discussed, "and Priya Nair" about someone else, "how many" about the list just shown. */
+function onlyWhatChanged(message: string, state: ConversationState, today: string): { message: string; carried: string[] } | null {
+  const id = state.intentId ?? '';
+  if (HOW_MUCH.test(message)) {
+    if (state.student && (state.module === 'fees' || /baa?ki|pending|due|left|बाक/i.test(message))) return { message: `fees of ${subjectPhrase(state)}`, carried: ['student', 'module'] };
+    if (state.lastUserQuery && (LISTS_PEOPLE.has(id) || NAMES_BEHIND[id])) return { message: state.lastUserQuery, carried: ['lastQuestion'] };
+    return null;
+  }
+  const joined = JOINING.test(message);
+  const rest = message.replace(JOINING, ' ').replace(ENDING, ' ').trim();
+  const topic = TOPIC_ONLY.find(([, re]) => re.test(rest))?.[0];
+  if (topic && state.student) return { message: `${topic} of ${subjectPhrase(state)}`, carried: ['student'] };
+  if (topic && joined && state.className && topic !== state.module) {
+    return { message: topic === 'fees' ? `fee defaulters of ${subjectPhrase(state)}` : `${topic} of ${subjectPhrase(state)}`, carried: ['class'] };
+  }
+
+  // "and class 7" after one pupil's attendance: the class, not a pupil of that name in class 7.
+  if (joined && state.student && state.module && !detectModule(rest) && /^(?:class|कक्षा|क्लास)\s/i.test(rest)) {
+    const s = readSlots(rest, today);
+    if (s.className && !s.nameCandidates.length) return { message: `${state.module} of class ${s.className}${s.section ?? ''}`, carried: ['module'] };
+  }
+
+  // "list of absent students" → "only class 8"
+  const cls = ONLY_A_CLASS.exec(message);
+  if (cls && !state.student && !state.className && state.lastUserQuery && LISTS_PEOPLE.has(id)) {
+    return { message: `${state.lastUserQuery} class ${cls[1]}${cls[2]?.toUpperCase() ?? ''}`, carried: ['lastQuestion'] };
+  }
+
+  // A name and nothing else after "and" / "what about": the same question about that person.
+  const before = state.student?.name ?? state.teacher?.name;
+  if (joined && before && state.lastUserQuery && !detectModule(rest) && !NAMES_A_SUBJECT.test(rest)) {
+    const s = readSlots(`${rest} sir`, today);
+    if (s.nameCandidates.length === 1 && s.nameCandidates[0].text.toLowerCase() === rest.toLowerCase()) {
+      if (state.student) return state.module ? { message: `${state.module} of ${rest}`, carried: ['module'] } : null;
+      const again = state.lastUserQuery.replace(new RegExp(before.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), rest);
+      return again === state.lastUserQuery ? null : { message: again, carried: ['lastQuestion'] };
+    }
+  }
+  return null;
+}
 
 /** The previous question asked again for another class or section. */
 function sameQuestionForClass(message: string, state: ConversationState): string | null {
@@ -250,8 +301,22 @@ export function resolveFollowUp(rawMessage: string, state: ConversationState, to
 
   if (!state.module && !state.student && !state.className && !state.teacher) return unchanged();
 
+  const short = onlyWhatChanged(message, state, today);
+  if (short) return { ...short, topicChanged: false, deterministic: true };
+
   const newModule = detectModule(message);
   const hasPronoun = PRONOUN.test(message);
+  // A teacher's name goes where the pronoun stood: "his timetable" → "teacher Rahul Verma's timetable".
+  if (hasPronoun && state.teacher && !state.student && words.length <= 12) {
+    const who = `teacher ${state.teacher.name}`;
+    const ask = (q: string): FollowUpResolution => ({ message: q, carried: ['teacher'], topicChanged: false, deterministic: true });
+    if (/^(?:is|was)\s+(?:he|she)\s+(?:on\s+leave|here|in|away)\b/i.test(message)) return ask(`is ${who} present today`);
+    if (/\b(?:class(?:es)?|periods?|schedule|time\s?table|teach(?:es|ing)?)\b/i.test(message) && !/\b(?:attendance|assign|move|clear|mark)\b/i.test(message)) return ask(`${who}'s timetable`);
+    const named = message
+      .replace(/\b(?:his|her)\b(?=\s+[a-z])/i, `${who}'s`).replace(/\b(?:he|she|him|her|they|them)\b/i, who)
+      .replace(/\b(?:uska|uski|uske|unka|unki|unke)\b|उसका|उसकी|उसके|उनका|उनकी|उनके/i, `${who}'s`);
+    if (named !== message) return { message: named, carried: ['teacher'], topicChanged: false, deterministic: true };
+  }
   const range = parseDateRange(message, today);
   const topicChanged = !answering && !!newModule && !!state.module && newModule !== state.module && !hasPronoun;
   if (topicChanged) return unchanged(true);

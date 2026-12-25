@@ -25,21 +25,21 @@ describe('parent broadcast previews', () => {
 });
 
 describe('mark teacher absent preview', () => {
-  const matches = [{ fullName: 'Rahul Verma', employeeId: 'EMP-1' }];
+  const choice = { one: { fullName: 'Rahul Verma', employeeId: 'EMP-1' } };
   const params = { teacherName: 'Rahul' };
 
   it('says the teacher is already marked present, with the IST check-in time', () => {
     const existing = { status: 'present' as const, checkInTime: new Date('2026-12-04T02:35:00Z') };
-    const [w] = warningsOf(markTeacherAbsentAction, { matches, existing }, params);
+    const [w] = warningsOf(markTeacherAbsentAction, { choice, existing }, params);
     expect(w).toMatch(/^Rahul Verma is already marked present today \(checked in at 8:05\s?am\)\. Pressing Confirm changes it to absent\.$/i);
   });
 
   it('says when the teacher is already absent', () => {
-    const w = warningsOf(markTeacherAbsentAction, { matches, existing: { status: 'absent' as const } }, params);
+    const w = warningsOf(markTeacherAbsentAction, { choice, existing: { status: 'absent' as const } }, params);
     expect(w).toEqual(['Rahul Verma is already marked absent today.']);
   });
 
   it('adds nothing when today is not marked yet', () => {
-    expect(warningsOf(markTeacherAbsentAction, { matches, existing: null }, params)).toEqual([]);
+    expect(warningsOf(markTeacherAbsentAction, { choice, existing: null }, params)).toEqual([]);
   });
 });

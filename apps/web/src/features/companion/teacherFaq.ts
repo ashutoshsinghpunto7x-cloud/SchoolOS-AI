@@ -205,6 +205,16 @@ function tokens(text: string): string[] {
     .filter((t) => t.length > 1 && !STOP.has(t));
 }
 
+/** The entry a short request names outright ("Mark attendance"): every word of it belongs to that entry. */
+export function exactFaq(query: string): FaqItem | null {
+  const q = tokens(query);
+  if (!q.length || q.length > 5) return null;
+  return TEACHER_FAQ.find((item) => {
+    const words = new Set(tokens(item.question));
+    return q.every((t) => words.has(t));
+  }) ?? null;
+}
+
 /** Rank FAQ entries against a typed question. Returns the best matches, best first. */
 export function searchFaq(query: string, limit = 3): FaqItem[] {
   const q = tokens(query);

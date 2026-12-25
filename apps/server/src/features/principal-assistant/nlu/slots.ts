@@ -132,17 +132,20 @@ export function readDate(t: string, today: string): string | null {
   if (/\bkal\b/.test(t)) return shift(today, PAST_TENSE.test(t) ? -1 : 1);
 
   const base = new Date(`${today}T12:00:00Z`);
-  const md = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3,9})\b/.exec(t);
-  const dm = /\b([a-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\b/.exec(t);
-  const pick = (day: number, month: number | undefined) => {
+  const md = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3,9})\b(?:\s+(20\d{2})\b)?/.exec(t);
+  const dm = /\b([a-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:\s+(20\d{2})\b)?/.exec(t);
+  const pick = (day: number, month: number | undefined, said?: string) => {
     if (month === undefined || day < 1 || day > 31) return null;
+    // 31 February is a slip of the tongue, not 3 March.
+    if (day > new Date(Date.UTC(2024, month + 1, 0)).getUTCDate()) return null;
+    if (said) return iso(new Date(Date.UTC(Number(said), month, day, 12)));
     let year = base.getUTCFullYear();
     const candidate = new Date(Date.UTC(year, month, day, 12));
     if (candidate.getTime() < base.getTime() - 86400000 * 180) year += 1; // "5 Jan" in December means next year
     return iso(new Date(Date.UTC(year, month, day, 12)));
   };
-  if (md && MONTHS[md[2]] !== undefined) return pick(Number(md[1]), MONTHS[md[2]]);
-  if (dm && MONTHS[dm[1]] !== undefined) return pick(Number(dm[2]), MONTHS[dm[1]]);
+  if (md && MONTHS[md[2]] !== undefined) return pick(Number(md[1]), MONTHS[md[2]], md[3]);
+  if (dm && MONTHS[dm[1]] !== undefined) return pick(Number(dm[2]), MONTHS[dm[1]], dm[3]);
   const tarikh = /\b(\d{1,2})\s*(?:tarikh|tareekh|date)\b/.exec(t);
   if (tarikh) {
     const day = Number(tarikh[1]);

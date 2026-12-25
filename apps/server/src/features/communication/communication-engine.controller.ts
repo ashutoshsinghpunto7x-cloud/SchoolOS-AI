@@ -209,6 +209,11 @@ export const communicationEngineController = {
 
   async receiveWebhook(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      const raw = (req as Request & { rawBody?: Buffer }).rawBody;
+      if (!webhookService.isTrusted(raw, req.get('x-hub-signature-256'))) {
+        res.status(403).json({ received: false });
+        return;
+      }
       await webhookService.handleIncoming(req.body);
       res.status(200).json({ received: true });
     } catch (err) { next(err); }

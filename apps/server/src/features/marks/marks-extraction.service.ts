@@ -1,10 +1,9 @@
 import { marksService } from './marks.service';
 import { entryTableQuerySchema, termExtractionQuerySchema } from './marks.validation';
-import { openaiProvider, estimateCost } from '../ai/providers/llm/openai.provider';
+import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { openaiWhisperProvider } from '../ai/providers/stt/openai-whisper.provider';
-import { aiUsageRepository } from '../ai/ai.repository';
 import { ComponentStatus, IComponentScore } from './marks.model';
-import { ValidationError } from '../../middlewares/errorHandler';
+import { AppError, ValidationError } from '../../middlewares/errorHandler';
 import { AuthContext } from '../../lib/auth-context';
 import { logger } from '../../lib/logger';
 import { aiExtractionJobRepository } from './ai-extraction-job.repository';
@@ -340,6 +339,10 @@ function reconcileTerm(
   return { rows, unmatched, warnings };
 }
 
+/** A job's error is shown to the teacher word for word, so OpenAI's own wording never goes in. The log has it. */
+const failureForTeacher = (err: unknown): string =>
+  (err instanceof AppError ? err.message : "This couldn't be read just now. Please try again in a moment.");
+
 // ── Service ────────────────────────────────────────────────────────────────────
 
 export const marksExtractionService = {
@@ -354,25 +357,14 @@ export const marksExtractionService = {
     const target = entryTableQuerySchema.parse(rawQuery);
     const table = await marksService.getEntryTable(target, ctx); // also enforces teacher scope
 
-    const start = Date.now();
     const result = await openaiProvider.complete({
+      usage: { schoolId: ctx.schoolId, feature: 'marks_photo' },
       systemPrompt: buildSystemPrompt(table.exam.components),
       userPrompt: 'Read the marks sheet in this photo and extract every student you can identify.',
       imageDataUri,
       temperature: 0.1,
       maxTokens: 2000,
       jsonResponse: true,
-    });
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs: Date.now() - start,
-      schoolId: ctx.schoolId,
     });
 
     const entries = parseEntries<RawExtractedEntry>(result.content);
@@ -418,25 +410,14 @@ export const marksExtractionService = {
     const ut2Component = ut2Table.exam.components[0];
     const mainComponent = mainTable.exam.components[0];
 
-    const start = Date.now();
     const result = await openaiProvider.complete({
+      usage: { schoolId: ctx.schoolId, feature: 'marks_photo' },
       systemPrompt: buildTermSystemPrompt({ ut1: ut1Component.maxMarks, ut2: ut2Component.maxMarks, main: mainComponent.maxMarks }),
       userPrompt: 'Read the combined term mark register in this photo and extract every student row you can identify.',
       imageDataUri,
       temperature: 0.1,
       maxTokens: 3000,
       jsonResponse: true,
-    });
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs: Date.now() - start,
-      schoolId: ctx.schoolId,
     });
 
     const entries = parseEntries<RawTermEntry>(result.content);
@@ -466,29 +447,18 @@ export const marksExtractionService = {
     const target = entryTableQuerySchema.parse(rawQuery);
     const table = await marksService.getEntryTable(target, ctx); // also enforces teacher scope
 
-    const { text: transcript } = await openaiWhisperProvider.transcribe(audio);
+    const { text: transcript } = await openaiWhisperProvider.transcribe({ ...audio, usage: { schoolId: ctx.schoolId, feature: 'marks_voice' } });
     if (!transcript.trim()) {
       throw new ValidationError('Could not hear anything in that recording — try again in a quieter spot.');
     }
 
-    const start = Date.now();
     const result = await openaiProvider.complete({
+      usage: { schoolId: ctx.schoolId, feature: 'marks_voice' },
       systemPrompt: buildSystemPrompt(table.exam.components),
       userPrompt: `Dictated by the teacher:\n"${transcript}"`,
       temperature: 0.1,
       maxTokens: 2000,
       jsonResponse: true,
-    });
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs: Date.now() - start,
-      schoolId: ctx.schoolId,
     });
 
     const entries = parseEntries<RawExtractedEntry>(result.content);
@@ -517,24 +487,13 @@ export const marksExtractionService = {
     const target = entryTableQuerySchema.parse(rawQuery);
     const table = await marksService.getEntryTable(target, ctx); // also enforces teacher scope
 
-    const start = Date.now();
     const result = await openaiProvider.complete({
+      usage: { schoolId: ctx.schoolId, feature: 'marks_voice' },
       systemPrompt: buildSystemPrompt(table.exam.components),
       userPrompt: `Dictated by the teacher:\n"${transcript}"`,
       temperature: 0.1,
       maxTokens: 2000,
       jsonResponse: true,
-    });
-
-    aiUsageRepository.record({
-      provider: 'openai',
-      aiModel: result.model,
-      promptTokens: result.promptTokens,
-      completionTokens: result.completionTokens,
-      totalTokens: result.totalTokens,
-      estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-      durationMs: Date.now() - start,
-      schoolId: ctx.schoolId,
     });
 
     const entries = parseEntries<RawExtractedEntry>(result.content);
@@ -561,7 +520,7 @@ export const marksExtractionService = {
       .then((result) => aiExtractionJobRepository.markCompleted(jobId, result))
       .catch((err) => {
         logger.error('[MarksExtraction] Background image extraction failed', { jobId, err });
-        aiExtractionJobRepository.markFailed(jobId, err instanceof Error ? err.message : 'Extraction failed').catch(() => {});
+        aiExtractionJobRepository.markFailed(jobId, failureForTeacher(err)).catch(() => {});
       });
 
     return { jobId };
@@ -580,7 +539,7 @@ export const marksExtractionService = {
       .then((result) => aiExtractionJobRepository.markCompleted(jobId, result))
       .catch((err) => {
         logger.error('[MarksExtraction] Background voice extraction failed', { jobId, err });
-        aiExtractionJobRepository.markFailed(jobId, err instanceof Error ? err.message : 'Extraction failed').catch(() => {});
+        aiExtractionJobRepository.markFailed(jobId, failureForTeacher(err)).catch(() => {});
       });
 
     return { jobId };
@@ -599,7 +558,7 @@ export const marksExtractionService = {
       .then((result) => aiExtractionJobRepository.markCompleted(jobId, result))
       .catch((err) => {
         logger.error('[MarksExtraction] Background term-image extraction failed', { jobId, err });
-        aiExtractionJobRepository.markFailed(jobId, err instanceof Error ? err.message : 'Extraction failed').catch(() => {});
+        aiExtractionJobRepository.markFailed(jobId, failureForTeacher(err)).catch(() => {});
       });
 
     return { jobId };

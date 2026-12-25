@@ -26,7 +26,7 @@ export function joinClasses(labels: string[]): string {
  * screen until acknowledged), linking straight to that class's register.
  */
 export interface RemindTarget {
-  /** Only this class-section (the principal tapped one tile). */
+  /** Only this class (the principal tapped one tile, or named one); every section of it when no section is given. */
   class?: string;
   section?: string;
   /** The principal's own words; replaces the standard text. */
@@ -41,8 +41,8 @@ export async function remindUnmarkedAttendance(ctx: AuthContext, now = new Date(
   }
   const found0 = await findUnmarkedClasses(ctx.schoolId, date);
   const { markersByClass, key } = found0;
-  const unmarked = target.class && target.section
-    ? found0.unmarked.filter((c) => key(c.class, c.section) === key(target.class!, target.section!))
+  const unmarked = target.class
+    ? found0.unmarked.filter((c) => key(c.class, target.section ? c.section : '') === key(target.class!, target.section ?? ''))
     : found0.unmarked;
   const custom = target.message?.trim().slice(0, 500);
 

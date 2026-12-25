@@ -55,6 +55,8 @@ export interface PrincipalDesktopBentoProps {
   dragging?: string | null;
   onResetOrder?: () => void;
   uncovered: NeedsSubstituteEntry[];
+  /** "No classes to cover" may only be said once the list has really been read. */
+  coverState: 'ready' | 'loading' | 'failed';
   leaves?: LeaveRequest[];
   pendingTests: number;
   pendingDiscounts: number;
@@ -108,7 +110,7 @@ export function PrincipalDesktopBento(props: PrincipalDesktopBentoProps) {
 
 // ── Hero: greeting + every teacher's face ────────────────────────────────────
 
-function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: PrincipalDesktopBentoProps) {
+function StaffHero({ firstName: name, greetingText, uncovered, coverState, onNavigate }: PrincipalDesktopBentoProps) {
   const { data: presence, isLoading, isError, isFetching } = useStaffPresence();
   const [group, setGroup] = useState<'teachers' | 'all'>('teachers');
   const [expanded, setExpanded] = useState(false);
@@ -133,6 +135,11 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
   const shown = expanded || q ? people : people.slice(0, FACES_COLLAPSED);
   const selectedPerson = people.find((p) => p.employeeId === selected);
 
+  const { data: classDay } = useClassAttendanceOverviewLive();
+  const allClear = coverState === 'failed' ? "Couldn't check which classes need a substitute."
+    : coverState === 'loading' ? 'Checking which classes need a substitute…'
+    : classDay?.nonSchoolDay ? 'No school today, so no classes to cover.'
+    : 'Every class has a teacher today.';
   const uncoveredClasses = useMemo(
     () => Array.from(new Set(uncovered.map((u) => `${u.class}-${u.section}`))),
     [uncovered],
@@ -295,7 +302,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
                   {uncoveredClasses.length === 1 ? 'Find cover' : uncoveredClasses.length === 2 ? 'Find cover for both' : `Find cover for all ${uncoveredClasses.length}`}
                 </button>
               </>
-            ) : <p className="m-0">Every class has a teacher today.</p>}
+            ) : <p className="m-0">{allClear}</p>}
           </div>
         </div>
       ) : <p className="mt-auto pt-6 text-[16px] text-[#1B2A4E]">
@@ -305,7 +312,7 @@ function StaffHero({ firstName: name, greetingText, uncovered, onNavigate }: Pri
             <b>{joinList(uncoveredClasses)}</b>.
           </button>
         ) : (
-          <span className="text-[#3B4660]">Every class has a teacher today.</span>
+          <span className="text-[#3B4660]">{allClear}</span>
         )}
       </p>}
     </BentoCard>

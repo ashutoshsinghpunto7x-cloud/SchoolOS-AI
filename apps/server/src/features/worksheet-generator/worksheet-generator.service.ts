@@ -1,5 +1,4 @@
-import { openaiProvider, estimateCost } from '../ai/providers/llm/openai.provider';
-import { aiUsageRepository } from '../ai/ai.repository';
+import { openaiProvider } from '../ai/providers/llm/openai.provider';
 import { chapterRepository } from '../question-bank/chapter.repository';
 import { questionRepository } from '../question-bank/question.repository';
 import { questionSourceRepository } from '../question-bank/question-source.repository';
@@ -190,19 +189,13 @@ export const worksheetGeneratorService = {
       // they picked — matches "give them at any cost" for difficulty-locked presets in particular.
       let stillNeeded = shortfall;
       for (let attempt = 0; attempt < 2 && stillNeeded > 0; attempt++) {
-        const start = Date.now();
         const result = await openaiProvider.complete({
+          usage: { schoolId: ctx.schoolId, feature: 'worksheets' },
           systemPrompt: buildAuthoringPrompt(input, chapterNames, stillNeeded, chapterFigures.map((f) => f.figure)),
           userPrompt: attempt === 0 ? 'Write the questions.' : `You returned fewer than ${stillNeeded} last time — write exactly ${stillNeeded} now, no fewer.`,
           temperature: 0.6,
           maxTokens: 2500,
           jsonResponse: true,
-        });
-
-        aiUsageRepository.record({
-          provider: 'openai', aiModel: result.model, promptTokens: result.promptTokens, completionTokens: result.completionTokens,
-          totalTokens: result.totalTokens, estimatedCostUsd: estimateCost(result.model, result.promptTokens, result.completionTokens),
-          durationMs: Date.now() - start, schoolId: ctx.schoolId,
         });
 
         const batch = cleanAuthored(parseAuthored(result.content), forcedDifficulty, figureSourceMap);

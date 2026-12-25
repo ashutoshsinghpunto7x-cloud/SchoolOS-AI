@@ -92,7 +92,7 @@ export const PrincipalWorkspace = () => {
   const { data: tests, isError: testsFailed } = usePendingTestApprovals();
   const { data: discounts, isError: discountsFailed } = usePendingDiscounts();
   const { data: changeRequests, isError: editsFailed } = usePendingChangeRequests();
-  const { data: uncovered } = useNeedsSubstitute(today);
+  const { data: uncovered, isError: coverFailed } = useNeedsSubstitute(today);
 
   const lowest = useMemo(() => {
     const rows = analytics?.category === 'attendance' ? analytics.data.byClass : [];
@@ -186,6 +186,7 @@ export const PrincipalWorkspace = () => {
         dragging={quick.dragging}
         onResetOrder={quick.customised ? quick.reset : undefined}
         uncovered={uncovered ?? []}
+        coverState={uncovered ? 'ready' : coverFailed ? 'failed' : 'loading'}
         leaves={leaves}
         pendingTests={pendingTests}
         pendingDiscounts={pendingDiscounts}

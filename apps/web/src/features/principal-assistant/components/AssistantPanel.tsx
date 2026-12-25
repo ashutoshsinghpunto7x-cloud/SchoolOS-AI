@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import { usePrincipalAssistant } from '../hooks/usePrincipalAssistant';
 import { ChatMessage } from './ChatMessage';
 import { SuggestedPrompts } from './SuggestedPrompts';
-import { extractErrorMessage } from '@/services/api';
 
 export const AssistantPanel = () => {
   const { messages, sendMessage, onEditField, onApprove, onCancel, isLoading, error } = usePrincipalAssistant();
@@ -76,7 +75,7 @@ export const AssistantPanel = () => {
 
         {error && (
           <div className="px-4 py-2.5 bg-red-50 border border-red-100 rounded-xl text-xs font-medium text-red-600">
-            {extractErrorMessage(error)}
+            {error}
           </div>
         )}
       </div>

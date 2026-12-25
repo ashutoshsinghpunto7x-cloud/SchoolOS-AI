@@ -7,6 +7,7 @@ import {
   planAssistantApi, PlanAssistantTarget, PlanInterpretPayload, PlanProposal,
 } from './plan-assistant.api';
 import { parseConfirmation } from './confirmation';
+import { plainApproveError, type AssistantError } from '@/features/principal-assistant/lib/plainError';
 
 export type PlanReply =
   | { kind: 'text'; text: string; options?: string[] }
@@ -60,6 +61,7 @@ export function usePlanAssistant() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const isPrincipal = user?.role === 'principal';
   const target = plannerTarget(pathname, user?.role);
   const targetKey = target ? JSON.stringify(target) : '';
 
@@ -119,12 +121,12 @@ export function usePlanAssistant() {
     } catch (err) {
       pendingRef.current = null;
       setStatus(id, 'failed');
-      return { kind: 'text', text: (err as Error).message };
+      return { kind: 'text', text: isPrincipal ? plainApproveError(err, pending.hindi) : (err as Error).message };
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [queryClient, setStatus]);
+  }, [queryClient, setStatus, isPrincipal]);
 
   const stop = useCallback(() => {
     abortRef.current?.abort();
@@ -188,13 +190,15 @@ export function usePlanAssistant() {
       if (controller.signal.aborted || (err as Error)?.name === 'AbortError') {
         return { kind: 'text', text: isHindi(message) ? 'रोक दिया गया।' : 'Stopped.' };
       }
+      // The principal's normal assistant still answers when only the planner part cannot be reached.
+      if (isPrincipal && (err as AssistantError).fault) return null;
       return { kind: 'text', text: (err as Error).message };
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       busyRef.current = false;
       setBusy(false);
     }
-  }, [targetKey, apply, cancel, setStatus]);
+  }, [targetKey, apply, cancel, setStatus, isPrincipal]);
 
   return { active: !!targetKey, busy, handle, stop, reset, statuses, apply, cancel };
 }

@@ -92,6 +92,11 @@ describe('remindUnmarkedAttendance', () => {
     expect(res.unmarked).toEqual(['6-A']);
   });
 
+  it('reminds every section of a class, and only that class, when no section is given', async () => {
+    const res = await remindUnmarkedAttendance(ctx, new Date(), { class: '6' });
+    expect(res.unmarked).toEqual(['6-A']);
+  });
+
   it('reports nothing unmarked when the targeted class is already marked', async () => {
     const res = await remindUnmarkedAttendance(ctx, new Date(), { class: '5', section: 'A' });
     expect(staffChatService.sendUrgentDirect).not.toHaveBeenCalled();

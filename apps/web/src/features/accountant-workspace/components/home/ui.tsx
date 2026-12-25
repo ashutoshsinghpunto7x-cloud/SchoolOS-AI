@@ -8,6 +8,9 @@ export const SCROLL = 'overflow-y-auto overflow-x-hidden -mr-3 pr-3 [&::-webkit-
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 export const inr = (n: number) => money.format(n);
+/** YYYY-MM-DD → "20 Dec 2026", as the WhatsApp fee reminder writes it. */
+export const dayLabel = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const istDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
