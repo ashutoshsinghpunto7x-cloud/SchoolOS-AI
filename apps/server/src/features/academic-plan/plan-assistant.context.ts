@@ -70,7 +70,7 @@ export function datesInText(text: string, today: string, first: string, last: st
     const day = before ?? near(i + 1);
     if (day) { add(day, month, year); return; }
     // Short forms and "may" are ordinary words as well, so alone they need a word that makes them a month.
-    const plain = w.length > 3 || /[^\x00-\x7F]/.test(w);
+    const plain = w.length > 3 || /\P{ASCII}/u.test(w);
     if (plain || /^(?:in|of|for|during|from|till|until|next|last)$/i.test(words[i - 1] ?? '') || /^(?:mein|me|ka|ki|ke|month)$/i.test(words[i + 1] ?? '')) {
       months.add(nearest((year ? [Number(year)] : years).map((y) => `${y}-${month}-15`)).slice(0, 7));
     }
