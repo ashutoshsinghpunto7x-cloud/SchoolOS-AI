@@ -170,7 +170,7 @@ const SUBJECTS: Array<[RegExp, string]> = [
   [/\bgk\b|\bgeneral\s+knowledge\b/, 'GK'], [/\bhistory\b(?!\s+(?:of|batao|dikhao))/, 'History'], [/\bgeography\b/, 'Geography'],
 ];
 
-const EXAM_RE = /\b(half[\s-]?yearly|annual|final|mid[\s-]?term|pre[\s-]?boards?|quarterly|unit\s*test\s*\d?|ut\s*\d|term\s*\d|periodic\s*test\s*\d?|pt\s*\d|mock\s*test)\b/g;
+export const EXAM_RE = /\b(half[\s-]?yearly|annual|final|mid[\s-]?term|pre[\s-]?boards?|quarterly|unit\s*test\s*\d?|ut\s*\d|term\s*\d|periodic\s*test\s*\d?|pt\s*\d|mock\s*test)\b/g;
 
 function titleCase(s: string): string {
   return s.replace(/[\s-]+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bUt\b/, 'Unit Test').replace(/\bPt\b/, 'Periodic Test');

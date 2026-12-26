@@ -27,9 +27,12 @@ const SCHOOL_WORDS = /\b(?:class(?:es)?|\d{1,2}\s?[a-d]|students?|teach\w*|subje
 /** It names something a school keeps records of, so "I only help with school work" would be a wrong answer. */
 export const hasSchoolWords = (message: string): boolean => SCHOOL_WORDS.test(message) || TOPICS.some((re) => re.test(message));
 
+/** It sets a condition the ready-made answers would ignore. */
+export const hasQualifiers = (message: string): boolean => QUALIFIERS.some((re) => re.test(message));
+
 /** The question asks for more than one ready-made answer covers. */
 export const hasExtraConditions = (message: string): boolean =>
-  QUALIFIERS.some((re) => re.test(message)) || TOPICS.filter((re) => re.test(message)).length > 1;
+  hasQualifiers(message) || TOPICS.filter((re) => re.test(message)).length > 1;
 
 const REFERS_BACK = /\b(?:them|their|they|those|these|his|her|him|she|he|it|its|same|there|unk[aei]|ink[aei]|unhe|unme[in]*|inme[in]*|usk[aei]|isk[aei]|us|wo|woh|vo|ye|yeh)\b|उनक|इनक|उसक|इसक|उन|इन|वही/i;
 const STARTS_AS_FOLLOW_UP = /^\s*(?:and|aur|or|also|only|just|sirf|what\s+about|how\s+about|names?|show|list|tell|explain|why|how\s+many|who|which|total|phone|number|in\s+(?:english|hindi)|और|सिर्फ|नाम)\b/i;

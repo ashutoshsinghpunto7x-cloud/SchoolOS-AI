@@ -21,6 +21,9 @@ vi.mock('./conversation-state.store', () => ({
     clear: vi.fn(async () => { store.state = null; }),
   },
 }));
+// Questions naming a day are answered from that day's records, under the same intent.
+const records = vi.hoisted(() => ({ answer: vi.fn() }));
+vi.mock('./record-answer.data', () => ({ answerRecordQuestion: records.answer }));
 vi.mock('../audit/audit.service', () => ({ auditService: { log: vi.fn() } }));
 vi.mock('../ai/ai.repository', () => ({ aiUsageRepository: { record: vi.fn() } }));
 
@@ -29,6 +32,7 @@ import { attendanceIntents } from './principal-assistant.intents';
 import { feeIntents } from './fees.intents';
 import { admissionsIntents } from './admissions.intents';
 import { peopleIntents } from './people.intents';
+import { RECORD_INTENT, type RecordQuestion } from './record-question';
 import { principalAssistantData } from './principal-assistant.data';
 
 const ctx = { userId: 'u1', schoolId: '000000000000000000000001', displayName: 'Principal', role: 'principal' };
@@ -40,6 +44,7 @@ beforeAll(() => {
   for (const intent of [...attendanceIntents, ...feeIntents, ...admissionsIntents, ...peopleIntents]) {
     intent.fetchData = async () => { fetched.push(intent.id); return DATA_FIXTURES[intent.id]; };
   }
+  records.answer.mockImplementation(async (_ctx: unknown, q: RecordQuestion) => { fetched.push(RECORD_INTENT[q.subject]); return 'answered from that day'; });
   vi.spyOn(principalAssistantData, 'getClassAttendanceList').mockResolvedValue([] as never);
   vi.spyOn(principalAssistantData, 'getTeacherCounts').mockResolvedValue({ present: 27, absent: 3, total: 30 } as never);
 });

@@ -240,6 +240,22 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     return listReply(pick(l, `${plural(n, 'leave request is', 'leave requests are')} waiting for you:`, `${n} छुट्टी अनुरोध आपकी स्वीकृति के लिए बाकी हैं:`),
       list.map((r) => `${r.teacher} — ${r.type}, ${r.from}${r.to && r.to !== r.from ? pick(l, ` to ${r.to}`, ` से ${r.to}`) : ''}${r.reason ? ` (${r.reason})` : ''}`), l, n);
   },
+  TEACHER_PROFILE: (d, l) => {
+    if (d.found === false) return str(d.note);
+    return arr<D>(d.teachers).map((t) => {
+      const today = String((t.attendanceToday as D | undefined)?.status ?? '');
+      const month = (t.attendanceLast30Days ?? {}) as D;
+      const plans = arr<D>(t.syllabus);
+      const behind = plans.reduce((n, p) => n + (num(p.behindDays) ?? 0), 0);
+      const state = today.startsWith('not checked in') ? pick(l, 'not checked in yet', 'अभी चेक-इन नहीं') : today === 'late' ? pick(l, 'came late', 'देर से आए') : today === 'absent' ? pick(l, 'absent', 'अनुपस्थित') : pick(l, 'present', 'उपस्थित');
+      return [
+        `${t.teacher} — ${arr(t.subjects).join(', ') || pick(l, 'no subject set', 'विषय दर्ज नहीं')}${arr(t.classes).length ? ` (${arr(t.classes).join(', ')})` : ''}`,
+        pick(l, `Today: ${state}.`, `आज: ${state}।`),
+        pick(l, `Last 30 days: ${month.present ?? 0} present, ${month.late ?? 0} late, ${month.absent ?? 0} absent.`, `पिछले 30 दिन: ${month.present ?? 0} उपस्थित, ${month.late ?? 0} देर से, ${month.absent ?? 0} अनुपस्थित।`),
+        plans.length ? pick(l, behind ? `Lesson plan: ${behind} days behind.` : 'Lesson plan: on track.', behind ? `पाठ योजना: ${behind} दिन पीछे।` : 'पाठ योजना: समय पर।') : '',
+      ].filter(Boolean).join('\n');
+    }).join('\n\n');
+  },
   TEACHER_SCHEDULE: (d, l) => {
     if (d.found === false) return str(d.note);
     if (d.isSchoolDay === false) return pick(l, `${d.date} is not a school day.`, `${d.date} को स्कूल नहीं है।`);
@@ -285,7 +301,7 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     const list = arr<D>(d.students);
     if (!list.length) return str(d.note) ?? pick(l, 'No marks found for that.', 'उसके लिए कोई अंक नहीं मिले।');
     const f = (d.filter as D) ?? {};
-    const scope = [f.class ? `Class ${cls(f.class, f.section)}` : '', str(f.subject) ?? '', str(f.exam) ?? ''].filter(Boolean).join(', ');
+    const scope = [f.class ? `Class ${cls(f.class, f.section)}` : '', str(f.subject) ?? '', str(f.exam) ?? '', d.schoolYear ? pick(l, 'last year', 'पिछला साल') : ''].filter(Boolean).join(', ');
     const low = d.ranking === 'lowest';
     return listReply(pick(l, `${low ? 'Lowest' : 'Top'} ${list.length}${scope ? ` — ${scope}` : ''} (average %):`, `${low ? 'सबसे कम' : 'शीर्ष'} ${list.length}${scope ? ` — ${scope}` : ''} (औसत %):`),
       list.map((s) => `${s.rank}. ${s.name} (${cls(s.class, s.section)}): ${s.averagePercent}%`), l);
@@ -302,7 +318,7 @@ const T: Record<string, (d: D, l: Lang, q: string) => string | null> = {
     if (!o) return str(d.note) ?? pick(l, 'No marks found for that.', 'उसके लिए कोई अंक नहीं मिले।');
     const subj = arr<D>(d.subjectsWeakestFirst);
     const classes = arr<D>(d.classes);
-    const head = pick(l, `Overall average ${o.averagePercent}%${o.passPercent !== null ? `, pass rate ${o.passPercent}%` : ''} (${o.entries} results).`,
+    const head = (d.schoolYear ? pick(l, 'Last school year: ', 'पिछला साल: ') : '') + pick(l, `Overall average ${o.averagePercent}%${o.passPercent !== null ? `, pass rate ${o.passPercent}%` : ''} (${o.entries} results).`,
       `कुल औसत ${o.averagePercent}%${o.passPercent !== null ? `, पास प्रतिशत ${o.passPercent}%` : ''} (${o.entries} परिणाम)।`);
     const lines = [
       ...(subj.length ? [pick(l, `Weakest subjects: ${subj.slice(0, 3).map((s) => `${s.key} ${s.averagePercent}%`).join(', ')}`, `सबसे कमज़ोर विषय: ${subj.slice(0, 3).map((s) => `${s.key} ${s.averagePercent}%`).join(', ')}`)] : []),

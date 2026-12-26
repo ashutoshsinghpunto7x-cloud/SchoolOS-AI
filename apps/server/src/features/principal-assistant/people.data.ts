@@ -1,3 +1,4 @@
+import { examYear, yearName, yearStart } from './exam-year.data';
 import { Student } from '../students/student.model';
 import { Teacher } from '../teachers/teacher.model';
 import { StaffAttendanceRecord } from '../staff-attendance/staff-attendance.model';
@@ -374,9 +375,15 @@ export async function getStudentLookup(ctx: AuthContext, message = ''): Promise<
   }
 
   const exams = await Exam.find({ schoolId: ctx.schoolId, _id: { $in: [...new Set(marks.map((m) => m.examId))] } })
-    .select('name')
-    .lean<{ _id: unknown; name: string }[]>();
-  const examName = new Map(exams.map((e) => [String(e._id), e.name]));
+    .select('name startDate createdAt')
+    .lean<{ _id: unknown; name: string; startDate?: Date; createdAt?: Date }[]>();
+  const start = await yearStart(ctx);
+  // "Half Yearly" twice, a year apart, is told apart by the year.
+  const examName = new Map(exams.map((e) => {
+    const year = examYear(e, start);
+    const again = exams.some((o) => o !== e && o.name.trim().toLowerCase() === e.name.trim().toLowerCase() && examYear(o, start) !== year);
+    return [String(e._id), again && year !== null ? `${e.name} ${yearName(year)}` : e.name];
+  }));
 
   const subjectWanted = q.subject?.toLowerCase();
   const examWanted = q.exam?.toLowerCase();

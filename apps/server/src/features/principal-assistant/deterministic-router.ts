@@ -228,7 +228,10 @@ const COMMAND_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
   { id: 'REVIEW_MOCK_TEST', pattern: /^(?:please\s+)?(?:approve|reject)\b.*\b(?:mock\s+test|test\s+paper|test)\b/i },
   { id: 'MARK_STUDENT_EXCUSED', pattern: /^(?:please\s+)?mark\s+(?!all\b|everyone\b).+\b(?:excused|on\s+leave)\b/i },
   { id: 'MARK_TEACHER_ABSENT', pattern: /^(?:please\s+)?mark\s+(?!all\b|everyone\b|attendance\b|students?\b|class\b).+\babsent\b/i },
+  // A reminder to every teacher about anything but attendance (which has its own action) is a notice to them.
+  { id: 'SEND_NOTICE', pattern: /^(?:please\s+)?(?:remind\s+(?:all\s+)?(?:the\s+)?teachers\s+(?:to|about|that)\b|send\b(?!.*\bparents?\b).*\breminder\s+to\s+(?:all\s+)?(?:the\s+)?teachers\b)(?!.*\b(?:attendance|mark(?:ed|ing)?\s+(?:the\s+)?(?:class|register))\b)(?!.*\battendance\b)/i },
   // "parent teacher meeting" is a calendar event; any other "schedule a ... meeting" is a staff meeting.
+  { id: 'CREATE_EVENT', pattern: /(?:छुट्टी|chh?utti|holiday)\s+(?:घोषित|ghoshit|declare)|^(?:please\s+)?declare\b.*\bholiday\b/i },
   { id: 'CREATE_EVENT', pattern: /^(?:please\s+)?(?:create|add|schedule|set\s+up|fix|plan)\b.*\b(?:ptm|parent[\s-]*teachers?|holiday|event|function)\b/i },
   { id: 'SCHEDULE_STAFF_MEETING', pattern: /^(?:please\s+)?(?:create|schedule|set\s+up|fix|arrange|call)\b(?!.*\bparents?\b).*\bmeeting\b/i },
   { id: 'ASSIGN_RECEPTION_TASK', pattern: /^(?:please\s+)?(?:(?:ask|tell)\s+(?!me\b).+?\s+to\s+.*\b(?:follow[\s-]?ups?|enquir\w*|visitors?|admission\s+forms?)\b|.*\breception\b.*\btask\b)/i },
@@ -250,6 +253,14 @@ export function matchCommand(message: string): RouteDecision | null {
 export function matchDeterministicRoute(message: string, role?: string, local?: LocalRoute): RouteDecision | null {
   const clean = message.trim();
   if (!clean) return null;
+  // Phrasings the scorer reads as something else: "who is on leave" is not a check-in count,
+  // and "who has not paid" wants names, not totals.
+  if (/(?:छुट्टी पर|on leave|(?:chh?utti|leave) par)/i.test(clean) && /कौन|\b(?:who|which|kaun)\b/i.test(clean) && isIntentAllowed('TEACHERS_ON_LEAVE', role as never)) {
+    return { kind: 'intent', id: 'TEACHERS_ON_LEAVE' };
+  }
+  if (/फीस.*(?:न|नहीं) (?:देने|दी|भरी|भरने|जमा)|fees?\s+(?:na|nahi+n?)\s+(?:dene|di|bhari|jama)/i.test(clean) && !/भेज|remind|bhej/i.test(clean) && isIntentAllowed('FEE_DEFAULTERS', role as never)) {
+    return { kind: 'intent', id: 'FEE_DEFAULTERS' };
+  }
   const routed = local ?? routeLocally(clean, attendanceRepository.todayString());
   const d = routed.decision;
   if (d && d.kind !== 'unsupported' && d.id && (d.kind !== 'intent' || isIntentAllowed(d.id, role as never))) {

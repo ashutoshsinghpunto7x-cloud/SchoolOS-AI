@@ -81,7 +81,7 @@ export async function buildAlertsReply(ctx: AuthContext): Promise<string> {
 }
 
 /** Matches "alerts", "what needs my attention", "kuch urgent hai kya". */
-export const ALERTS_PATTERN = /\balerts?\b|needs?\s+(my\s+)?attention|attention\s+needed|kya\s+urgent|kuch\s+urgent/i;
+export const ALERTS_PATTERN = /\balerts?\b|needs?\s+(my\s+)?attention|attention\s+needed|kya\s+urgent|kuch\s+urgent|(?:आज\s+)?क्या\s+(?:ज़रूरी|जरूरी|अर्जेंट)|kya\s+(?:zaroori|jaruri|zaruri)/i;
 
 // ── Homework / school posts ──────────────────────────────────────────────────
 

@@ -47,3 +47,27 @@ export function speechParts(text: string, max = 180): string[] {
   if (now) parts.push(now);
   return parts;
 }
+
+/** More than this is tiring to listen to; it is on the screen anyway. */
+const SPOKEN_LIMIT = 220;
+const LIST_ITEM = /^\s*(?:[•\-*]|\d+[.)])\s+|^\s*(?:Class\s+)?\S{1,12}:\s/;
+
+/**
+ * What is read out by itself when a reply arrives. A list or a long answer is shown in full,
+ * but only its headline is spoken. (The "Listen" button still reads everything.)
+ */
+export function spokenSummary(reply: string): string {
+  const lines = reply.split('\n').map((l) => l.trim()).filter(Boolean);
+  const items = lines.filter((l) => LIST_ITEM.test(l)).length;
+  if (items < 3 && cleanSpeechText(reply).length <= SPOKEN_LIMIT) return reply;
+
+  const hindi = /[ऀ-ॿ]/.test(reply);
+  const onScreen = items >= 3
+    ? (hindi ? 'पूरी सूची स्क्रीन पर है।' : 'The full list is on your screen.')
+    : (hindi ? 'बाकी जानकारी स्क्रीन पर है।' : 'The rest is on your screen.');
+  const prose = lines.filter((l) => !LIST_ITEM.test(l));
+  // The first sentence says what the answer is; a heading is often the whole of it.
+  const first = (prose[0] ?? '').split(/(?<=[.!?।])\s+/)[0].replace(/:$/, '.');
+  if (!first || first.length > SPOKEN_LIMIT) return onScreen;
+  return `${first}${/[.!?।]$/.test(first) ? '' : '.'} ${onScreen}`;
+}

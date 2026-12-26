@@ -19,7 +19,7 @@ const DEVANAGARI: Record<string, string> = {
   'फीस': 'fees', 'शुल्क': 'fees', 'बाकी': 'pending', 'बाक़ी': 'pending', 'बकाया': 'pending', 'जमा': 'collected',
   'कितने': 'kitne', 'कितनी': 'kitne', 'कितना': 'kitne', 'कुल': 'total',
   'कौन': 'kaun', 'कौनसे': 'kaun', 'किस': 'kis', 'किन': 'kis', 'किसका': 'kis', 'किसकी': 'kis', 'किसके': 'kis', 'किसने': 'kis',
-  'क्या': 'kya', 'है': 'hai', 'हैं': 'hai', 'था': 'tha', 'थी': 'thi', 'थे': 'the',
+  'क्या': 'kya', 'है': 'hai', 'हैं': 'hai', 'था': 'tha', 'थी': 'thi', 'थे': 'the', 'थीं': 'thi',
   'आए': 'aaye', 'आये': 'aaye', 'आया': 'aaya', 'आई': 'aayi', 'आयी': 'aayi', 'नहीं': 'nahi',
   'हुए': 'hue', 'हुई': 'hui', 'हुआ': 'hua',
   'खोलो': 'kholo', 'खोलें': 'kholo', 'दिखाओ': 'dikhao', 'दिखाइए': 'dikhao', 'बताओ': 'batao', 'बताइए': 'batao', 'बोलो': 'bolo',
@@ -28,20 +28,21 @@ const DEVANAGARI: Record<string, string> = {
   'छुट्टी': 'leave', 'छुट्टियां': 'leave', 'छुट्टियाँ': 'leave', 'अवकाश': 'holiday', 'अनुरोध': 'requests', 'आवेदन': 'requests',
   'पर': 'par', 'पे': 'par', 'में': 'me', 'से': 'se', 'की': 'ki', 'का': 'ka', 'के': 'ke', 'को': 'ko', 'और': 'aur',
   'टाइमटेबल': 'timetable', 'समय': 'samay', 'सारणी': 'sarani',
-  'परीक्षा': 'exam', 'परीक्षाएं': 'exams', 'आगामी': 'upcoming', 'अगली': 'next', 'अगले': 'next',
-  'अंक': 'marks', 'नंबर': 'marks', 'रिज़ल्ट': 'result', 'परिणाम': 'result', 'फेल': 'fail', 'पास': 'pass',
+  'परीक्षा': 'exam', 'परीक्षाएं': 'exam', 'आगामी': 'upcoming', 'अगली': 'next', 'अगले': 'next',
+  'अंक': 'marks', 'अंकों': 'marks', 'नंबरों': 'marks', 'हाफ': 'half', 'ईयरली': 'yearly', 'इयरली': 'yearly', 'अर्धवार्षिक': 'half yearly', 'वार्षिक': 'annual', 'यूनिट': 'unit', 'टर्म': 'term', 'फाइनल': 'final',
+  'नंबर': 'marks', 'रिज़ल्ट': 'result', 'परिणाम': 'result', 'फेल': 'fail', 'पास': 'pass',
   'सबसे': 'sabse', 'अच्छे': 'best', 'अच्छा': 'best', 'ज़्यादा': 'zyada', 'ज्यादा': 'zyada', 'कम': 'kam',
-  'खर्च': 'expense', 'खर्चा': 'expense', 'वेतन': 'salary', 'सैलरी': 'salary',
+  'खर्च': 'expense', 'खर्चा': 'expense', 'खर्चे': 'expense', 'ख़र्च': 'expense', 'ख़र्चा': 'expense', 'वेतन': 'salary', 'सैलरी': 'salary',
   'बस': 'bus', 'बसों': 'buses', 'परिवहन': 'transport', 'जानकारी': 'info',
-  'मिलने': 'milne', 'आगंतुक': 'visitors', 'विज़िटर': 'visitors',
-  'सारांश': 'summary', 'सुप्रभात': 'good morning', 'नमस्ते': 'namaste', 'धन्यवाद': 'thanks',
+  'मिलने': 'milne', 'आगंतुक': 'visitors', 'विज़िटर': 'visitors', 'विजिटर': 'visitors', 'विज़िटर्स': 'visitors', 'विजिटर्स': 'visitors', 'मेहमान': 'visitors',
+  'टॉपर': 'toppers', 'टॉपर्स': 'toppers', 'सारांश': 'summary', 'सुप्रभात': 'good morning', 'नमस्ते': 'namaste', 'धन्यवाद': 'thanks',
   'महीने': 'month', 'महीना': 'month', 'हफ्ते': 'week', 'हफ़्ते': 'week', 'सप्ताह': 'week', 'इस': 'is', 'पिछले': 'last', 'पिछली': 'last',
   'गणित': 'maths', 'विज्ञान': 'science', 'अंग्रेज़ी': 'english', 'अंग्रेजी': 'english', 'हिंदी': 'hindi', 'हिन्दी': 'hindi',
   'सूचना': 'notice', 'नोटिस': 'notice', 'संदेश': 'message', 'मैसेज': 'message', 'अभिभावकों': 'parents', 'अभिभावक': 'parents', 'माता-पिता': 'parents',
   'मंज़ूर': 'approve', 'मंजूर': 'approve', 'स्वीकृत': 'approve', 'अस्वीकार': 'reject', 'रद्द': 'cancel',
   'लगाओ': 'lagao', 'नियुक्त': 'assign', 'मीटिंग': 'meeting', 'बैठक': 'meeting',
-  'पूछताछ': 'enquiry', 'दाखिला': 'admission', 'प्रवेश': 'admission', 'दस्तावेज़': 'documents', 'दस्तावेज': 'documents',
-  'जन्मदिन': 'birthday', 'देर': 'late', 'लेट': 'late', 'सेटिंग्स': 'settings', 'पासवर्ड': 'password', 'डैशबोर्ड': 'dashboard', 'होम': 'home',
+  'पूछताछ': 'enquiry', 'इंक्वायरी': 'enquiry', 'इन्क्वायरी': 'enquiry', 'एंक्वायरी': 'enquiry', 'दाखिला': 'admission', 'प्रवेश': 'admission', 'दस्तावेज़': 'documents', 'दस्तावेज': 'documents',
+  'जन्मदिन': 'birthday', 'बर्थडे': 'birthday', 'देर': 'late', 'लेट': 'late', 'सेटिंग्स': 'settings', 'पासवर्ड': 'password', 'डैशबोर्ड': 'dashboard', 'होम': 'home',
   'कैलेंडर': 'calendar', 'पाठ्यक्रम': 'syllabus', 'सिलेबस': 'syllabus', 'भर्ती': 'recruitment',
   // Number words (used for class / period numbers)
   'एक': '1', 'तीन': '3', 'चार': '4', 'पांच': '5', 'पाँच': '5', 'छह': '6', 'छः': '6', 'सात': '7', 'आठ': '8', 'नौ': '9', 'दस': '10',
@@ -61,7 +62,7 @@ const DEVANAGARI: Record<string, string> = {
   'स्टूडेंट': 'student', 'स्टूडेंट्स': 'students', 'टीचर्स': 'teachers', 'पेरेंट्स': 'parents', 'पैरेंट्स': 'parents', 'पेरेंट': 'parents',
   'व्हाट्सएप': 'whatsapp', 'व्हाट्सऐप': 'whatsapp', 'व्हाट्सअप': 'whatsapp', 'वॉट्सऐप': 'whatsapp', 'वाट्सएप': 'whatsapp',
   'डिफॉल्टर्स': 'defaulters', 'डिफॉल्टर': 'defaulters', 'डिफाल्टर': 'defaulters', 'मार्क्स': 'marks', 'रिजल्ट': 'result', 'एग्जाम': 'exam', 'एग्ज़ाम': 'exam',
-  'रिमाइंडर': 'remind', 'रिमाइंड': 'remind', 'शेड्यूल': 'schedule', 'इवेंट': 'event', 'हॉलिडे': 'holiday', 'पीरियड': 'period', 'रखो': 'rakho', 'रखें': 'rakho',
+  'रिमाइंडर': 'remind', 'रिमाइंड': 'remind', 'शेड्यूल': 'schedule', 'इवेंट': 'event', 'कार्यक्रम': 'event', 'प्रोग्राम': 'event', 'समारोह': 'event', 'हॉलिडे': 'holiday', 'पीरियड': 'period', 'रखो': 'rakho', 'रखें': 'rakho',
   'शुक्रिया': 'thanks', 'थैंक्यू': 'thanks', 'थैंक': 'thanks', 'यू': 'you', 'मत': 'mat', 'ना': 'na', 'न': 'na', 'देना': 'dena', 'देनी': 'dena', 'दीजिए': 'do', 'दीजिये': 'do',
   'सुबह': 'subah', 'शाम': 'shaam', 'दोपहर': 'dopahar', 'बजे': 'baje', 'तारीख': 'tarikh', 'लास्ट': 'last', 'मंथ': 'month', 'वीक': 'week', 'टुडे': 'today',
   'नर्सरी': 'nursery', 'एलकेजी': 'lkg', 'यूकेजी': 'ukg',
@@ -98,7 +99,7 @@ const LATIN: Record<string, string> = {
   khol: 'kholo', kholiye: 'kholo', kholdo: 'kholo',
   // time
   aj: 'today', aaj: 'today', todays: 'today', "today's": 'today', tday: 'today', tomorow: 'tomorrow', tommorow: 'tomorrow', tmrw: 'tomorrow',
-  yesterdy: 'yesterday', parson: 'parso', mahine: 'month', mahina: 'month', hafte: 'week', hafta: 'week', saptah: 'week', pichle: 'last', pichhle: 'last', pichli: 'last', pichhli: 'last',
+  yesterdy: 'yesterday', yest: 'yesterday', yday: 'yesterday', ystrday: 'yesterday', kl: 'kal', parson: 'parso', mahine: 'month', mahina: 'month', hafte: 'week', hafta: 'week', saptah: 'week', pichle: 'last', pichhle: 'last', pichli: 'last', pichhli: 'last',
   // misc domain
   chutti: 'leave', chhutti: 'leave', chhuti: 'leave', chuti: 'leave', avkash: 'holiday', leaves: 'leave', arji: 'requests', application: 'requests', applications: 'requests',
   timetabel: 'timetable', 'time-table': 'timetable', pariksha: 'exam', exams: 'exam', examination: 'exam', imtihan: 'exam',
@@ -110,7 +111,7 @@ const LATIN: Record<string, string> = {
   shikayat: 'complaint', complaints: 'complaint', shikayaten: 'complaint',
   marammat: 'maintenance', repair: 'maintenance', repairs: 'maintenance',
   bus: 'buses', gaadi: 'buses', van: 'buses', vans: 'buses',
-  birthdays: 'birthday', janamdin: 'birthday', bday: 'birthday',
+  birthdays: 'birthday', janamdin: 'birthday', janmdin: 'birthday', janmadin: 'birthday', karyakram: 'event', programme: 'event', bday: 'birthday',
   whatsap: 'whatsapp', watsapp: 'whatsapp', whatsaap: 'whatsapp', wa: 'whatsapp',
   massage: 'message', msg: 'message', messages: 'message', sandesh: 'message', text: 'message',
   notices: 'notice', circular: 'notice', suchna: 'notice', announcement: 'notice',
@@ -165,7 +166,8 @@ export function normalize(message: string): NormalizedText {
       const before = rawTokens[i - 1] ?? '';
       if (SPOKEN_LETTER[tok] && (/^\d{1,2}$/.test(before) || /^\d{1,2}$/.test(DEVANAGARI[before] ?? ''))) return SPOKEN_LETTER[tok];
       if (tok === 'दो' && /^(?:कक्षा|क्लास|class)$/i.test(before)) return '2';
-      return DEVANAGARI[tok] ?? tok;
+      // परीक्षाएँ and परीक्षाएं are the same word.
+      return DEVANAGARI[tok] ?? DEVANAGARI[tok.replace(/ँ/g, 'ं')] ?? tok;
     }
     const low = tok.toLowerCase();
     if (LATIN[low]) return LATIN[low];

@@ -2,7 +2,7 @@
 // looks like a name ("Riya Sharma", "Gupta madam") is a name candidate, which the
 // name index then confirms against the school's own student / teacher records.
 
-const WORDS = `
+const WORDS = ` itne itna itni doing studying padh rahi raha saal varsh year years yearly session academic 
 a an the this that these those it its is are was were be been am do does did done doing have has had having
 i me my mine we us our you your he him his she her they them their who whom whose which what when where why how
 of in on at to for from by with about regarding into onto over under between among through during before after above below
@@ -50,6 +50,8 @@ follow ups up bhare bhara bhari bharna gaye gaya gayi gai raha rahi rahe chal ch
 aana aane jana jaana karna karni deni dena dene diya dijiye milna mil mile wapas abhi tak kitna khatam complete completed
 sheet file files office room cabin duty duties chahiye chahie hoga hogi sakte sakta sakti baare baat jaankari jankari
 register directory section module
+drop dropped dropping fell falling decline declined improve improved improving improvement change changed lagging struggling gire gira giri
+kamzor kamjor pichhe piche peeche aage
 har kisi kise kisko jis jinka jinki sabko sabka logo log logon wahan yahan idhar udhar aisa aise waisa phir fir bas sirf zara thoda jara
 among between everyone everybody someone anyone people person chalega bata dijiye karwa karwao karao padhai padha
 `;

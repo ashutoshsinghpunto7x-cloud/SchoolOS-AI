@@ -28,7 +28,8 @@ export const LABELS_HI: Record<string, string> = {
 export const VALUES_HI: Record<string, string> = {
   yes: 'हाँ', no: 'नहीं', completed: 'पूरा', waiting: 'प्रतीक्षा में', pending: 'बाकी', approved: 'स्वीकृत', rejected: 'अस्वीकृत', open: 'खुला', assigned: 'सौंपा गया', in_progress: 'जारी',
   scheduled: 'तय', missed: 'छूटा', present: 'उपस्थित', absent: 'अनुपस्थित', late: 'देर से', half_day: 'आधा दिन', high: 'ज़्यादा', urgent: 'ज़रूरी', medium: 'मध्यम', low: 'कम', holiday: 'छुट्टी', event: 'कार्यक्रम', active: 'सक्रिय', inactive: 'निष्क्रिय',
-  unit_test: 'यूनिट टेस्ट', annual: 'वार्षिक', half_yearly: 'अर्धवार्षिक', other: 'अन्य', maintenance: 'मरम्मत', supplies: 'सामान', salary: 'वेतन', transport: 'परिवहन', utilities: 'बिजली-पानी', in_person: 'आमने-सामने',
+  unit_test: 'यूनिट टेस्ट', annual: 'वार्षिक', half_yearly: 'अर्धवार्षिक', other: 'अन्य', maintenance: 'मरम्मत', supplies: 'सामान', fuel: 'ईंधन', electricity: 'बिजली', salary: 'वेतन', transport: 'परिवहन', utilities: 'बिजली-पानी', in_person: 'आमने-सामने',
+  interview: 'इंटरव्यू', vendor: 'विक्रेता', cash: 'नकद', card: 'कार्ड', cheque: 'चेक', bank_transfer: 'बैंक ट्रांसफ़र', demand_draft: 'डिमांड ड्राफ़्ट', online: 'ऑनलाइन', upi: 'UPI', sse_upi: 'SSE UPI', sse_online: 'SSE ऑनलाइन', challan: 'चालान',
   delivery: 'डिलीवरी', fee_payment: 'फीस जमा', admission_enquiry: 'प्रवेश पूछताछ', meet_staff: 'स्टाफ से मिलना', meet_student: 'छात्र से मिलना',
   new_enquiry: 'नई पूछताछ', contacted: 'संपर्क हुआ', converted: 'प्रवेश हुआ', lost: 'छूट गई', follow_up_scheduled: 'फॉलो-अप तय', campus_visit: 'स्कूल विज़िट',
   admission_approved: 'प्रवेश स्वीकृत', application_submitted: 'आवेदन जमा', documents_pending: 'दस्तावेज़ बाकी', walk_in: 'स्वयं आए', phone: 'फ़ोन', website: 'वेबसाइट', call: 'कॉल',

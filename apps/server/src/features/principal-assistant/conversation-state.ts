@@ -1,5 +1,9 @@
 import { DateRange, parseDateRange } from './date-range';
 import { readSlots } from './nlu/slots';
+import type { DayTopic } from './day-question';
+import type { RecordTopic } from './record-question';
+import type { When } from './nlu/when';
+import type { Side, SideTopic } from './sides-question';
 
 // ── Structured conversation state (pure logic) ───────────────────────────────
 // The assistant used to rely on the last few chat lines and an LLM rewrite of
@@ -8,6 +12,9 @@ import { readSlots } from './nlu/slots';
 // nothing concrete to attach to. This module keeps those entities as data and
 // resolves follow-ups with plain code first; the LLM rewrite is only a fallback.
 // Nothing here touches the database or the network, so it is fully unit-testable.
+
+import type { PupilAsk, PupilRef } from './student-compare';
+import type { VersusTopic } from './versus-question';
 
 export type AssistantModule =
   | 'attendance' | 'fees' | 'marks' | 'students' | 'staff' | 'leave' | 'timetable'
@@ -29,6 +36,22 @@ export interface ConversationState {
   /** Which dataset the last answer came from — a label only, never the records themselves. */
   lastDataset: { intentId: string; label: string } | null;
   pendingAction: { actionId: string } | null;
+  /** The last answer was about one day or period; kept only until the next answer about something else. */
+  day?: DayTopic & { when: When };
+  /** The same for visitors, homework, birthdays and the other day records. */
+  record?: RecordTopic & { when: When };
+  /** The last answer set `when` against this earlier period. */
+  against?: When;
+  /** The last answer was about unpaid fees on a day. */
+  /** Marks last set against another school year. */
+  yearMarks?: import('./compare-question').YearMarks;
+  pending?: { className: string | null; section: string | null; when: When };
+  /** The last answer set two exams or two periods of one pupil side by side. */
+  pupilAsk?: PupilAsk;
+  /** The last answer set these people side by side. */
+  versus?: { people: PupilRef[]; topics: VersusTopic[]; whens: When[] };
+  /** The last answer set these groups side by side. */
+  sides?: { sides: Side[]; topics: SideTopic[]; whens: When[] };
   updatedAt: string;
 }
 

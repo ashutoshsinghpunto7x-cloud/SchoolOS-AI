@@ -16,7 +16,8 @@ import { SchoolEvent } from '../events/event.model';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { classNameVariants } from '../../lib/class-name';
 import { AuthContext } from '../../lib/auth-context';
-import { extractQueryParams, escapeRegex, addDaysISO } from './query-params';
+import { extractQueryParams, addDaysISO } from './query-params';
+import { subjectPattern } from './subject-name';
 
 const iso = (d?: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const startOfToday = () => new Date(`${attendanceRepository.todayString()}T00:00:00`);
@@ -27,7 +28,7 @@ async function getSyllabusProgress(ctx: AuthContext, message = '') {
   const p = await extractQueryParams(message, ctx);
   const query: Record<string, unknown> = { schoolId: ctx.schoolId };
   if (p.className) query.class = { $in: classNameVariants(p.className) };
-  if (p.subject) query.subject = new RegExp(escapeRegex(p.subject), 'i');
+  if (p.subject) query.subject = subjectPattern(p.subject);
 
   const plans = await AcademicPlan.find(query)
     .select('teacherId class section subject days.date days.blockType days.status days.chapterName')

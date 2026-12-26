@@ -4,6 +4,7 @@ import { ArrowUp, X, Mic, Square, MessageSquarePlus, Volume2, VolumeX } from 'lu
 import { cn } from '@/lib/utils';
 import { usePrincipalAssistant } from '../hooks/usePrincipalAssistant';
 import { useVoice, type VoiceLang } from '../hooks/useVoice';
+import { spokenSummary } from '../lib/speech';
 import { ChatMessage } from './ChatMessage';
 import { PLAN_SUGGESTIONS } from '@/features/academic-plan/assistant/usePlanAssistant';
 import { SiriMiniOrb } from '@/features/companion/CompanionBuddy';
@@ -70,7 +71,7 @@ export const PrincipalAssistantWidget = () => {
 
   const onAssistantText = useCallback(
     (text: string) => {
-      if (voiceSentRef.current || speakReplies) speakRef.current(text);
+      if (voiceSentRef.current || speakReplies) speakRef.current(spokenSummary(text));
       // The mic listens next in the language just spoken, so nobody has to press the EN / हिं button to switch.
       if (voiceSentRef.current) setLang(/[ऀ-ॿ]/.test(text) ? 'hi-IN' : 'en-IN');
       voiceSentRef.current = false;

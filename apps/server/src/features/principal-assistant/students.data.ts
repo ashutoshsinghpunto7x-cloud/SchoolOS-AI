@@ -9,7 +9,9 @@ import { Timetable } from '../timetable/timetable.model';
 import { attendanceRepository } from '../attendance/attendance.repository';
 import { classNameVariants } from '../../lib/class-name';
 import { AuthContext } from '../../lib/auth-context';
+import { ofOneYear, saysLastYear, yearOfDay, yearStart } from './exam-year.data';
 import { QueryParams, extractQueryParams, escapeRegex, addDaysISO, clampLimit } from './query-params';
+import { subjectPattern } from './subject-name';
 
 // ── Students, marks/results and fee lists ────────────────────────────────────
 // Every function resolves its own filters from the Principal's message (class,
@@ -24,10 +26,10 @@ interface MarkRow {
   subjectName: string; percentage?: number; total?: number; result: string;
 }
 
-async function loadMarks(ctx: AuthContext, p: QueryParams): Promise<{ rows: MarkRow[]; examName: Map<string, string> }> {
+async function loadMarks(ctx: AuthContext, p: QueryParams, lastYear = false): Promise<{ rows: MarkRow[]; examName: Map<string, string> }> {
   const examFilter: Record<string, unknown> = { schoolId: ctx.schoolId, isDeleted: false };
   if (p.exam) examFilter.name = new RegExp(escapeRegex(p.exam), 'i');
-  const exams = await Exam.find(examFilter).select('name').lean<{ _id: unknown; name: string }[]>();
+  const exams = await Exam.find(examFilter).select('name startDate createdAt').lean<{ _id: unknown; name: string; startDate?: Date; createdAt?: Date }[]>();
   const examName = new Map(exams.map((e) => [String(e._id), e.name]));
   if (!exams.length) return { rows: [], examName };
 
@@ -36,7 +38,12 @@ async function loadMarks(ctx: AuthContext, p: QueryParams): Promise<{ rows: Mark
   };
   if (p.className) query.class = { $in: classNameVariants(p.className) };
   if (p.section) query.section = p.section;
-  if (p.subject) query.subjectName = new RegExp(escapeRegex(p.subject), 'i');
+  if (p.subject) query.subjectName = subjectPattern(p.subject);
+
+  // One school year only: the latest with marks, or last year when that is asked.
+  const start = await yearStart(ctx);
+  const marked = new Set(await Marks.distinct('examId', query));
+  query.examId = { $in: ofOneYear(exams.filter((e) => marked.has(String(e._id))), start, lastYear ? yearOfDay(attendanceRepository.todayString(), start) - 1 : undefined).map((e) => String(e._id)) };
 
   const rows = await Marks.find(query)
     .select('studentId examId class section subjectName percentage total result')
@@ -57,7 +64,7 @@ async function studentNames(ctx: AuthContext, ids: string[]): Promise<Map<string
 
 async function getRankedStudents(ctx: AuthContext, message = '') {
   const p = await extractQueryParams(message, ctx);
-  const { rows } = await loadMarks(ctx, p);
+  const { rows } = await loadMarks(ctx, p, saysLastYear(message));
   const limit = clampLimit(p.limit, 5, 25);
   const bottom = p.order === 'bottom';
 
@@ -75,6 +82,7 @@ async function getRankedStudents(ctx: AuthContext, message = '') {
   const names = await studentNames(ctx, ranked.map((r) => r.id));
 
   return {
+    ...(saysLastYear(message) ? { schoolYear: 'last year' } : {}),
     filter: { class: p.className, section: p.section, subject: p.subject, exam: p.exam },
     ranking: bottom ? 'lowest' : 'highest',
     studentsWithMarks: byStudent.size,
@@ -94,12 +102,13 @@ async function getRankedStudents(ctx: AuthContext, message = '') {
 
 async function getFailedStudents(ctx: AuthContext, message = '') {
   const p = await extractQueryParams(message, ctx);
-  const { rows, examName } = await loadMarks(ctx, p);
+  const { rows, examName } = await loadMarks(ctx, p, saysLastYear(message));
   const failed = rows.filter((r) => r.result === 'fail');
   const names = await studentNames(ctx, [...new Set(failed.map((r) => r.studentId))].slice(0, 200));
   const limit = clampLimit(p.limit, 30, 60);
 
   return {
+    ...(saysLastYear(message) ? { schoolYear: 'last year' } : {}),
     filter: { class: p.className, section: p.section, subject: p.subject, exam: p.exam },
     failedEntries: failed.length,
     distinctStudents: new Set(failed.map((r) => r.studentId)).size,
@@ -131,9 +140,9 @@ const summarise = (m: Map<string, Agg>) =>
 async function getResultsAnalysis(ctx: AuthContext, message = '') {
   const p = await extractQueryParams(message, ctx);
   const compare = p.secondExam
-    ? await Promise.all([loadMarks(ctx, p), loadMarks(ctx, { ...p, exam: p.secondExam })])
+    ? await Promise.all([loadMarks(ctx, p, saysLastYear(message)), loadMarks(ctx, { ...p, exam: p.secondExam }, saysLastYear(message))])
     : null;
-  const { rows, examName } = compare ? compare[0] : await loadMarks(ctx, p);
+  const { rows, examName } = compare ? compare[0] : await loadMarks(ctx, p, saysLastYear(message));
 
   const bySubject = new Map<string, Agg>();
   const byClass = new Map<string, Agg>();
@@ -165,6 +174,7 @@ async function getResultsAnalysis(ctx: AuthContext, message = '') {
 
   const bySubj = summarise(bySubject).sort((a, b) => a.averagePercent - b.averagePercent);
   return {
+    ...(saysLastYear(message) ? { schoolYear: 'last year' } : {}),
     filter: { class: p.className, section: p.section, subject: p.subject, exam: p.exam, compareWith: p.secondExam },
     overall: rows.length ? summarise(new Map([['all', rows.reduce<Agg>((a, r) => {
       a.sum += r.percentage ?? 0; a.n += 1;
