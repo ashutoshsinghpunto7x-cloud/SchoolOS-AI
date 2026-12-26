@@ -30,7 +30,8 @@ const NotificationIcon = ({ type }: { type: AppNotification['type'] }) =>
     <MessageSquare className="w-4 h-4 text-blue-600" strokeWidth={2} />
   );
 
-export const NotificationBell = () => {
+/** `round`: white circle with an orange dot, for the light-blue phone home. */
+export const NotificationBell = ({ round = false }: { round?: boolean }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [openLeaveRequestId, setOpenLeaveRequestId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,16 +94,18 @@ export const NotificationBell = () => {
       <button
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          "relative p-2 rounded-xl transition-all duration-200",
-          usePillStyle
+          "relative transition-all duration-200",
+          round ? "ph-round w-[30px] h-[30px] flex items-center justify-center" : "p-2 rounded-xl",
+          !round && (usePillStyle
             ? "bg-white dark:bg-white/5 border border-[#E8E8E8] dark:border-white/10 text-gray-500 dark:text-white/60 hover:bg-[#EEF1F8]/60 hover:border-[#1B2A4E]/20 hover:text-[#1B2A4E] shadow-sm"
-            : "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+            : "text-gray-500 hover:bg-gray-100 hover:text-gray-700")
         )}
-        aria-label="Notifications"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         type="button"
       >
-        <Bell className="w-[18px] h-[18px]" strokeWidth={1.5} />
-        {unreadCount > 0 && (
+        <Bell className={round ? 'w-[15px] h-[15px]' : 'w-[18px] h-[18px]'} strokeWidth={round ? 2 : 1.5} />
+        {round && unreadCount > 0 && <span className="absolute top-0 right-0 w-[7px] h-[7px] rounded-full bg-[#ff7a1a]" />}
+        {!round && unreadCount > 0 && (
           <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-[3px] rounded-full bg-red-500 ring-[1.5px] ring-white text-[9px] font-bold text-white flex items-center justify-center">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>

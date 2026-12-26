@@ -3,6 +3,8 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAdminOverview } from '../hooks/useAdminOverview';
 import type { AdminOverviewData } from '@schoolos/types';
+import { usePhoneDashboardUi } from '@/hooks/usePhoneDashboardUi';
+import { AdminPhoneHome } from '@/features/phone-home/AdminPhoneHome';
 
 const QUICK_LINKS: { label: string; path: string; d: string }[] = [
   { label: 'Users', path: '/administration/users', d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
@@ -37,7 +39,8 @@ const STAGE_LABEL: Record<string, string> = {
   lost: 'Lost',
 };
 
-const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
+// Phones on the new look repaint this through `.ph .adm-card` (phoneHome.css).
+const card = 'adm-card bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -133,6 +136,34 @@ export const AdminDashboardPage = () => {
   const { user } = useAuth();
   const { data, isLoading, isError, error, refetch, isFetching } = useAdminOverview();
   const firstName = user?.firstName ?? '';
+  const { phone } = usePhoneDashboardUi();
+
+  if (phone) {
+    return (
+      <div className="ph flex-1 w-full overflow-x-hidden">
+        <AdminPhoneHome
+          data={data}
+          loading={isLoading}
+          error={isError ? error.message : undefined}
+          onRetry={() => void refetch()}
+          links={QUICK_LINKS}
+          onGo={navigate}
+          inr={inr}
+          inrShort={inrShort}
+          delta={data && monthDelta(data.money.collectedThisMonth, data.money.collectedLastMonth)}
+        />
+        {/* Everything the picture does not show carries on below it. */}
+        {data && (
+          <div className="px-3 pt-5 pb-3 space-y-5">
+            <Overview data={data} onGo={navigate} pictured />
+            <button type="button" onClick={() => void refetch()} disabled={isFetching} className="block mx-auto h-11 px-5 text-[13px] font-semibold text-[#1b4f93] disabled:opacity-60">
+              {isFetching ? 'Refreshing…' : 'Refresh numbers'}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 w-full overflow-x-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
@@ -199,7 +230,8 @@ export const AdminDashboardPage = () => {
   );
 };
 
-function Overview({ data, onGo }: { data: AdminOverviewData; onGo: (p: string) => void }) {
+/** `pictured`: the phone home above already shows the money tiles, chart and dues, so leave those out. */
+function Overview({ data, onGo, pictured = false }: { data: AdminOverviewData; onGo: (p: string) => void; pictured?: boolean }) {
   const { money, growth, people, attention } = data;
   const delta = monthDelta(money.collectedThisMonth, money.collectedLastMonth);
   const net = money.netThisMonth;
@@ -227,7 +259,18 @@ function Overview({ data, onGo }: { data: AdminOverviewData; onGo: (p: string) =
 
       {/* Money */}
       <section className="space-y-3">
-        <SectionTitle hint="Fees, salaries and expenses">Money</SectionTitle>
+        <SectionTitle hint={pictured ? undefined : 'Fees, salaries and expenses'}>{pictured ? 'Salaries and expenses this month' : 'Money'}</SectionTitle>
+        {pictured && (
+          <div className={`${card} p-4 grid grid-cols-3 gap-2 text-[12px]`}>
+            {[['Salaries paid', money.salaryPaidThisMonth], ['Salaries still due', money.salaryPendingThisMonth], ['Other expenses', money.expensesThisMonth]].map(([label, n]) => (
+              <div key={label}>
+                <div className="text-[#55607A]">{label}</div>
+                <div className="text-[14px] font-semibold text-[#1B2A4E]">{inr(Number(n))}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {!pictured && <>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
           <Kpi label="Collected this month" value={inrShort(money.collectedThisMonth)} sub={delta.text} tone={delta.tone} />
           <Kpi
@@ -313,6 +356,7 @@ function Overview({ data, onGo }: { data: AdminOverviewData; onGo: (p: string) =
             )}
           </div>
         </div>
+        </>}
       </section>
 
       {/* Growth */}

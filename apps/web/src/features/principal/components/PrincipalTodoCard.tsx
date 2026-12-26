@@ -16,7 +16,7 @@ import {
 
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-function countdown(task: PersonalTask, now: number, today: string): { text: string; tone: 'soon' | 'later' | 'late' } | null {
+export function countdown(task: PersonalTask, now: number, today: string): { text: string; tone: 'soon' | 'later' | 'late' } | null {
   if (!task.time || task.done) return null;
   const due = new Date(`${task.date}T${task.time}:00`).getTime();
   const mins = Math.round((due - now) / 60_000);
@@ -28,13 +28,13 @@ function countdown(task: PersonalTask, now: number, today: string): { text: stri
   return { text: task.date === today ? `${at} · in ${h}h ${mins % 60}m` : at, tone: 'later' };
 }
 
-const CHIP: Record<'soon' | 'later' | 'late', string> = {
+export const CHIP: Record<'soon' | 'later' | 'late', string> = {
   soon: 'bg-[#E8590C] text-white animate-pulse',
   later: 'bg-white/80 text-[#1B2A4E]',
   late: 'bg-[#FFE3E3] text-[#C92A2A]',
 };
 
-function TaskForm({
+export function TaskForm({
   initial, onSave, onCancel, saveLabel,
 }: {
   initial?: { title: string; time?: string };
@@ -86,8 +86,8 @@ function TaskForm({
   );
 }
 
-export function PrincipalTodoCard({ items, storageKey, loading }: { items: BentoTodoItem[]; storageKey: string; loading?: boolean }) {
-  const calm = useCalmBento();
+/** Her own tasks merged with the live queue items, shared by the laptop card and the phone home. */
+export function usePrincipalTasks(items: BentoTodoItem[], storageKey: string) {
   const [tasks, setTasks] = useState<PersonalTask[]>(() => loadTasks());
   const [ticks, setTicks] = useState<Record<string, boolean>>(() => readTicks(storageKey));
   const [adding, setAdding] = useState(false);
@@ -127,6 +127,14 @@ export function PrincipalTodoCard({ items, storageKey, loading }: { items: Bento
     toast(`Deleted “${task.title}”`, { action: { label: 'Undo', onClick: () => restoreTask(task) }, duration: 6000 });
   };
 
+  return { ticks, adding, setAdding, editing, setEditing, showHidden, setShowHidden, now, today, mine, later, visibleAuto, hiddenCount, left, save, remove };
+}
+
+export function PrincipalTodoCard({ items, storageKey, loading }: { items: BentoTodoItem[]; storageKey: string; loading?: boolean }) {
+  const calm = useCalmBento();
+  const {
+    ticks, adding, setAdding, editing, setEditing, showHidden, setShowHidden, now, today, mine, later, visibleAuto, hiddenCount, left, save, remove,
+  } = usePrincipalTasks(items, storageKey);
   const empty = !loading && mine.length === 0 && visibleAuto.length === 0;
 
   return (

@@ -1,4 +1,5 @@
 import { Outlet, NavLink } from 'react-router-dom';
+import { usePhoneDashboardUi } from '@/hooks/usePhoneDashboardUi';
 import { useBuddyTip } from '@/features/companion/useBuddyTip';
 import { LayoutDashboard, Wallet, IndianRupee, Receipt, MoreHorizontal } from 'lucide-react';
 
@@ -12,6 +13,9 @@ const NAV = [
 
 export function AccountantLayout() {
   const buddyTip = useBuddyTip();
+  // The new phone look has one bottom bar for every page, drawn by AppLayout.
+  const { phone } = usePhoneDashboardUi();
+  if (phone) return <div><Outlet /></div>;
   return (
     <>
       <div className="pb-20 lg:pb-0">

@@ -1,0 +1,47 @@
+/* Light-blue phone look (Principal, Accountant, Admin). Sizes and colours are taken from
+   the design pictures, scaled to a 390px wide phone. */
+.ph-bg {
+  background:
+    radial-gradient(70% 90px at 55% 34px, rgba(231, 242, 254, .75), transparent),
+    linear-gradient(180deg, #c5dffd 0, #cde3fd 90px, #d5e7fd 45%, #cce2fd 100%);
+}
+.ph { font-family: 'Google Sans', 'DM Sans', sans-serif; color: #0f1f45; }
+.ph h1, .ph h2, .ph p, .ph ul { margin: 0; }
+.ph button { cursor: pointer; }
+.ph button:focus-visible { outline: 2px solid #1b4f93; outline-offset: 1px; }
+
+.ph-card {
+  background: linear-gradient(170deg, #e9f3fe 0%, #deecfd 55%, #e4effd 100%);
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-radius: 14px;
+  box-shadow: 0 4px 10px -3px rgba(80, 140, 215, .28);
+}
+.ph-hero { background: linear-gradient(180deg, #d9e9fd, #cfe4fd 60%, rgba(207, 228, 253, 0)); border: 1px solid rgba(255, 255, 255, .5); border-bottom: 0; border-radius: 15px 15px 0 0; }
+.ph-mint { background: linear-gradient(180deg, #d9ebfc, #e3f3f8); }
+.ph-tile {
+  background: linear-gradient(180deg, #f5f9ff, #e9f2fe);
+  border-radius: 11px;
+  box-shadow: 0 2px 6px -1px rgba(80, 140, 215, .26);
+}
+.ph-round { background: #edf4fe; border-radius: 999px; box-shadow: 0 2px 6px rgba(80, 140, 215, .24); }
+.ph-navy { background: linear-gradient(170deg, #22558f, #0c2760); color: #fff; box-shadow: 0 3px 8px -1px rgba(16, 49, 99, .4); }
+.ph-green { background: linear-gradient(180deg, #17804a, #066838); color: #fff; box-shadow: 0 2px 6px rgba(6, 104, 56, .35); }
+.ph-orange { background: linear-gradient(180deg, #ffbb5a, #fdae44); }
+.ph-line { border-color: #c3d8f3; }
+.ph-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ph-scroll::-webkit-scrollbar { display: none; }
+
+@keyframes ph-sheet { from { transform: translateY(24px); opacity: 0; } }
+.ph-sheet { animation: ph-sheet .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .ph-sheet { animation: none; } }
+
+/* Cards of the existing screens shown below the pictured part, in the same blue. */
+.ph .adm-card, .ph .ph-below {
+  background: linear-gradient(170deg, #eef5fe, #e1eefd);
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-radius: 14px;
+  box-shadow: 0 4px 10px -3px rgba(80, 140, 215, .28);
+}
+
+/* The admin layout paints its own cream page; let the blue show through on the phone home. */
+.ph-bg main > .bg-\[\#FBF8F3\] { background: transparent; }

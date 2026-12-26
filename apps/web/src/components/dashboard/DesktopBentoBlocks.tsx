@@ -529,16 +529,15 @@ export function DesktopTodoCard({
 
 // ── Message parents ──────────────────────────────────────────────────────────
 
-type Audience = 'all_parents' | 'absent_today' | 'fee_defaulters';
-const AUDIENCE_LABEL: Record<Audience, string> = {
+export type Audience = 'all_parents' | 'absent_today' | 'fee_defaulters';
+export const AUDIENCE_LABEL: Record<Audience, string> = {
   all_parents: 'All parents',
   absent_today: 'Parents of absent students',
   fee_defaulters: 'Parents with fees due',
 };
 
-/** WhatsApp or voice-call notice to a group of parents. Always asks for confirmation before sending. */
-export function DesktopMessageParentsCard() {
-  const calm = useCalmBento();
+/** Writing and sending a notice to parents. The first send() only asks; the second one sends. */
+export function useMessageParents() {
   const [channel, setChannel] = useState<'whatsapp' | 'voice'>('whatsapp');
   const [audience, setAudience] = useState<Audience>('all_parents');
   const [message, setMessage] = useState('');
@@ -570,6 +569,14 @@ export function DesktopMessageParentsCard() {
       setConfirming(false);
     }
   };
+
+  return { channel, setChannel, audience, setAudience, message, setMessage, confirming, busy, text, send };
+}
+
+/** WhatsApp or voice-call notice to a group of parents. Always asks for confirmation before sending. */
+export function DesktopMessageParentsCard() {
+  const calm = useCalmBento();
+  const { channel, setChannel, audience, setAudience, message, setMessage, confirming, busy, text, send } = useMessageParents();
 
   const tab = (value: 'whatsapp' | 'voice', icon: ReactNode, label: string) => (
     <button

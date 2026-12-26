@@ -11,6 +11,9 @@ import { AccountantHome } from '../components/home/AccountantHome';
 import { WinterAccountantHome } from '../winter/WinterAccountantHome';
 import { useWinterAccountantHome } from '../winter/useWinterAccountantHome';
 import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
+import { usePhoneDashboardUi } from '@/hooks/usePhoneDashboardUi';
+import { AccountantPhoneHome } from '@/features/phone-home/AccountantPhoneHome';
+import { PHONE_CARD } from '@/features/phone-home/ui';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -70,7 +73,8 @@ export function AccountantDashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isDesktop = useNewDashboardUi();
-  const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
+  const { phone } = usePhoneDashboardUi();
+  const card = phone ? PHONE_CARD : 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
 
   const paramTab = searchParams.get('tab');
   const activeTab: DeskTab =
@@ -169,9 +173,11 @@ export function AccountantDashboard() {
   if (showLaptopHome) return winterHome ? <WinterAccountantHome /> : <AccountantHome />;
 
   return (
-    <div className="flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
-      <div className="w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6">
-        {!bannerShown && (
+    <div className={phone ? 'ph flex-1 w-full' : "flex-1 w-full bg-[#FBF8F3] font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"}>
+      {/* Phones open on the pictured home; everything else carries on below it. */}
+      {phone && activeTab === 'overview' && <AccountantPhoneHome />}
+      <div className={phone ? 'w-full px-2 pt-4 pb-3 space-y-4' : 'w-full max-w-[1100px] mx-auto px-4 py-6 md:py-8 space-y-6'}>
+        {!bannerShown && !phone && (
           <div className="text-center">
             <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
               {hello}{user?.firstName ? `, ${user.firstName}` : ''}

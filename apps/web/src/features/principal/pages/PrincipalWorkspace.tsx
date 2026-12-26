@@ -19,6 +19,9 @@ import { MyAttendanceCard } from '@/features/teacher-workspace/components/MyAtte
 import { useDragReorder } from '@/hooks/useDragReorder';
 import { useFeatureFlags } from '@/lib/featureFlags';
 import { NEW_DASHBOARD_UI_FLAG } from '@/hooks/useNewDashboardUi';
+import { usePhoneDashboardUi } from '@/hooks/usePhoneDashboardUi';
+import { PrincipalPhoneHome } from '@/features/phone-home/PrincipalPhoneHome';
+import { PHONE_CARD } from '@/features/phone-home/ui';
 import { PrincipalFeeStrip } from '@/features/finance-reports/components/PrincipalFeeStrip';
 
 // Principal home — every number on this page comes from the live API
@@ -70,6 +73,7 @@ export const PrincipalWorkspace = () => {
   // Ops Centre "new-dashboard-ui" flag: off = laptops get the previous (pre-bento) dashboard.
   const { flags } = useFeatureFlags();
   const newUi = flags[NEW_DASHBOARD_UI_FLAG] !== false;
+  const { phone } = usePhoneDashboardUi();
   const [showMoreLinks, setShowMoreLinks] = useState(false);
   const [halfDayOpen, setHalfDayOpen] = useState(false);
   // The left menu opens the half-day tool from any page through this address.
@@ -126,7 +130,7 @@ export const PrincipalWorkspace = () => {
     { label: 'Student record edit requests', count: pendingEdits, loaded: !!changeRequests, failed: editsFailed, path: '/principal/approvals' },
   ];
 
-  const card = 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
+  const card = phone ? PHONE_CARD : 'bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs';
 
   // Speech-bubble text for the assistant companion (CompanionBuddy) — "Title|Text",
   // built from the same live numbers shown on this page. Purely data attributes.
@@ -170,9 +174,9 @@ export const PrincipalWorkspace = () => {
   };
 
   return (
-    <div className="flex-1 w-full overflow-x-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]">
+    <div className={`flex-1 w-full overflow-x-hidden ${phone ? 'ph' : "font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]"}`}>
       {/* Laptop / Desktop Bento Dashboard (mobile UI stays untouched below) */}
-      {newUi && <PrincipalDesktopBento
+      {newUi && !phone && <PrincipalDesktopBento
         firstName={firstName}
         greetingText={greeting()}
         railItems={orderedLinks.map((q) => ({
@@ -198,8 +202,25 @@ export const PrincipalWorkspace = () => {
         onNavigate={navigate}
       />}
 
-      <div className={`${newUi ? 'lg:hidden ' : ''}w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6`}>
-        {!bannerShown && (
+      {/* Phones open on the pictured home; everything else carries on below it. */}
+      {phone && (
+        <PrincipalPhoneHome
+          firstName={firstName}
+          uncovered={uncovered ?? []}
+          coverState={uncovered ? 'ready' : coverFailed ? 'failed' : 'loading'}
+          leaves={leaves}
+          pendingTests={pendingTests}
+          pendingDiscounts={pendingDiscounts}
+          pendingEdits={pendingEdits}
+          followUps={followUps}
+          alerts={alerts}
+          approvalsLoading={!leaves || !tests || !discounts || !changeRequests}
+          onNavigate={navigate}
+        />
+      )}
+
+      <div className={phone ? 'w-full px-3 pt-4 pb-3 space-y-4' : `${newUi ? 'lg:hidden ' : ''}w-full max-w-[1100px] mx-auto px-4 pt-6 pb-24 md:py-8 space-y-6`}>
+        {!bannerShown && !phone && (
           <div className="text-center">
             <h1 className="text-[26px] md:text-[34px] font-medium text-[#1B2A4E] tracking-tight m-0">
               {greeting()}
@@ -341,13 +362,13 @@ export const PrincipalWorkspace = () => {
 
 
         {/* Fees at a glance (F5) */}
-        <PrincipalFeeStrip fees={data?.fees} onOpen={() => navigate('/principal/financial-reports')} />
+        <PrincipalFeeStrip fees={data?.fees} onOpen={() => navigate('/principal/financial-reports')} className={phone ? 'ph-below' : ''} />
 
         {/* The principal's own check-in — same card teachers use (location-checked when the campus geofence is on) */}
-        <MyAttendanceCard className="bg-white border border-[#E8E2D6] rounded-[18px] shadow-xs p-4" />
+        <MyAttendanceCard className={`${card} p-4`} />
 
         {/* To do today — same list as the laptop, synced through the server */}
-        <PrincipalTodo
+        {!phone && <PrincipalTodo
           uncovered={uncovered ?? []}
           leaves={leaves}
           pendingTests={pendingTests}
@@ -357,7 +378,7 @@ export const PrincipalWorkspace = () => {
           alerts={alerts}
           approvalsLoading={!leaves || !tests || !discounts || !changeRequests}
           onNavigate={navigate}
-        />
+        />}
 
         {/* Teachers & staff — always shown, refreshed live in the background */}
         <StaffPresenceCard className={card} />

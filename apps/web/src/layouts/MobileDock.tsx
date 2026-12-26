@@ -24,6 +24,8 @@ import type { UserRole } from '@schoolos/types';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { getHomePathForRole } from '@/features/auth/utils/roleHome';
+import { usePhoneDashboardUi } from '@/hooks/usePhoneDashboardUi';
+import { PhoneDock } from '@/features/phone-home/PhoneDock';
 
 interface DockItem {
   label: string;
@@ -160,6 +162,7 @@ export function MobileDock() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const phoneUi = usePhoneDashboardUi();
 
   // Hide the bottom dock when a mobile virtual keyboard is open so the UI
   // shifts cleanly and the chat composer / form inputs never glitch.
@@ -195,6 +198,7 @@ export function MobileDock() {
   }, []);
 
   if (!user?.role || keyboardOpen) return null;
+  if (phoneUi.phone) return <PhoneDock role={user.role} overHome={phoneUi.home} />;
   const isPrincipal = user.role === 'principal' || user.role === 'incharge';
   const items = isPrincipal ? PRINCIPAL_DOCK : DOCKS[user.role];
   if (!items) return null;

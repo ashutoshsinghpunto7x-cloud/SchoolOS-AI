@@ -442,14 +442,16 @@ export type PrincipalTodoProps = Pick<
   'uncovered' | 'leaves' | 'pendingTests' | 'pendingDiscounts' | 'pendingEdits' | 'followUps' | 'alerts' | 'approvalsLoading' | 'onNavigate'
 >;
 
-/** Live to-dos + her own tasks. Also used on the phone home. */
-export function PrincipalTodo({
-  uncovered, leaves, pendingTests, pendingDiscounts, pendingEdits, followUps, alerts, approvalsLoading, onNavigate,
-}: PrincipalTodoProps) {
+export const PRINCIPAL_TODO_KEY = 'schoolos:principal:todo';
+
+/** Today's live to-dos from the school's queues. */
+export function usePrincipalTodoItems({
+  uncovered, leaves, pendingTests, pendingDiscounts, pendingEdits, followUps, alerts, onNavigate,
+}: PrincipalTodoProps): BentoTodoItem[] {
   const today = localDateString();
   const { data: events = [] } = useUpcomingEvents({ limit: 20 });
 
-  const items = useMemo(() => {
+  return useMemo(() => {
     const list: BentoTodoItem[] = [];
     const uncoveredClasses = Array.from(new Set(uncovered.map((u) => `${u.class}-${u.section}`)));
     if (uncoveredClasses.length) {
@@ -477,5 +479,10 @@ export function PrincipalTodo({
     return list;
   }, [uncovered, leaves, pendingTests, pendingDiscounts, pendingEdits, followUps, alerts, events, today, onNavigate]);
 
-  return <PrincipalTodoCard items={items} storageKey="schoolos:principal:todo" loading={approvalsLoading && items.length === 0} />;
+}
+
+/** Live to-dos + her own tasks. Also used on the phone home. */
+export function PrincipalTodo(props: PrincipalTodoProps) {
+  const items = usePrincipalTodoItems(props);
+  return <PrincipalTodoCard items={items} storageKey={PRINCIPAL_TODO_KEY} loading={props.approvalsLoading && items.length === 0} />;
 }

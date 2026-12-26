@@ -24,6 +24,10 @@ import { AccountantSidebar } from '@/features/accountant-workspace/components/sh
 import { PrincipalSidebar } from '@/features/principal/components/PrincipalSidebar';
 import { useNewDashboardUi } from '@/hooks/useNewDashboardUi';
 import { useCalmDashboardUi } from '@/hooks/useCalmDashboardUi';
+import { usePhoneDashboardUi } from '@/hooks/usePhoneDashboardUi';
+import { PhoneHomeHeader } from '@/features/phone-home/PhoneHomeHeader';
+import { PhoneMenuSheet } from '@/features/phone-home/PhoneMenuSheet';
+import '@/features/phone-home/phoneHome.css';
 import { MobileDock } from './MobileDock';
 import { SnowCanvas } from '@/features/teacher-workspace/winter/SnowCanvas';
 import { useAmbientWinter } from '@/features/winter-ambient/useAmbientWinter';
@@ -50,6 +54,8 @@ function AppLayoutInner() {
   const newUi = useNewDashboardUi();
   // Winter flag off = these three roles get the standard look, with the grouped left menu.
   const calm = useCalmDashboardUi();
+  // Light-blue phone look for Principal, Accountant and Admin.
+  const { phone: phoneUi, home: phoneHome } = usePhoneDashboardUi();
   const mainRef = useRef<HTMLElement>(null);
 
   // Read the shared theme — safe because this component is always wrapped in
@@ -62,7 +68,7 @@ function AppLayoutInner() {
   // Seasonal winter look for every non-teacher dashboard (teacher has its own).
   const ambient = useAmbientWinter(user?.role);
   // The reception and accounts laptop dashboards have their own full-colour design, so no snow there.
-  const winterOn = ambient.active && !isDark && !((isReception || isAccountant) && newUi);
+  const winterOn = ambient.active && !isDark && !phoneHome && !((isReception || isAccountant) && newUi);
   // The accountant's laptop home gets its own snowy skin instead (accountantWinter.css, laptops only).
   const accountantWinter = ambient.active && !isDark && isAccountant && newUi;
   // ...and its home itself is drawn as the winter picture, with its own top bar and rail.
@@ -101,7 +107,9 @@ function AppLayoutInner() {
       "flex h-screen h-[100dvh] overflow-hidden font-['DM_Sans','Plus_Jakarta_Sans',sans-serif]",
       winterOn && 'tw-ambient',
       accountantWinter && 'acc-winter',
-      isDriver
+      phoneHome
+        ? "ph-bg"
+        : isDriver
         ? "bg-white"
         : isDark
           ? (isTeacher ? "teacher-aurora-bg" : "bg-[#0B0C12]")
@@ -117,6 +125,7 @@ function AppLayoutInner() {
       <FeedbackWidget />
       {!isParentWorkspace && <WhatsNewPopup />}
       <GeoAutoCheckIn />
+      {phoneUi && <PhoneMenuSheet />}
 
       {/* Backdrop — mobile-only, since the sidebar is permanently docked on desktop */}
       {sidebarOpen && (
@@ -133,7 +142,7 @@ function AppLayoutInner() {
       {isReception && newUi && !calm && <ReceptionRail />}
       {isAccountant && newUi && !calm && !winterHome && <AccountantRail />}
       <div className="flex flex-1 flex-col min-h-0 min-w-0">
-        {!isParentWorkspace && !isDriver && !winterHome && (
+        {phoneHome ? <PhoneHomeHeader /> : !isParentWorkspace && !isDriver && !winterHome && (
           <Topbar onMenuToggle={() => setSidebarOpen(prev => !prev)} />
         )}
 
